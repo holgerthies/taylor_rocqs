@@ -3,17 +3,17 @@ We abstractly formalize some polynomial example ODEs so that they can be
 instantiated over an arbitrary type
  *)
 Require Import algebra ode polynomial functions.
-From Coq Require Import Psatz. 
+From Stdlib Require Import Psatz. 
 Require Import tuple.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
 Require Import combinatorics.
 Require Import archimedean realanalytic pivp.
 
-From Coq Require Import QArith.
+From Stdlib Require Import QArith.
 Close Scope Q_scope.
 
-From Coq Require Import List.
+From Stdlib Require Import List.
 Import ListNotations.
 Open Scope poly_scope.
 Open Scope list_scope.

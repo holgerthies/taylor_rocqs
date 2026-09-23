@@ -1,11 +1,11 @@
-From Coq Require Import Psatz.
-From Coq Require Import ZArith.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
-Require Import Coq.Lists.SetoidList.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import ZArith.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import SetoidList.
 Require Import algebra.
 Require Import functions.
-From Coq Require Import List.
+From Stdlib Require Import List.
 Require Import tuple.
 Require Import combinatorics.
 Import ListNotations.
@@ -1170,7 +1170,7 @@ Section Composition.
 
 End Composition.  
 
- Notation "p .{ x }" := (eval_mpoly  p x) (at level 3, left associativity).
+ Notation "p .{ x }" := (eval_mpoly  p x) (at level 1, left associativity).
 
 Definition eval_tuple {R} `{R_rawRing : RawRing (A:=R)} {n} (p : @mpoly R n) (t : @tuple n R) : R. 
 Proof.
@@ -1308,7 +1308,7 @@ Defined.
     rewrite H0.
     reflexivity.
   Qed.
- Notation "p .[ x ]" := (eval_tuple  p x) (at level 3, left associativity).
+ Notation "p .[ x ]" := (eval_tuple  p x) (at level 1, left associativity).
 
 Section MultiPolyComposition.
   Context `{R_semiRing : SemiRing }.
@@ -2632,7 +2632,7 @@ Proof.
    apply (p \o x).
  Defined.
 End PartialDiffAlgebra.
-Notation "A {x ^ d }" := (@mpoly A d) (at level 2).
+Notation "A {x ^ d }" := (@mpoly A d) (at level 1).
 Section Evaluation.
   Context `{A_semiRing : SemiRing}.
   Add Ring ARing: ComSemiRingTheory.

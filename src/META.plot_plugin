@@ -1,0 +1,10 @@
+
+package "plugin" (
+  directory = "."
+  requires = "rocq-runtime.plugins.ltac"
+  archive(byte) = "plot_plugin.cma"
+  archive(native) = "plot_plugin.cmxa"
+  plugin(byte) = "plot_plugin.cma"
+  plugin(native) = "plot_plugin.cmxs"
+)
+directory = "."

@@ -4,14 +4,14 @@
     and composition of functions, designed to model spaces of 
     differentiable functions or power series
 *)
-From Coq Require Import Psatz.
-From Coq Require Import List.
-From Coq Require Import ZArith.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import List.
+From Stdlib Require Import ZArith.
 Import ListNotations.
-From Coq Require Import Setoid.
-Require Import Coq.Lists.SetoidList.
-Require Import Coq.Classes.SetoidClass.
-From Coq Require Import Classical.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import SetoidList.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import Classical.
 Require Import tuple.
 Declare Scope algebra_scope.
 Open Scope algebra_scope.

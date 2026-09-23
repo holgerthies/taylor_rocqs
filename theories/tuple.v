@@ -3,13 +3,13 @@
    and a setoid structure for them.
 *)
 
-Require Import Setoid.
-Require Import Coq.Lists.SetoidList.
-Require Import Coq.Classes.SetoidClass.
-From Coq Require Import Psatz.
-From Coq Require Import Classical.
-From Coq Require Import List.
-From Coq Require Import ZArith.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import SetoidList.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import Classical.
+From Stdlib Require Import List.
+From Stdlib Require Import ZArith.
 Import ListNotations.
 
  Definition tuple n A := {t : list A | length t = n}.

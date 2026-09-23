@@ -1,15 +1,15 @@
-From Coq Require Import Psatz.
-From Coq Require Import List.
-From Coq Require Import ZArith.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import List.
+From Stdlib Require Import ZArith.
 Import ListNotations.
 Require Import algebra archimedean.
 Require Import abstractpowerseries.
 Require Import functions.
 Require Import polynomial.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
-Require Import Coq.Lists.SetoidList.
-From Coq Require Import Classical.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import SetoidList.
+From Stdlib Require Import Classical.
 Require Import tuple.
 Require Import combinatorics.
 
@@ -35,7 +35,7 @@ Section ODE_basic.
   Fixpoint F {d} (f : (A d)^d) (n: nat) : (A d)^d :=
      match n with
      | 0%nat => (id d)
-     | (S n') => (sum (fun j => f\_j ** (D[j] (F f n'))) d)
+     | (S n') => (sum (fun j => (f\_j) ** (D[j] (F f n'))) d)
      end.
 
   Fixpoint Fi {d} (f : (A d)^d) (n i : nat) : (A d) :=
@@ -321,7 +321,7 @@ Section PowerSeriesSolution.
       simpl Fi.
       pose proof (composition_sum_comp (fun j : nat => f \_ j * D[ j] (Fi (H3 := (ps_diffAlgebra )) f n i)) yt d t(k)).
       rewrite H4.
-      setoid_replace (sum (A := nat^1 -> A) (fun i0 : nat => (f \_ i0 * D[ i0] (Fi  (H3 := ps_diffAlgebra) f n i)) \o1 yt) (S d) t(k)) with (sum (A := nat^1 -> A) (fun i0 : nat => (f \_ i0 \o1 yt  * (D[ i0] (Fi  (H3 := ps_diffAlgebra) f n i)) \o1 yt)) (S d) t(k)) by (apply index_proper;[apply sum_ext;intros; rewrite composition_mult_comp|];reflexivity).
+      setoid_replace (sum (A := nat^1 -> A) (fun i0 : nat => (f \_ i0 * D[ i0] (Fi  (H3 := ps_diffAlgebra) f n i)) \o1 yt) (S d) t(k)) with (sum (A := nat^1 -> A) (fun i0 : nat => ((f \_ i0) \o1 yt  * (D[ i0] (Fi  (H3 := ps_diffAlgebra) f n i)) \o1 yt)) (S d) t(k)) by (apply index_proper;[apply sum_ext;intros; rewrite composition_mult_comp|];reflexivity).
       rewrite !index_sum.
       apply sum_ext.
       intros.
@@ -329,7 +329,7 @@ Section PowerSeriesSolution.
       intros.
 
       pose proof (IVP_F1 f n0 H5 ).
-      setoid_replace ((f \_n0 \o1 yt) t(i0)) with (((Fi  f 1 n0) \o1 yt) t(i0)) by (apply index_proper;try rewrite composition_proper; try rewrite <-H7; try reflexivity).
+      setoid_replace (((f \_n0) \o1 yt) t(i0)) with (((Fi  f 1 n0) \o1 yt) t(i0)) by (apply index_proper;try rewrite composition_proper; try rewrite <-H7; try reflexivity).
       setoid_rewrite deriv_next.
       rewrite yt_spec;auto.
       replace (i0+1)%nat with (1 + i0)%nat by lia.

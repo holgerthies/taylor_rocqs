@@ -3,22 +3,23 @@
 (* PIVPs with rational coefficients can be defined abstractly *)
 
 Require Import algebra ode polynomial functions.
-From Coq Require Import Psatz. 
-Require Import List tuple.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
+From Stdlib Require Import Psatz. 
+From Stdlib Require Import List.
+Require Import tuple.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
 Require Import combinatorics.
 Require Import archimedean realanalytic pivp coqrationals.
 Import ListNotations.
-From Coq Require Import QArith.
+From Stdlib Require Import QArith.
 Open Scope poly_scope.
 
 
 
 (** Part 1: Solutions over Cauchy Reals **)
-Require Import Coq.Reals.Abstract.ConstructiveReals.
-From Coq.Reals Require Import ConstructiveCauchyReals.
-From Coq.Reals.Cauchy Require Import ConstructiveRcomplete.
+From Stdlib Require Import Reals.Abstract.ConstructiveReals.
+From Stdlib.Reals Require Import ConstructiveCauchyReals.
+From Stdlib.Reals.Cauchy Require Import ConstructiveRcomplete.
 Require Import coqreals.
 
 Definition RQ := CRcarrier CRealConstructive.
@@ -71,7 +72,7 @@ Eval vm_compute in (seq_tuple (atan_exact) (-2)).
 
 Require Import interval interval_string iode.
 
-Require Import Coq.Strings.String.
+From Stdlib Require Import Strings.String.
 Open Scope string_scope.
 Module IIVP_params  <: IIVP_PARAMS.
   Definition prec := 30%positive. (* interval precision *)
@@ -131,19 +132,20 @@ Definition double_well_ivp : APIVP := {|
 Section IVP_def.
   Local Open Scope Q_scope.
   Local Open Scope poly_scope.
-  Local Notation x := (PVar 0).
-  Local Notation y := (PVar 1).
-  Local Notation z := (PVar 2).
+  Local Abbreviation x := (PVar 0).
+  Local Abbreviation y := (PVar 1).
+  Local Abbreviation z := (PVar 2).
   Definition p1 := 25*y - x * (x^2 + y^2).
   Definition p2 := -25*x - y * (x^2 + y^2).
   Definition spiral_ivp_f := t(p1;p2).
   Definition spiral_ivp_y0 := t(0.2;1).
 End IVP_def.
-Definition tan_ivp_i' := convert_pivp (A:=I) galaxy_spiral_ivp.
-SetPythonPath "/Users/holgerthies/miniconda3/bin/python3".
+Definition spiral_ivp_i := convert_pivp (A:=I) spiral_ivp_abstr.
+(* If python3 is not on the PATH, say where it is:
+   SetPythonPath "/path/to/python3". *)
 Goal True.
   Time plot_trajectory spiral_ivp_f spiral_ivp_y0 100.
-  itraj tan_ivp_i'.(pf) tan_ivp_i'.(py0) 0 10.
+  itraj spiral_ivp_i.(pf) spiral_ivp_i.(py0) 0 10.
   (* itraj atan_ivp_i.(pf) atan_ivp_i.(py0) 0 5. *)
   exact Logic.I.
 Qed.

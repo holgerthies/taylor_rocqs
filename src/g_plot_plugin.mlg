@@ -11,7 +11,7 @@ open Ltac_plugin
   (* ---------------- Config ---------------- *)
 
   let python_path : string ref = ref "python3"
-  let script_path : string ref = ref "iplot3.py"
+  let script_path : string ref = ref "plot/iplot3.py"
 
   (* ---------------- Process state ---------------- *)
 

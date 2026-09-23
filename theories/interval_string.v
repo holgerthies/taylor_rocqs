@@ -3,12 +3,12 @@ Interval version of the ODE solver.
 Uses coq-interval for operations on floating point intervals.
  *)
 Require Import tuple.
-Require Import List.
+From Stdlib Require Import List.
 Require Import interval.
-Require Import String.
-Require Import Coq.Numbers.DecimalString.
-Require Import Coq.Strings.String.
-Require Import Coq.ZArith.ZArith.
+From Stdlib Require Import String.
+From Stdlib Require Import Numbers.DecimalString.
+From Stdlib Require Import Strings.String.
+From Stdlib Require Import ZArith.ZArith.
 Open Scope string_scope.
 
 Definition ZtoStr (z : Z) := NilZero.string_of_int (Z.to_int z).

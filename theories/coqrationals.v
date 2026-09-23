@@ -3,14 +3,15 @@ Require Import algebra archimedean.
 Require Import polynomial.
 Require Import functions.
 Require Import ode.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
-From Coq Require Import QArith.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import QArith.
+From Stdlib Require Import Znat.   (* positive_nat_Z, no longer transitive *)
 Require Import tuple.
 
-From Coq Require Import Psatz.
-From Coq Require Import List.
-Require Import QOrderedType Qabs.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import List.
+From Stdlib Require Import QOrderedType Qabs.
 (* Require Import examples. *)
 
 Import ListNotations.

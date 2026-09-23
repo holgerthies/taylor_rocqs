@@ -1,24 +1,25 @@
 Require Import combinatorics.
-Require Import Coq.Reals.Abstract.ConstructiveReals.
+From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean.
 Require Import polynomial.
 Require Import functions.
 Require Import ode.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
-From Coq Require Import QArith.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import QArith.
+From Stdlib Require Import Znat.   (* positive_nat_Z, no longer transitive *)
 Require Import tuple.
 
-From Coq Require Import Psatz.
-From Coq Require Import List.
-From Coq Require Import ConstructiveRcomplete.
-From Coq Require Import ConstructiveLimits.
-From Coq Require Import Reals.Abstract.ConstructiveMinMax.
-  Require Import ConstructiveLUB.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import List.
+From Stdlib Require Import ConstructiveRcomplete.
+From Stdlib Require Import ConstructiveLimits.
+From Stdlib Require Import Reals.Abstract.ConstructiveMinMax.
+  From Stdlib Require Import ConstructiveLUB.
 (* From Coq Require Import Classical. *)
 
 (* Require Import examples. *)
-Require Import ConstructiveAbs.
+From Stdlib Require Import ConstructiveAbs.
 Import ListNotations.
 Section ConstructiveReals.
   Context {R : ConstructiveReals}.
@@ -217,14 +218,14 @@ We therefore need to instantiate completeness explicitly for the Cauchy reals to
 
 Require Import odebounds.
 Require Import realanalytic.
-From Coq.Reals Require Import ConstructiveCauchyReals.
-From Coq.Reals.Cauchy Require Import ConstructiveRcomplete.
-Require Import ConstructiveCauchyAbs ConstructiveCauchyRealsMult.
-Require Import Qpower.
-Require Import Qabs.
-Require Import Qround.
-Require Import QArith.
-From Coq Require Import micromega.Lqa.
+From Stdlib.Reals Require Import ConstructiveCauchyReals.
+From Stdlib.Reals.Cauchy Require Import ConstructiveRcomplete.
+From Stdlib Require Import ConstructiveCauchyAbs ConstructiveCauchyRealsMult.
+From Stdlib Require Import Qpower.
+From Stdlib Require Import Qabs.
+From Stdlib Require Import Qround.
+From Stdlib Require Import QArith.
+From Stdlib Require Import micromega.Lqa.
 Section CauchyReals.
 
 Definition q (x : Z) (y : positive) := ({| Qnum := x; Qden := y |}).
@@ -314,7 +315,7 @@ Proof.
   intros.
   apply (CReal_le_trans _ _ _ (fast_cauchy_neighboring_ij _ H _ _)).
   apply inject_Q_le.
-  apply (Qle_trans _ (2^-(Z.of_nat (Nat.log2_up (Pos.to_nat k))))).
+  apply (Qle_trans _ (2^(-(Z.of_nat (Nat.log2_up (Pos.to_nat k)))))).
   apply Qpower_le_compat_l; [lia|lra].
   rewrite ClassicalDedekindReals.Qpower_2_neg_eq_natpow_inv.
   unfold q,Qle.
@@ -336,7 +337,7 @@ Proof.
   intros.
   apply (CReal_le_trans _ _ _ (fast_cauchy_neighboring_ij _ H _ _)).
   apply inject_Q_le.
-  apply (Qle_trans _ (2^-(Z.of_nat (Pos.to_nat (Pos.size k))))).
+  apply (Qle_trans _ (2^(-(Z.of_nat (Pos.to_nat (Pos.size k)))))).
   apply Qpower_le_compat_l; [lia|lra].
   rewrite ClassicalDedekindReals.Qpower_2_neg_eq_natpow_inv.
   unfold q,Qle.

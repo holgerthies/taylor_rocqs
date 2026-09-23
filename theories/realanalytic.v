@@ -1,15 +1,15 @@
-From Coq Require Import Psatz.
-From Coq Require Import List.
-From Coq Require Import ZArith.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import List.
+From Stdlib Require Import ZArith.
 Import ListNotations.
 Require Import algebra archimedean.
 Require Import abstractpowerseries.
 Require Import functions.
 Require Import polynomial.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
-Require Import Coq.Lists.SetoidList.
-From Coq Require Import Classical.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import SetoidList.
+From Stdlib Require Import Classical.
 Require Import tuple.
 Require Import combinatorics.
 Require Import ode.
@@ -34,6 +34,7 @@ Section Analytic.
 
   Definition eval0 f := f @ (y0; in_dom f).
 
+  #[warnings="-postfix-notation-not-level-1"]
   Notation "f {y0}" := (eval0 f) (at level 2).
 
   Definition is_pos (x : A 0):= 0 <= x /\ not (x == 0). 
@@ -117,7 +118,7 @@ Section Analytic.
      reflexivity.
   Qed.
 
-  Lemma fi_to_ps_0 F  i : i < S d -> (fi_to_ps F i 0) == F.(f)\_i{y0}.
+  Lemma fi_to_ps_0 F  i : i < S d -> (fi_to_ps F i 0) == (F.(f)\_i){y0}.
   Proof.
     intros.
     unfold fi_to_ps.

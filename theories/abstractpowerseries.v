@@ -1,16 +1,16 @@
-Require Import List.
-From Coq Require Import ZArith.
+From Stdlib Require Import List.
+From Stdlib Require Import ZArith.
 Import ListNotations.
 Require Import algebra archimedean.
 Require Import functions.
 Require Import polynomial.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
-Require Import Coq.Lists.SetoidList.
-From Coq Require Import Classical.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import SetoidList.
+From Stdlib Require Import Classical.
 Require Import tuple.
 Require Import combinatorics.
-Require Import Psatz.
+From Stdlib Require Import Psatz.
 Open Scope algebra_scope.
 Section SequenceSetoid.
 Context `{SemiRing}.
@@ -616,7 +616,7 @@ Section AbstractPowerSeries.
   Definition ps_pdiff {d} i (a : ps d)  : ps d := match  (d - i)%nat with 0 => 0 | _ => tuple_derive a (nth1 d i) end.
 
   Definition ps_smul {d}  x (a : ps d)  : ps d := fun k => x * a k.
-  Infix "[*]" := ps_smul.
+  #[warnings="-notation-overridden"] Infix "[*]" := ps_smul.
   Definition ps_pdiff_first {d} (a : ps (S d)) n :  partial_index (ps_pdiff 0 a) n ==  partial_index (ps_smul #(S n) a)  (S n).
   Proof.
    unfold ps_smul.
@@ -781,7 +781,7 @@ Section AbstractPowerSeries.
     ring.
   Qed.
 
-  Lemma pdiff_partial_index_shift {d} (a : ps (S d)) n : partial_index (ps_pdiff 0 a) n == #(S n) [*] (partial_index a (S n)).
+  Lemma pdiff_partial_index_shift {d} (a : ps (S d)) n : partial_index (ps_pdiff 0 a) n == (#(S n)) [*] (partial_index a (S n)).
   Proof.
     rewrite ps_pdiff_first.
     intros k.
@@ -1404,7 +1404,7 @@ Qed.
     Opaque order.
     simpl.
     Transparent order.
-    enough (order k <? S i = true) as -> by auto.
+    enough ((order k <? S i) = true) as -> by auto.
     apply Nat.ltb_lt;lia.
  Qed.
 
@@ -1734,9 +1734,9 @@ Qed.
     simpl.
     destruct (order k); try lia;auto.
     simpl.
-    assert (order k <? S i = false) as ->.
+    assert ((order k <? S i) = false) as ->.
     apply Nat.ltb_ge;lia.
-    assert (order k =? S i = false) as ->;auto.
+    assert ((order k =? S i) = false) as ->;auto.
     apply Nat.eqb_neq;lia.
   Qed.
 
@@ -3142,7 +3142,7 @@ Qed.
      induction d; intros; try lia.
      destruct i;intros.
      - rewrite sum_order_next.
-       assert (sum (fun i => sum_order (partial_index D[0] a i) (n-i)) (S n) == sum (fun i => sum_order ( #( S i) [*] (partial_index a (S i))) (n-i)) (S n)) as ->.
+       assert (sum (fun i => sum_order (partial_index D[0] a i) (n-i)) (S n) == sum (fun i => sum_order ( (#( S i)) [*] (partial_index a (S i))) (n-i)) (S n)) as ->.
        {
          apply sum_ext.
          intros.

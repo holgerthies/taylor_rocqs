@@ -1,10 +1,10 @@
 Require Import algebra.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
 Require Import tuple.
-From Coq Require Import Psatz.
+From Stdlib Require Import Psatz.
 
-From Coq Require Import Classical.
+From Stdlib Require Import Classical.
 Require Import combinatorics.
 
 
@@ -263,6 +263,9 @@ Definition evalt {d}  (f : A^d) (x : B) (P : in_domaint f x) : C^d.
  End MultiEvaluation.
 Open Scope fun_scope.
   Notation "x \in_dom f" := (in_domain f x) (at level 5) : fun_scope.
+  (* level 1 is what Rocq 9.2 suggests for a postfix notation, but it makes
+     this one ambiguous with application; the level is deliberate. *)
+  #[warnings="-postfix-notation-not-level-1"]
   Notation " f @ ( x ; p )" := (eval f x p) (at level 5):fun_scope.  
 (*  Section MultiEvalLemmas. *)
 (*     Context {d} {A B C : Type} `{SemiRing (A := A)} `{SemiRing (A := C)} (f : A^d) `{E : forall n, n < d -> @HasEvaluation A B C (tuple_nth n f 0)}. *)
@@ -308,7 +311,7 @@ Section FunctionSpace.
       eval_id {m} n : forall x H, (n < m) -> (comp1 (m := m) n) @ (x; H) == tuple_nth n x 0;
       dom_diff {n} (f : A n) (x : (A 0)^n) i : x \in_dom f -> x \in_dom (D[i] f);
       dom_composition {r m n} (f : (A n)^r) (g : (A (S m))^n) (x : (A 0)^(S m)) P gx : g @ (x;P) == gx -> (gx \in_dom f) -> (x \in_dom (f \o g));
-      eval_composition_compat {r m n : nat} (f : (A n)^r) (g : (A (S m))^n) (x : (A 0)^(S m)) (Px : (x \in_dom g)) (Py : (g @ (x;Px) \in_dom f)) (Pz : x \in_dom (f \o g)) : f \o g @ (x;Pz)  == f @ (g @ (x;Px);Py)
+      eval_composition_compat {r m n : nat} (f : (A n)^r) (g : (A (S m))^n) (x : (A 0)^(S m)) (Px : (x \in_dom g)) (Py : ((g @ (x;Px)) \in_dom f)) (Pz : x \in_dom (f \o g)) : f \o g @ (x;Pz)  == f @ (g @ (x;Px);Py)
     }.
 
 End FunctionSpace.

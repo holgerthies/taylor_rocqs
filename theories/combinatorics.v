@@ -1,10 +1,10 @@
-From Coq Require Import Psatz.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
+From Stdlib Require Import Psatz.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
 Require Import algebra archimedean.
-From Coq Require Import ZArith.
+From Stdlib Require Import ZArith.
 Require Import tuple.
-From Coq Require Import List.
+From Stdlib Require Import List.
 
 Open Scope algebra_scope.
 

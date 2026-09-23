@@ -1,12 +1,12 @@
 
 Declare ML Module "plot_plugin.plugin".
-From Coq Require Import QArith.
-Require Import Qreals.
+From Stdlib Require Import QArith.
+From Stdlib Require Import Qreals.
 Require Import combinatorics.
 Require Import algebra.
-From Coq Require Import Setoid.
-Require Import Coq.Classes.SetoidClass.
-From Coq Require Import Reals Psatz.
+From Stdlib Require Import Setoid.
+From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import Reals Psatz.
 From Interval Require Import Tactic Plot.
 Require Import Interval.Interval.Float.        
 Require Import Interval.Float.Specific_ops.    
@@ -18,16 +18,16 @@ Require Import odebounds.
 Require Import realanalytic.
 Require Import abstractpowerseries.
 Require Import Interval.Real.Xreal.
-Require Import Coq.Reals.Rdefinitions.
+From Stdlib Require Import Reals.Rdefinitions.
 Require Import coqrationals.
 
-Require Import Coq.Reals.Raxioms.
-Require Import String.
-Require Import Coq.Numbers.DecimalString.
-Require Import Coq.Strings.String.
-Require Import Coq.ZArith.ZArith.
+From Stdlib Require Import Reals.Raxioms.
+From Stdlib Require Import String.
+From Stdlib Require Import Numbers.DecimalString.
+From Stdlib Require Import Strings.String.
+From Stdlib Require Import ZArith.ZArith.
 Require Import interval interval_string.
-From Coq Require Import List.
+From Stdlib Require Import List.
 
 Module Type IIVP_PARAMS.
   Parameter prec : positive.

@@ -1,27 +1,26 @@
--I .
--R . TR
-plot_plugin.mlpack
-g_plot_plugin.mlg
-plot.v
-tuple.v
-algebra.v
-archimedean.v
-combinatorics.v
-functions.v
-polynomial.v
-abstractpowerseries.v
-ode.v
-odebounds.v
-realanalytic.v
-pivp.v
-coqrationals.v
-coqreals.v
-examples.v
-interval.v
-interval_string.v
-iode.v
+-I src
+-R theories TR
 
-# example (benchmarks) can take a long time
-# so its better to run/compile them separately
-# cauchyreal_examples.v
-# interval_examples.v
+src/plot_plugin.mlpack
+src/g_plot_plugin.mlg
+
+theories/tuple.v
+theories/algebra.v
+theories/archimedean.v
+theories/combinatorics.v
+theories/functions.v
+theories/polynomial.v
+theories/abstractpowerseries.v
+theories/ode.v
+theories/odebounds.v
+theories/realanalytic.v
+theories/pivp.v
+theories/coqrationals.v
+theories/coqreals.v
+theories/examples.v
+theories/interval.v
+theories/interval_string.v
+theories/iode.v
+
+# The files in examples/ are compiled separately: the benchmarks take a long
+# time, and examples/plot.v starts the plotting script.  See the README.
