@@ -324,3 +324,23 @@ Defined.
 #[global] Instance banach_space_R : BanachSpace R.
 Proof. constructor; intros xn F; exact (has_limit xn F). Defined.
 End RealNormedSpace.
+
+(* a bounded action of a normed space K on a normed space E: |k e| <= |k| |e|.
+   Instances: R by scalar multiplication (here), a normed algebra on itself (normedalgebra.v). *)
+Section Actions.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Local Open Scope algebra_scope.
+
+Class BoundedAction (K E : Type) `{K_normed : NormedSpace (CR := CR) K} `{E_normed : NormedSpace (CR := CR) E} := {
+  act : K -> E -> E;
+  act_proper :: Proper (equiv ==> equiv ==> equiv) act;
+  norm_act k e : `|act k e| <= `|k| * `|e|
+}.
+
+#[global] Instance scalar_action {E : Type} `{NormedSpace (CR := CR) E} : BoundedAction R E.
+Proof.
+  refine {| act := vscale |}. intros k e. rewrite norm_scale. apply le_refl.
+Defined.
+End Actions.

@@ -7,7 +7,7 @@ From Stdlib Require Import Psatz List Ring ZArith QArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple polynomial combinatorics timederiv polyivp psderivative germeval odederivative.
+Require Import algebra archimedean realpowers tuple polynomial combinatorics timederiv polyivp psderivative germeval odederivative.
 Open Scope algebra_scope.
 
 Section TaylorStep.

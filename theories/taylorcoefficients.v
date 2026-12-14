@@ -12,7 +12,7 @@
 From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple polynomial combinatorics polyivp.
+Require Import algebra archimedean realpowers tuple polynomial combinatorics polyivp.
 Require Import maxnorm normedspace derivative odesolution polyderivative psderivative seriesproduct odederivative timederiv.
 
 Section TaylorCoefficients.

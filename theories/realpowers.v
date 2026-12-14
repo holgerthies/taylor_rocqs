@@ -1,0 +1,70 @@
+(* Facts about powers in the constructive reals: |x^n| = |x|^n, rational powers, and
+   powers of 1/2. *)
+From Stdlib Require Import ZArith QArith Qpower Qround Psatz Arith.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+From Stdlib Require Import Reals.Abstract.ConstructiveReals.
+Require Import algebra archimedean qpower.
+
+Lemma two_pow_le n m : (n <= m)%nat -> (Z.pos (two_pow n) <= Z.pos (two_pow m))%Z.
+Proof.
+  intros Hnm; rewrite !two_pow_Z; apply Z.pow_le_mono_r; lia.
+Qed.
+
+(* 2^-p q <= 1 for p = ceil q *)
+Lemma two_pow_ceiling q : (QArith_base.Qmult (1 # two_pow (Z.to_nat (Qceiling q))) q <= 1)%Q.
+Proof.
+  set (p := Z.to_nat (Qceiling q)).
+  assert (Hq : (q <= inject_Z (Z.pos (two_pow p)))%Q).
+  { apply (Qle_trans _ _ _ (Qle_ceiling q)); rewrite <- Zle_Qle.
+    pose proof (two_pow_ge p); unfold p in *; lia. }
+  rewrite Qmult_comm; change (q * (1 # two_pow p))%Q with (q / inject_Z (Z.pos (two_pow p)))%Q.
+  apply Qle_shift_div_r; [reflexivity|]; rewrite Qmult_1_l; exact Hq.
+Qed.
+
+Section RealPowers.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring RPRing: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+
+Lemma inv2_pos : 0 <= (inv2 : R).
+Proof. apply inv_Sn_pos. Qed.
+
+Lemma abs_of_npow (x : R) n : abs (npow x n) == npow (abs x) n.
+Proof.
+  induction n as [|n IH]; simpl; [apply abs_pos, le_0_1|].
+  rewrite abs_mult, IH; reflexivity.
+Qed.
+
+Lemma npow_inject_Qpower (x : Q) n : npow (inject_Q x) n == inject_Q (x ^ Z.of_nat n).
+Proof.
+  induction n as [|n IH]; [simpl; rewrite Q1; reflexivity|].
+  simpl npow; rewrite IH, Qpow_S, archimedean.Qmult; reflexivity.
+Qed.
+
+(* 2^-m <= eps for m = denominator of eps *)
+Lemma inv2_den_le eps : (0 < eps)%Q -> npow (inv2 : R) (Pos.to_nat (Qden eps)) <= inject_Q eps.
+Proof.
+  intros Heps; rewrite npow_inv2; apply Qle.
+  pose proof (two_pow_ge (Pos.to_nat (Qden eps))) as Ht; rewrite positive_nat_Z in Ht.
+  destruct eps as [en ed]; unfold Qlt in Heps; unfold QArith_base.Qle; simpl in *; nia.
+Qed.
+
+(* <= is closed: an error 2^-m for every m can be dropped *)
+Lemma le_of_inv2 (u v : R) : (forall m, u <= v + npow inv2 m) -> u <= v.
+Proof.
+  intros Huv; apply le_closed; intros eps Heps.
+  apply (le_trans _ _ _ (Huv (Pos.to_nat (Qden eps)))).
+  apply le_le_plus_le; [apply le_refl|apply inv2_den_le, Heps].
+Qed.
+
+Lemma npow_inv2_anti n m : (n <= m)%nat -> npow (inv2 : R) m <= npow inv2 n.
+Proof.
+  intros Hnm; rewrite !npow_inv2; apply Qle; unfold QArith_base.Qle; simpl.
+  pose proof (two_pow_le n m Hnm); lia.
+Qed.
+
+Lemma inv2_ceiling q : npow (inv2 : R) (Z.to_nat (Qceiling q)) * inject_Q q <= 1.
+Proof. rewrite npow_inv2, <- Qmult, <- Q1; apply Qle, two_pow_ceiling. Qed.
+End RealPowers.

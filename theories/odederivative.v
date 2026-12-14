@@ -11,7 +11,7 @@
 From Stdlib Require Import QArith Qpower Qround ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple polynomial combinatorics polyivp.
+Require Import algebra archimedean realpowers tuple polynomial combinatorics polyivp.
 Require Import derivative polyderivative psderivative formalsolution indexset maxnorm normedspace germ germeval formalbound polyhurwitz listsum.
 
 (* rational powers of 1/2 *)
@@ -51,9 +51,6 @@ Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring HRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
-
-Lemma inv2_pos : 0 <= (inv2 : R).
-Proof. apply inv_Sn_pos. Qed.
 
 Lemma npow_monotone x y n : 0 <= x -> x <= y -> npow x n <= npow (y : R) n.
 Proof. intros. induction n; simpl; [apply le_refl|]. apply mul_le_le_compat_pos; auto. apply npow_pos; auto. Qed.
@@ -204,6 +201,64 @@ Proof.
   - rewrite <- Q1, <- archimedean.Qplus, <- archimedean.Qmult. apply le_refl.
 Qed.
 End Geometric.
+
+(* the solver's truncation error: a sharper tail bound for one-variable germs whose terms
+   decay geometrically *)
+Section GeometricTail.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring GTRing: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+Context {E : Type} `{BanachSpace (CR := CR) E}.
+
+(* geometric decay of the terms: if |t^n c_n / n!| <= K th^n with 2 th <= 1, then the value
+   is within 2 K th^N of the partial sum of the first N terms *)
+Theorem germ_eval_geometric (g : germ (J := nat) (E := E)) t Ht (K th : R) N :
+  0 <= th -> (1 + 1) * th <= 1 ->
+  (forall n, `|vscale (npow t n) (germ_taylor g n)| <= K * npow th n) ->
+  `|vsub (germ_eval g (real_point t) Ht) (vps_sum (germ_taylor g) t N)| <= (1 + 1) * K * npow th N.
+Proof.
+  intros Th0 Th1 Hc.
+  set (c := germ_taylor g).
+  assert (K0 : 0 <= K).
+  { pose proof (Hc 0%nat) as H0. cbn [npow] in H0. rewrite mul1 in H0. exact (le_trans _ _ _ (norm_nonneg _) H0). }
+  (* |s m - s N| <= 2 K th^N - 2 K th^m for m >= N *)
+  assert (Tail : forall m, (N <= m)%nat ->
+    `|vsub (vps_sum c t m) (vps_sum c t N)| <= (1 + 1) * K * npow th N - (1 + 1) * K * npow th m).
+  { intros m HNm. induction HNm.
+    - rewrite vsub_diag, norm_vzero.
+      setoid_replace ((1 + 1) * K * npow th N - (1 + 1) * K * npow th N) with (0 : R) by ring.
+      apply le_refl.
+    - unfold vps_sum at 1. rewrite vsum_S. fold (vps_sum c t m). rewrite vsub_vadd_r.
+      apply (le_trans _ _ _ (norm_triangle _ _)).
+      apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ IHHNm (Hc m))).
+      apply le_iff_le0. cbn [npow].
+      setoid_replace ((1 + 1) * K * npow th N - (1 + 1) * K * (th * npow th m)
+                      - ((1 + 1) * K * npow th N - (1 + 1) * K * npow th m + K * npow th m))
+        with (K * npow th m * (1 - (1 + 1) * th)) by ring.
+      apply mul_pos_pos; [apply mul_pos_pos; [exact K0|apply npow_pos, Th0]|].
+      apply le_iff_le0 in Th1. exact Th1. }
+  apply le_of_inv2; intros m.
+  set (p := Z.to_nat (Qceiling (germ_bound g))).
+  set (m' := (N + m + p)%nat).
+  pose proof (germ_eval_ps_sum g t Ht m') as Ev. fold c in Ev.
+  apply (le_trans _ _ _ (norm_vsub_triangle _ (vps_sum c t m') _)). rewrite addC. apply le_le_plus_le.
+  - apply (le_trans _ _ _ (Tail m' ltac:(unfold m'; lia))).
+    apply le_iff_le0.
+    setoid_replace ((1 + 1) * K * npow th N - ((1 + 1) * K * npow th N - (1 + 1) * K * npow th m'))
+      with ((1 + 1) * K * npow th m') by ring.
+    apply mul_pos_pos; [apply mul_pos_pos; [apply (le_trans _ 1); [apply le_0_1|];
+      setoid_replace (1 : R) with (1 + 0 : R) at 1 by ring; apply le_le_plus_le; [apply le_refl|apply le_0_1]|exact K0]|].
+    apply npow_pos, Th0.
+  - apply (le_trans _ _ _ Ev). unfold m'. rewrite npow_plus.
+    setoid_replace (npow inv2 (N + m) * npow inv2 p * inject_Q (germ_bound g))
+      with (npow (inv2 : R) (N + m) * (npow inv2 p * inject_Q (germ_bound g))) by ring.
+    apply (le_trans _ (npow (inv2 : R) (N + m) * 1)).
+    + apply mul_le_compat_pos; [apply npow_pos, inv_Sn_pos|apply inv2_ceiling].
+    + rewrite mul1. apply npow_inv2_anti. lia.
+Qed.
+End GeometricTail.
 
 Section Solver.
 Context `{CR : ConstructiveReals}.
@@ -433,11 +488,14 @@ Proof.
     rewrite rad_spec, mul1. apply le_refl.
 Qed.
 
-Lemma half_radius t : abs t <= rad -> in_half_radius sol_germ t.
-Proof. intros H. unfold in_half_radius. change (`|t|) with (abs t). cbn [germ_radius sol_germ]. exact (le_trans _ _ _ H rad_half). Qed.
+Lemma half_radius t : abs t <= rad -> in_half_radius sol_germ (real_point t).
+Proof.
+  intros H. apply in_half_radius_real.
+  cbn [germ_radius sol_germ]. exact (le_trans _ _ _ H rad_half).
+Qed.
 
-(* the value of the step at |t| <= rad *)
-Definition sol_value t (Ht : abs t <= rad) : R^(S d) := germ_eval sol_germ t (half_radius t Ht).
+(* the value of the step at |t| <= rad: the germ evaluated at t *)
+Definition sol_value t (Ht : abs t <= rad) : R^(S d) := germ_eval sol_germ (real_point t) (half_radius t Ht).
 
 Lemma germ_taylor_coeffs n : germ_taylor sol_germ n == coeffs n.
 Proof. unfold germ_taylor, coeffs. cbn [germ_coeffs sol_germ]. rewrite invfact_Q. reflexivity. Qed.
@@ -466,7 +524,8 @@ Qed.
 Lemma solution_tail t (Ht : abs t <= rad) (th : R) N : 0 <= th -> (1 + 1) * th <= 1 -> abs t * Rc <= th ->
   `|vsub (sol_value t Ht) (vps_sum coeffs t N)| <= (1 + 1) * Kb * npow th N.
 Proof.
-  intros T0 T1 Tt. rewrite <- vps_sum_coeffs. apply germ_eval_geometric; auto.
+  intros T0 T1 Tt. rewrite <- vps_sum_coeffs. unfold sol_value.
+  apply (germ_eval_geometric sol_germ t (half_radius t Ht) Kb th N T0 T1).
   intros n. rewrite germ_taylor_coeffs, norm_scale.
   apply (le_trans _ (npow (abs t) n * (Kb * npow Rc n))).
   { change (abs (npow t n) * `|coeffs n| <= npow (abs t) n * (Kb * npow Rc n)).

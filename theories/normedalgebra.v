@@ -52,4 +52,8 @@ Proof.
     intros i Hi. rewrite vec_mult_spec, abs_mult by auto.
     apply mul_le_le_compat_pos; try apply abs_nonneg; apply abs_le_max_norm; auto.
 Defined.
+
+(* a normed algebra acts on itself by multiplication *)
+#[global] Instance algebra_action {E : Type} `{NormedAlgebra E} : BoundedAction E E.
+Proof. refine {| act := mul |}. apply norm_mul. Defined.
 End NormedAlgebra.

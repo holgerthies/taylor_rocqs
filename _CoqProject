@@ -22,6 +22,7 @@ theories/maxnorm.v
 theories/normedspace.v
 theories/normedalgebra.v
 theories/qpower.v
+theories/realpowers.v
 theories/listsum.v
 theories/germ.v
 theories/derivative.v
