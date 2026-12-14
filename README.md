@@ -16,7 +16,7 @@ The version the paper reports on is tagged `v1.0-cpp`.
 
 ## Tested environment
 The development has been tested with **Rocq 9.2**.  
-The [**coq-interval**](https://coqinterval.gitlabpages.inria.fr/) library is required for the interval backend.
+The [**coq-interval**](https://coqinterval.gitlabpages.inria.fr/) library is required only for the interval backend in `legacy/`.
 All other files depend only on the Rocq standard library.
 
 ## Installing with opam
@@ -48,22 +48,17 @@ They are not part of `make`, because some of them run for a long time and
 **Caution:** Some examples need long running-times. 
 You might wish to adjust the parameter settings in the files to reduce runtime if needed.
 
-- **Minimal demo:**
-
-    ````bash
-    coqc -I src -R theories TR examples/demo_small.v
-    ````
-
 - **Exact reals (Cauchy reals):**
 
     ````bash
-    coqc -I src -R theories TR examples/cauchyreal_examples.v
+    coqc -R theories TR examples/cauchyreal_examples.v
     ````
 
-- **Interval backend:**
+- **Interval backend and demos (legacy, see below):** from `legacy/`, after `make` in the root and in `legacy/`,
 
     ````bash
-    coqc -I src -R theories TR examples/interval_examples.v
+    coqc -I src -R ../theories TR -R theories TRLegacy examples/demo_small.v
+    coqc -I src -R ../theories TR -R theories TRLegacy examples/interval_examples.v
     ````
 
 Benchmark logs corresponding to these runs are provided in the `benchmarks/`
@@ -71,20 +66,20 @@ directory.
 
 ### Plotting a trajectory (experimental)
 
-The plugin in `src/` sends a computed trajectory to one of the Python scripts
-in `plot/`, which draws it while the file is being processed.  This is
+The plugin in `legacy/src/` sends a computed trajectory to one of the Python scripts
+in `legacy/plot/`, which draws it while the file is being processed.  This is
 experimental: it starts an external process, and it is only useful when Rocq is
-run from the repository root, since the script is looked up by a relative path.
+run from `legacy/`, since the script is looked up by a relative path.
 
-The scripts need `numpy` and `matplotlib`.  From the repository root:
+The scripts need `numpy` and `matplotlib`.  From `legacy/`:
 
 ````bash
-coqc -I src -R theories TR examples/plot.v
+coqc -I src -R ../theories TR -R theories TRLegacy examples/plot.v
 ````
 
 By default the plugin runs `python3 plot/iplot3.py`.  Both parts can be changed
 from inside a file, which is what to do if `python3` is not on the `PATH` or
-the working directory is not the repository root:
+the working directory is not `legacy/`:
 
 ````coq
 SetPythonPath "/path/to/python3".
@@ -95,11 +90,8 @@ SetPlotScript "/path/to/iplot3.py".
 - `_CoqProject` — lists the core library files (example files are not included here).
 - `rocq-taylor-rocqs.opam` — the opam package description.
 - `theories/` — the library; it is installed under the logical directory `TR`.
-- `src/` — the plotting plugin (`g_plot_plugin.mlg`, `plot_plugin.mlpack`, `META.plot_plugin`).
-- `plot/` — the Python scripts the plugin drives.
-- `examples/demo_small.v` — a minimal usage example.
-- `examples/demo.v` — a longer one, over both backends.
 - `examples/cauchyreal_examples.v` — additional runs and timing measures over exact reals.
-- `examples/interval_examples.v` — same for the coq-interval backend.
-- `examples/plot.v` — a minimal use of the plotting plugin.
+- `legacy/` — the coq-interval backend, which is not verified (it works over the axiomatic Stdlib reals), with its own `_CoqProject` built on top of `theories/`:
+  `theories/` (`interval.v`, `interval_string.v`, `iode.v`), `src/` (the plotting plugin), `plot/` (the Python scripts the plugin drives),
+  `examples/` (`demo_small.v`, `demo.v`, `interval_examples.v`, `plot.v`) and `benchmarks/bench_interval.out.txt`.
 - `benchmarks/` — raw outputs from executing the examples. The logs correspond to the runs reported in the paper.

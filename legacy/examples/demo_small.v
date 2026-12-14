@@ -2,7 +2,7 @@
 
 (* PIVPs with rational coefficients can be defined abstractly *)
 
-Require Import algebra ode polynomial functions.
+Require Import algebra ode polynomial.
 From Stdlib Require Import Psatz. 
 From Stdlib Require Import List.
 Require Import tuple.
@@ -30,7 +30,8 @@ From Stdlib.Reals Require Import ConstructiveCauchyReals.
 From Stdlib.Reals.Cauchy Require Import ConstructiveRcomplete.
 Require Import coqreals.
 
-Definition RQ := CRcarrier CRealConstructive.
+Require Import crealcomputable.
+Definition RQ := CRcarrier CRealComputable.
 
 (*helper function for printing *)
  Definition  seq_tuple {d} (p : (RQ * tuple d RQ))  (z : Z): Q * list Q.
@@ -44,7 +45,7 @@ Definition RQ := CRcarrier CRealConstructive.
 
 (* exact solution at t=r/2 *)
 
-Definition spiral_exact := (pivp_max_step (A:=RQ) spiral_f spiral_y0). 
+Definition spiral_exact := (pivp_max_step (R := CRealComputable) spiral_f spiral_y0). 
 Eval vm_compute in (seq_tuple (spiral_exact) (3)).
 
 

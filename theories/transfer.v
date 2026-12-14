@@ -1,0 +1,206 @@
+(* A relation between two instances of the raw operations that is preserved by the
+   operations is preserved by the polynomial functions of polynomial.v built from them.
+   Used for enclosures: a ball computation encloses the computation on reals. *)
+From Stdlib Require Import Psatz List.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+Import ListNotations.
+Require Import algebra archimedean tuple polynomial polyivp.
+
+Section Transfer.
+Context {X Y : Type} `{SX : Setoid X} `{SY : Setoid Y}
+        `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
+Variable R : X -> Y -> Prop.
+Hypothesis R0 : R 0 0.
+Hypothesis R1 : R 1 1.
+Hypothesis Radd : forall a b a' b', R a b -> R a' b' -> R (a + a') (b + b').
+Hypothesis Rmul : forall a b a' b', R a b -> R a' b' -> R (a * a') (b * b').
+
+Lemma nth_rel (p : list X) (q : list Y) i : Forall2 R p q -> R (nth i p 0) (nth i q 0).
+Proof.
+  intros F. revert i. induction F; intros [|i]; simpl; auto.
+Qed.
+
+Lemma sum_polyf_rel p q p' q' :
+  Forall2 R p q -> Forall2 R p' q' -> Forall2 R (sum_polyf p p') (sum_polyf q q').
+Proof.
+  intros F. revert p' q'. induction F; intros p' q' F'; simpl; auto.
+  destruct F'; constructor; auto.
+Qed.
+
+Lemma mult_polyf_rel p q p' q' :
+  Forall2 R p q -> Forall2 R p' q' -> Forall2 R (mult_polyf p p') (mult_polyf q q').
+Proof.
+  intros F F'.
+  assert (C : forall n i, R (convolution_coeff_rec p p' n i) (convolution_coeff_rec q q' n i)).
+  { intros n i. induction i; simpl; apply Radd; auto; apply Rmul; apply nth_rel; auto. }
+  assert (L : length p = length q /\ length p' = length q') by (split; eapply Forall2_length; eauto).
+  destruct L as [L L'].
+  assert (M : forall n, Forall2 R (mult_coefficients_rec p p' n) (mult_coefficients_rec q q' n)).
+  { induction n; simpl; constructor; auto.
+    unfold convolution_coeff. rewrite L, L'. apply C. }
+  unfold mult_polyf, mult_coefficients.
+  destruct F; [constructor|]. destruct F'; [constructor|].
+  rewrite L, L'. apply M.
+Qed.
+
+Lemma eval_poly_rel p q x y : Forall2 R p q -> R x y -> R (eval_poly p x) (eval_poly q y).
+Proof.
+  intros F Rx. induction F; simpl; auto.
+Qed.
+
+Lemma sum_rel f g n : (forall i, (i < n)%nat -> R (f i) (g i)) -> R (sum f n) (sum g n).
+Proof.
+  intros F. unfold sum.
+  assert (G : forall i, In i (seq 0 n) -> R (f i) (g i)) by (intros i Hi; apply in_seq in Hi; apply F; lia).
+  clear F. induction (seq 0 n); simpl; auto.
+  apply Radd; [apply G; left|apply IHl; intros; apply G; right]; auto.
+Qed.
+
+Lemma derive_fast_rel p q : Forall2 R p q -> Forall2 R (derive_fast p) (derive_fast q).
+Proof.
+  intros F. unfold derive_fast. destruct F as [|a b p' q' _ F]; simpl; [constructor|].
+  generalize (R1 : R 1 1). generalize (1 : X) (1 : Y).
+  induction F; intros u v Ruv; simpl; constructor; auto.
+Qed.
+End Transfer.
+
+(* the relation on multivariate polynomials (coefficientwise) and on tuples *)
+Fixpoint mrel {X Y : Type} (R : X -> Y -> Prop) (n : nat) : @mpoly X n -> @mpoly Y n -> Prop :=
+  match n return @mpoly X n -> @mpoly Y n -> Prop with
+  | 0 => R
+  | S n => Forall2 (mrel R n)
+  end.
+
+(* componentwise; the defaults of tuple_nth do not matter for i < n *)
+Definition trel {X Y : Type} (R : X -> Y -> Prop) {n} (t : X^n) (u : Y^n) :=
+  forall i, (i < n)%nat -> forall a b, R (tuple_nth i t a) (tuple_nth i u b).
+
+Lemma tuple_nth_indep {T n} (t : T^n) i a b : (i < n)%nat -> tuple_nth i t a = tuple_nth i t b.
+Proof. destruct t as [l L]. simpl. intros. apply nth_indep. lia. Qed.
+
+Lemma trel_intro {X Y : Type} `{SX : Setoid X} `{SY : Setoid Y} `{RX : @RawRing X SX} `{RY : @RawRing Y SY}
+  (R : X -> Y -> Prop) n (t : X^n) (u : Y^n) : (forall i, (i < n)%nat -> R t\_i u\_i) -> trel R t u.
+Proof. intros F i Hi a b. rewrite (tuple_nth_indep t i a 0), (tuple_nth_indep u i b 0); auto. Qed.
+
+Section MTransfer.
+Context {X Y : Type} `{SX : Setoid X} `{SY : Setoid Y}
+        `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
+Variable R : X -> Y -> Prop.
+Hypothesis R0 : R 0 0.
+Hypothesis R1 : R 1 1.
+Hypothesis Radd : forall a b a' b', R a b -> R a' b' -> R (a + a') (b + b').
+Hypothesis Rmul : forall a b a' b', R a b -> R a' b' -> R (a * a') (b * b').
+
+Lemma mrel_ops n : mrel R n 0 0 /\ mrel R n 1 1 /\
+  (forall a b a' b', mrel R n a b -> mrel R n a' b' -> mrel R n (a + a') (b + b')) /\
+  (forall a b a' b', mrel R n a b -> mrel R n a' b' -> mrel R n (a * a') (b * b')).
+Proof.
+  induction n as [|n [Z [O [A M]]]]; [repeat split; auto|].
+  repeat split.
+  - constructor.
+  - repeat constructor; auto.
+  - intros. apply (sum_polyf_rel (mrel R n)); auto.
+  - intros. apply (mult_polyf_rel (mrel R n)); auto.
+Qed.
+
+Lemma const_to_mpoly_rel n x y : R x y -> mrel R n (const_to_mpoly n x) (const_to_mpoly n y).
+Proof. intros. induction n; simpl; auto. Qed.
+
+Lemma eval_tuple_rel n (p : @mpoly X n) q t u : mrel R n p q -> trel R t u -> R (eval_tuple p t) (eval_tuple q u).
+Proof.
+  revert p q. induction n; intros p q Hp Ht; simpl; auto.
+  destruct (destruct_tuple_cons t) as [x [t' ->]].
+  destruct (destruct_tuple_cons u) as [y [u' ->]].
+  apply IHn.
+  - unfold eval_mpoly. apply (eval_poly_rel (mrel R n)); try apply mrel_ops; auto.
+    apply const_to_mpoly_rel.
+    specialize (Ht 0%nat ltac:(lia) 0 0). rewrite !tuple_nth_cons_hd in Ht. exact Ht.
+  - intros i Hi a b. specialize (Ht (S i) ltac:(lia) a b). rewrite !tuple_nth_cons_tl in Ht. exact Ht.
+Qed.
+End MTransfer.
+
+Section Composition.
+Context {X Y : Type} `{SX : Setoid X} `{SY : Setoid Y}
+        `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
+Variable R : X -> Y -> Prop.
+Hypothesis R0 : R 0 0.
+Hypothesis R1 : R 1 1.
+Hypothesis Radd : forall a b a' b', R a b -> R a' b' -> R (a + a') (b + b').
+Hypothesis Rmul : forall a b a' b', R a b -> R a' b' -> R (a * a') (b * b').
+
+Lemma to_mmpoly_rel n m (p : @mpoly X n) q : mrel R n p q -> mrel (mrel R m) n (to_mmpoly m p) (to_mmpoly m q).
+Proof.
+  revert p q. induction n; intros p q Hp; [apply (const_to_mpoly_rel R); auto|].
+  induction Hp; simpl; constructor; auto.
+Qed.
+
+Lemma mpoly_composition_rel n m (p : @mpoly X n) q ps qs :
+  mrel R n p q -> trel (mrel R m) ps qs -> mrel R m (mpoly_composition p ps) (mpoly_composition q qs).
+Proof.
+  intros Hp Hs. unfold mpoly_composition.
+  destruct (mrel_ops R R0 R1 Radd Rmul m) as [Z [O [A M]]].
+  apply (eval_tuple_rel (mrel R m)); auto.
+  apply to_mmpoly_rel; auto.
+Qed.
+
+Lemma poly_comp1_rel m i : mrel R m (poly_comp1 i) (poly_comp1 i).
+Proof.
+  revert m. induction i; intros [|m]; simpl; auto; repeat constructor; auto;
+    apply (mrel_ops R R0 R1 Radd Rmul).
+Qed.
+
+Lemma shift_mpoly_rel d e (p : (@mpoly X (S d))^e) q y0 z0 :
+  trel (mrel R (S d)) p q -> trel R y0 z0 -> trel (mrel R (S d)) (shift_mpoly p y0) (shift_mpoly q z0).
+Proof.
+  intros Hp Hy. unfold shift_mpoly.
+  destruct (seq_to_tuple _ _) as [s Hs]. destruct (seq_to_tuple _ _) as [s' Hs'].
+  apply trel_intro. intros i Hi. rewrite !(tuple_map_nth _ _ _ _ 0) by auto.
+  apply mpoly_composition_rel; [apply Hp; auto|].
+  apply trel_intro. intros j Hj. rewrite Hs, Hs' by auto.
+  apply (mrel_ops R R0 R1 Radd Rmul); [apply poly_comp1_rel|apply (const_to_mpoly_rel R); apply Hy; auto].
+Qed.
+End Composition.
+
+Section DerivativePolynomials.
+Context {X Y : Type} `{FX : RawFieldOps (A := X)} `{FY : RawFieldOps (A := Y)}.
+Variable R : X -> Y -> Prop.
+Hypothesis R0 : R 0 0.
+Hypothesis R1 : R 1 1.
+Hypothesis Radd : forall a b a' b', R a b -> R a' b' -> R (a + a') (b + b').
+Hypothesis Rmul : forall a b a' b', R a b -> R a' b' -> R (a * a') (b * b').
+
+Lemma poly_pdiff_rel j n (p : @mpoly X n) q : mrel R n p q -> mrel R n (poly_pdiff j p) (poly_pdiff j q).
+Proof.
+  revert n p q. induction j; intros [|n] p q Hp; simpl; auto.
+  - apply (derive_fast_rel (mrel R n)); auto; apply (mrel_ops R R0 R1 Radd Rmul).
+  - induction Hp; simpl; constructor; auto.
+Qed.
+
+Lemma deriv_list_rel d (f : (@mpoly X (S d))^(S d)) g n i :
+  trel (mrel R (S d)) f g -> Forall2 (mrel R (S d)) (deriv_list f n i) (deriv_list g n i).
+Proof.
+  intros Hf. destruct (mrel_ops R R0 R1 Radd Rmul (S d)) as [Z [O [A M]]].
+  induction n; simpl; constructor; auto.
+  - apply (poly_comp1_rel R R0 R1 Radd Rmul (S d) i).
+  - apply (sum_rel (mrel R (S d))); auto. intros j Hj. apply M; [apply Hf; auto|].
+    apply poly_pdiff_rel. destruct IHn; simpl; auto.
+Qed.
+
+Hypothesis RQ : forall q, QArith_base.Qle (QArith_base.Qmake BinNums.Z0 BinNums.xH) q -> R (inject_Q q) (inject_Q q).
+
+Lemma inv_fact_rel n : R (inv_fact n) (inv_fact n).
+Proof.
+  induction n; simpl; auto. apply Rmul; auto. unfold inject_nat_inv. apply RQ.
+  unfold QArith_base.Qle. simpl. lia.
+Qed.
+
+Lemma taylor_coeffs_rel d (l : list (@mpoly X (S d))) l' y y' :
+  Forall2 (mrel R (S d)) l l' -> trel R y y' -> Forall2 R (taylor_coeffs l y) (taylor_coeffs l' y').
+Proof.
+  intros F Hy.
+  assert (C : forall T `{RawFieldOps (A := T)} (a : @mpoly T (S d)) l z, taylor_coeffs (a :: l) z =
+    taylor_coeffs l z ++ [inv_fact (length (taylor_coeffs l z)) * eval_tuple a z]) by reflexivity.
+  induction F; [constructor|]. rewrite !C, (Forall2_length IHF). apply Forall2_app; auto. constructor; auto.
+  apply Rmul; [apply inv_fact_rel|]. apply (eval_tuple_rel R R0 R1 Radd Rmul); auto.
+Qed.
+End DerivativePolynomials.

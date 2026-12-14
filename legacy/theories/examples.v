@@ -2,7 +2,7 @@
 We abstractly formalize some polynomial example ODEs so that they can be
 instantiated over an arbitrary type
  *)
-Require Import algebra ode polynomial functions.
+Require Import algebra ode polynomial.
 From Stdlib Require Import Psatz. 
 Require Import tuple.
 From Stdlib Require Import Setoid.
@@ -18,51 +18,51 @@ Import ListNotations.
 Open Scope poly_scope.
 Open Scope list_scope.
 Section IVP_Examples.
-   Context `{ArchimedeanField }.
-   Definition exp_ivp : PIVP := {|
-                                 pf := t([0;1] );
-                                 py0 := t(1)
-                               |}.
+Context `{RawFieldOps}.
+Definition exp_ivp : PIVP := {|
+                              pf := t([0;1] );
+                              py0 := t(1)
+                            |}.
 
 
-   Definition tan_ivp : PIVP := {|
-       pf := t([1;0;1]);
-       py0 := t(0)
-     |}.
+Definition tan_ivp : PIVP := {|
+    pf := t([1;0;1]);
+    py0 := t(0)
+  |}.
 
-  (* two-dimensional examples *)
+(* two-dimensional examples *)
 
-  (* y1' = y2; y2' = -y1; y0 = (0,1) *)
-   Definition sin_cos_ivp : PIVP := {|
-       pf := t([[0;1]]; [0;[opp 1]]);
-       py0 := t(0;1)
-     |}.
-    (* y1' = y2; y2' = mu * (1 - y1^2)y_2 - y_1; y0 = (0,0.1) *)
+(* y1' = y2; y2' = -y1; y0 = (0,1) *)
+Definition sin_cos_ivp : PIVP := {|
+    pf := t([[0;1]]; [0;[opp 1]]);
+    py0 := t(0;1)
+  |}.
+ (* y1' = y2; y2' = mu * (1 - y1^2)y_2 - y_1; y0 = (0,0.1) *)
 
-   Definition vdp_ivp (mu : A): PIVP := {|
-       pf := t([[0;1]]; [[0;mu]; [opp 1]; [0; opp mu]]);
-       py0 := t(0;inv_approx (inject_nat 10))
-     |}.
+Definition vdp_ivp (mu : A): PIVP := {|
+    pf := t([[0;1]]; [[0;mu]; [opp 1]; [0; opp mu]]);
+    py0 := t(0;inv_approx (inject_nat 10))
+  |}.
 
-  (* (* three-dimensional examples *) *)
-  (*       y1' = y2^2;  y2' = - y2^2 * y3; y2^3 ); *)
-   Definition arctan_ivp : PIVP := {|
-       pf := t([[0;0;1]];[[0;0;[0;opp 1]]];[[0;0;0;1]]);
-       py0 := t(0;1;0)
-     |}.
+(* (* three-dimensional examples *) *)
+(*       y1' = y2^2;  y2' = - y2^2 * y3; y2^3 ); *)
+Definition arctan_ivp : PIVP := {|
+    pf := t([[0;0;1]];[[0;0;[0;opp 1]]];[[0;0;0;1]]);
+    py0 := t(0;1;0)
+  |}.
 
 
-  (* (* y1' = a(y2 - y1); y2' = y1*(b-y3)-y2; y3' = y1*y2 - c*y3; y0 = (1;1;1) *) *)
+(* (* y1' = a(y2 - y1); y2' = y1*(b-y3)-y2; y3' = y1*y2 - c*y3; y0 = (1;1;1) *) *)
 
-   Definition lorenz_ivp (a b c : A) : PIVP := {|
-                                                pf := t(
-                                                          (* y2*a + y1*(-a) *)
-                                                          [[0;[a]];[[opp a]]];
-                                                          (* y2*-1 + y1*(b) *)
-                                                          [[0;[opp 1]];[[b;opp 1]]];
-                                                          [[[0;opp c]]; [0;[1]]]);
-       py0 := t(1;1;1)
-     |}.
+Definition lorenz_ivp (a b c : A) : PIVP := {|
+                                             pf := t(
+                                                       (* y2*a + y1*(-a) *)
+                                                       [[0;[a]];[[opp a]]];
+                                                       (* y2*-1 + y1*(b) *)
+                                                       [[0;[opp 1]];[[b;opp 1]]];
+                                                       [[[0;opp c]]; [0;[1]]]);
+    py0 := t(1;1;1)
+  |}.
 
 End IVP_Examples.
 

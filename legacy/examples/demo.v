@@ -2,7 +2,7 @@
 
 (* PIVPs with rational coefficients can be defined abstractly *)
 
-Require Import algebra ode polynomial functions.
+Require Import algebra ode polynomial.
 From Stdlib Require Import Psatz. 
 From Stdlib Require Import List.
 Require Import tuple.
@@ -22,7 +22,8 @@ From Stdlib.Reals Require Import ConstructiveCauchyReals.
 From Stdlib.Reals.Cauchy Require Import ConstructiveRcomplete.
 Require Import coqreals.
 
-Definition RQ := CRcarrier CRealConstructive.
+Require Import crealcomputable.
+Definition RQ := CRcarrier CRealComputable.
 
 (*helper function for printing *)
  Definition  seq_tuple {d} (p : (RQ * tuple d RQ))  (z : Z): Q * list Q.

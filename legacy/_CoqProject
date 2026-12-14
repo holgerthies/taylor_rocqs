@@ -1,0 +1,24 @@
+-I src
+-R ../theories TR
+-R theories TRLegacy
+
+src/plot_plugin.mlpack
+src/g_plot_plugin.mlg
+
+theories/algebralemmas.v
+theories/polynomiallemmas.v
+theories/composition.v
+theories/abstractpowerseries.v
+theories/ode.v
+theories/odebounds.v
+theories/realanalytic.v
+theories/pivp.v
+theories/coqrationals.v
+theories/examples.v
+theories/crealcomputable.v
+theories/interval.v
+theories/interval_string.v
+theories/iode.v
+
+# The files in examples/ are compiled separately, from this directory, after
+# the main library is built: rocq c -I src -R ../theories TR -R theories TRLegacy examples/demo_small.v

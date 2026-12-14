@@ -1,0 +1,231 @@
+(* Fixed-point balls: the value m 2^-w with radius e 2^-w at working precision w.
+   The operations instantiate the raw operations of algebra.v and archimedean.v, so
+   the polynomial functions of the framework run on balls.  Soundness: for any
+   reals R : ConstructiveReals, if x lies in a and y in b, then x + y lies in badd a b, x * y in
+   bmul a b, and so on (section Soundness). *)
+From Stdlib Require Import ZArith QArith Qround Qabs Qminmax Psatz.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+From Stdlib Require Import Reals.Abstract.ConstructiveReals.
+Require Import algebra archimedean.
+
+Record ball := B { m : Z; e : Z }.
+
+#[global] Instance ball_setoid : Setoid ball.
+Proof. exists (@eq ball). split; auto. intros a b c -> ->; auto. Defined.
+
+Section Ops.
+Open Scope Z_scope.
+Variable w : Z.
+
+Definition shr x := Z.shiftr x w.
+Definition shr_up x := - Z.shiftr (- x) w.
+Definition bzero := B 0 0.
+Definition bone := B (Z.shiftl 1 w) 0.
+Definition of_Q (q : Q) := B (Qfloor (q * inject_Z (Z.shiftl 1 w))) 1.
+Definition badd a b := B (m a + m b) (e a + e b).
+Definition bneg a := B (- m a) (e a).
+Definition bmul a b :=
+  B (shr (m a * m b)) (shr_up (Z.abs (m a) * e b + Z.abs (m b) * e a + e a * e b) + 1).
+Definition babs a := B (Z.abs (m a)) (e a).
+Definition bmax a b := B (Z.max (m a) (m b)) (Z.max (e a) (e b)).
+Definition sup a : Q := (Z.abs (m a) + e a) # Z.to_pos (Z.shiftl 1 w).
+Definition ulps (q : Q) : Z := Qceiling (q * inject_Z (Z.shiftl 1 w)).
+
+Definition ball_rawRing : @RawRing ball _ :=
+  {| zero := bzero; one := bone; add := badd; mul := bmul |}.
+Definition ball_rawRingWithOpp : @RawRingWithOpp ball _ ball_rawRing := {| opp := bneg |}.
+(* inv_approx and upper are not used by the step on balls *)
+Definition ball_rawFieldOps : @RawFieldOps ball _ _ ball_rawRingWithOpp :=
+  {| inject_Q := of_Q; abs := babs; max := bmax; inv_approx := fun _ => bzero; upper := fun _ => 0%nat |}.
+End Ops.
+
+(* rounding facts in Q *)
+Section Rounding.
+Variable w : Z.
+Hypothesis w0 : (0 <= w)%Z.
+Let P := Z.to_pos (Z.shiftl 1 w).
+
+Lemma P_spec : Zpos P = Z.shiftl 1 w /\ (0 < Z.shiftl 1 w)%Z.
+Proof.
+  rewrite Z.shiftl_1_l. assert (0 < 2 ^ w)%Z by (apply Z.pow_pos_nonneg; lia).
+  unfold P. rewrite Z.shiftl_1_l. split; [apply Z2Pos.id|]; auto.
+Qed.
+
+Lemma shr_spec x : (Z.shiftl 1 w * shr w x <= x < Z.shiftl 1 w * shr w x + Z.shiftl 1 w)%Z.
+Proof.
+  destruct P_spec as [_ H]. unfold shr. rewrite Z.shiftr_div_pow2, <- Z.shiftl_1_l by auto.
+  set (p := Z.shiftl 1 w) in *. set (q := (x / p)%Z).
+  pose proof (Z.mod_pos_bound x _ H). pose proof (Z.div_mod x p ltac:(lia)). fold q in H1. lia.
+Qed.
+
+Lemma shr_up_spec x : (x <= Z.shiftl 1 w * shr_up w x)%Z.
+Proof. unfold shr_up. pose proof (shr_spec (- x)). unfold shr in H. lia. Qed.
+
+(* QArith_base.Qle: archimedean.v redefines <= *)
+Lemma mul_round ma mb ea eb : (0 <= ea)%Z -> (0 <= eb)%Z ->
+  QArith_base.Qle (Qabs ((ma # P) * (mb # P) - (shr w (ma * mb) # P)) +
+   (Qabs (ma # P) * (eb # P) + Qabs (mb # P) * (ea # P) + (ea # P) * (eb # P)))
+   ((shr_up w (Z.abs ma * eb + Z.abs mb * ea + ea * eb) + 1) # P).
+Proof.
+  intros Ha Hb. destruct P_spec as [Hp Hp0].
+  pose proof (shr_spec (ma * mb)) as [S1 S2].
+  pose proof (shr_up_spec (Z.abs ma * eb + Z.abs mb * ea + ea * eb)) as U.
+  set (s := shr w (ma * mb)) in *. set (u := shr_up w _) in *. set (p := Z.shiftl 1 w) in *.
+  unfold QArith_base.Qle, QArith_base.Qplus, QArith_base.Qmult, Qminus, Qopp, Qabs. simpl. rewrite !Pos2Z.inj_mul, Hp.
+  rewrite Z.abs_eq by nia. assert (0 <= Z.abs ma)%Z by lia. assert (0 <= Z.abs mb)%Z by lia. nia.
+Qed.
+
+Lemma of_Q_round q : QArith_base.Qle (Qabs (q - (Qfloor (q * inject_Z (Z.shiftl 1 w)) # P))) (1 # P).
+Proof.
+  destruct P_spec as [Hp Hp0]. destruct q as [a b].
+  pose proof (Qfloor_le ((a # b) * inject_Z (Z.shiftl 1 w))) as F1.
+  pose proof (Qlt_floor ((a # b) * inject_Z (Z.shiftl 1 w))) as F2.
+  set (f := Qfloor _) in *. set (p := Z.shiftl 1 w) in *.
+  unfold QArith_base.Qle, Qlt, QArith_base.Qmult, QArith_base.Qplus, Qminus, Qopp, Qabs, inject_Z in *. simpl in *.
+  rewrite Hp. rewrite Z.abs_eq; nia.
+Qed.
+End Rounding.
+
+Section Soundness.
+Context `{R : ConstructiveReals}.
+Local Notation A := (CRcarrier R).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing: (ComRingTheory (A := A)).
+
+(* x is within r of c *)
+Definition near (x : A) (c r : Q) := abs (x - inject_Q c) <= inject_Q r.
+
+Lemma abs_opp x : abs (- x) == abs x.
+Proof.
+  setoid_replace (- x) with (- (1) * x) by ring. rewrite abs_mult, abs_neg; [ring|].
+  apply le_iff_le0. setoid_replace (0 - - (1) : A) with (1 : A) by ring. apply le_0_1.
+Qed.
+
+Lemma abs_inject_Q q : abs (inject_Q q) == inject_Q (Qabs q).
+Proof.
+  destruct (Qlt_le_dec q 0) as [N|N].
+  - rewrite abs_neg, Qabs_neg, Qneg; [reflexivity|apply Qlt_le_weak; auto|].
+    rewrite <- Q0. apply Qle. apply Qlt_le_weak; auto.
+  - rewrite abs_pos, Qabs_pos; [reflexivity|auto|]. rewrite <- Q0. apply Qle; auto.
+Qed.
+
+Lemma inject_Q_minus a b : inject_Q (a - b) == inject_Q a - inject_Q b.
+Proof. unfold Qminus. rewrite Qplus, Qneg. reflexivity. Qed.
+
+Lemma near_weaken x c r c' r' : near x c r -> QArith_base.Qle (Qabs (c - c') + r) r' -> near x c' r'.
+Proof.
+  unfold near. intros N L.
+  setoid_replace (x - inject_Q c') with ((x - inject_Q c) + (inject_Q c - inject_Q c')) by ring.
+  apply (le_trans _ _ _ (abs_triangle _ _)).
+  rewrite <- inject_Q_minus, abs_inject_Q.
+  apply (le_trans _ (inject_Q (Qabs (c - c') + r))); [|apply Qle; auto].
+  rewrite Qplus, (addC (inject_Q (Qabs _))). apply le_plus_compat. auto.
+Qed.
+
+Lemma near_inject_Q q c r : QArith_base.Qle (Qabs (q - c)) r -> near (inject_Q q) c r.
+Proof. intros L. unfold near. rewrite <- inject_Q_minus, abs_inject_Q. apply Qle; auto. Qed.
+
+Lemma near_add x y c1 c2 r1 r2 : near x c1 r1 -> near y c2 r2 -> near (x + y) (c1 + c2) (r1 + r2).
+Proof.
+  unfold near. intros N1 N2. rewrite !Qplus.
+  setoid_replace (x + y - (inject_Q c1 + inject_Q c2)) with ((x - inject_Q c1) + (y - inject_Q c2)) by ring.
+  apply (le_trans _ _ _ (abs_triangle _ _)). apply le_le_plus_le; auto.
+Qed.
+
+Lemma near_opp x c r : near x c r -> near (- x) (- c) r.
+Proof.
+  unfold near. rewrite Qneg. setoid_replace (- x - - inject_Q c) with (- (x - inject_Q c)) by ring.
+  rewrite abs_opp. auto.
+Qed.
+
+Lemma near_mul x y c1 c2 r1 r2 : near x c1 r1 -> near y c2 r2 ->
+  near (x * y) (c1 * c2) (Qabs c1 * r2 + Qabs c2 * r1 + r1 * r2).
+Proof.
+  unfold near. intros N1 N2. rewrite !Qplus, !Qmult, <- !abs_inject_Q.
+  setoid_replace (x * y - inject_Q c1 * inject_Q c2) with
+    (inject_Q c1 * (y - inject_Q c2) + inject_Q c2 * (x - inject_Q c1) + (x - inject_Q c1) * (y - inject_Q c2)) by ring.
+  assert (P1 : 0 <= abs (x - inject_Q c1)) by apply abs_nonneg.
+  assert (P2 : 0 <= abs (y - inject_Q c2)) by apply abs_nonneg.
+  apply (le_trans _ _ _ (abs_triangle _ _)). apply le_le_plus_le.
+  - apply (le_trans _ _ _ (abs_triangle _ _)). rewrite !abs_mult.
+    apply le_le_plus_le; apply mul_le_compat_pos; auto; apply abs_nonneg.
+  - rewrite abs_mult. apply mul_le_le_compat_pos; auto.
+Qed.
+
+Lemma near_abs x c r : near x c r -> abs x <= inject_Q (Qabs c + r).
+Proof.
+  unfold near. intros N. setoid_replace x with (inject_Q c + (x - inject_Q c)) at 1 by ring.
+  apply (le_trans _ _ _ (abs_triangle _ _)). rewrite Qplus, abs_inject_Q. apply le_le_plus_le; auto. apply le_refl.
+Qed.
+
+Variable w : Z.
+Hypothesis w0 : (0 <= w)%Z.
+Let P := Z.to_pos (Z.shiftl 1 w).
+
+(* x lies in the ball b *)
+Definition inb (x : A) (b : ball) := (0 <= e b)%Z /\ near x (m b # P) (e b # P).
+
+Lemma inb_add x y a b : inb x a -> inb y b -> inb (x + y) (badd a b).
+Proof.
+  intros [Ea Na] [Eb Nb]. split; [simpl; lia|].
+  apply (near_weaken _ _ _ _ _ (near_add _ _ _ _ _ _ Na Nb)).
+  unfold QArith_base.Qle, QArith_base.Qplus, Qminus, Qopp, Qabs. simpl. nia.
+Qed.
+
+Lemma inb_neg x a : inb x a -> inb (- x) (bneg a).
+Proof.
+  intros [Ea Na]. split; auto. apply (near_weaken _ _ _ _ _ (near_opp _ _ _ Na)).
+  unfold QArith_base.Qle, QArith_base.Qplus, Qminus, Qopp, Qabs. simpl. nia.
+Qed.
+
+Lemma inb_mul x y a b : inb x a -> inb y b -> inb (x * y) (bmul w a b).
+Proof.
+  intros [Ea Na] [Eb Nb]. destruct (P_spec w w0) as [_ Hp0]. split.
+  - simpl. pose proof (shr_up_spec w w0 (Z.abs (m a) * e b + Z.abs (m b) * e a + e a * e b)). nia.
+  - apply (near_weaken _ _ _ _ _ (near_mul _ _ _ _ _ _ Na Nb)).
+    apply mul_round; auto.
+Qed.
+
+Lemma inb_of_Q q : inb (inject_Q q) (of_Q w q).
+Proof. split; [simpl; lia|]. apply near_inject_Q. apply of_Q_round; auto. Qed.
+
+Lemma inb_zero : inb 0 bzero.
+Proof.
+  split; [simpl; lia|]. unfold near. rewrite <- Q0. apply near_inject_Q. unfold QArith_base.Qle. simpl. lia.
+Qed.
+
+Lemma inb_one : inb 1 (bone w).
+Proof.
+  destruct (P_spec w w0) as [Hp _]. fold P in Hp. split; [simpl; lia|]. unfold near. rewrite <- Q1.
+  apply near_inject_Q. assert (E : Qeq (Z.shiftl 1 w # P) 1) by (unfold Qeq; cbn [Qnum Qden]; rewrite Hp; lia).
+  simpl m. simpl e. rewrite E. unfold QArith_base.Qle. simpl. lia.
+Qed.
+
+(* x is at most the upper end of b *)
+Definition upb (x : A) (b : ball) := x <= inject_Q ((m b + e b) # P).
+
+Lemma upb_add x y a b : upb x a -> upb y b -> upb (x + y) (badd a b).
+Proof.
+  unfold upb. intros U V. apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ U V)).
+  rewrite <- Qplus. apply Qle. unfold QArith_base.Qle, QArith_base.Qplus. simpl. nia.
+Qed.
+
+Lemma upb_zero : upb 0 bzero.
+Proof. unfold upb. rewrite <- Q0. apply Qle. unfold QArith_base.Qle. simpl. lia. Qed.
+
+Lemma upb_abs x a : inb x a -> upb (abs x) (babs a).
+Proof.
+  intros [Ea Na]. unfold upb. apply (le_trans _ _ _ (near_abs _ _ _ Na)). apply Qle.
+  unfold QArith_base.Qle, QArith_base.Qplus, Qabs. simpl. nia.
+Qed.
+
+Lemma upb_max x y a b :
+  upb x a -> upb y b -> upb (max x y) (bmax a b).
+Proof.
+  unfold upb. intros U V. apply max_lub; [apply (le_trans _ _ _ U)|apply (le_trans _ _ _ V)]; apply Qle;
+    unfold QArith_base.Qle; simpl; nia.
+Qed.
+
+Lemma upb_sup x a : upb x a -> x <= inject_Q (sup w a).
+Proof. unfold upb, sup. intros U. apply (le_trans _ _ _ U). apply Qle. unfold QArith_base.Qle. simpl. nia. Qed.
+End Soundness.

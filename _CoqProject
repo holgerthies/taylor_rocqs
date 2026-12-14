@@ -1,26 +1,47 @@
--I src
 -R theories TR
-
-src/plot_plugin.mlpack
-src/g_plot_plugin.mlg
 
 theories/tuple.v
 theories/algebra.v
 theories/archimedean.v
 theories/combinatorics.v
-theories/functions.v
+theories/multiindex.v
+theories/indexset.v
+theories/hurwitz.v
+theories/formalsolution.v
+theories/formalexamples.v
 theories/polynomial.v
-theories/abstractpowerseries.v
-theories/ode.v
-theories/odebounds.v
-theories/realanalytic.v
-theories/pivp.v
-theories/coqrationals.v
 theories/coqreals.v
-theories/examples.v
-theories/interval.v
-theories/interval_string.v
-theories/iode.v
+theories/ball.v
+theories/transfer.v
+theories/taylorstep.v
+theories/ballstep.v
+theories/breal.v
+theories/brealcr.v
+theories/ballreal.v
+theories/maxnorm.v
+theories/normedspace.v
+theories/normedalgebra.v
+theories/qpower.v
+theories/listsum.v
+theories/germ.v
+theories/derivative.v
+theories/polyderivative.v
+theories/odesolution.v
+theories/psderivative.v
+theories/germeval.v
+theories/formalbound.v
+theories/polyhurwitz.v
+theories/seriesproduct.v
+theories/timederiv.v
+theories/qfield.v
+theories/polyivp.v
+theories/odederivative.v
+theories/taylorcoefficients.v
+theories/trajectory.v
+theories/gluing.v
+theories/uniqueness.v
+theories/odecorrect.v
+theories/reach.v
 
 # The files in examples/ are compiled separately: the benchmarks take a long
 # time, and examples/plot.v starts the plotting script.  See the README.
