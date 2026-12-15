@@ -1928,10 +1928,12 @@ Qed.
 #[global] Instance mpoly_pdiffring n : PartialDifferentialRing (A := (mpoly n)).
 Proof.
 exists poly_pdiff.
-- intros; apply poly_pdiff_plus.
-- intros; apply poly_pdiff_mult.
+- intros d; constructor.
+  + apply mpoly_pdiff_proper.
+  + intros; apply poly_pdiff_plus.
+  + intros; rewrite poly_pdiff_mult; apply add_proper; [apply mulC|reflexivity].
+  + apply poly_pdiff1.
 - intros; apply poly_pdiff_switch.
-- apply mpoly_pdiff_proper.
 Defined.
 
 Definition poly_comp1 {m} (n : nat) : @mpoly A m .

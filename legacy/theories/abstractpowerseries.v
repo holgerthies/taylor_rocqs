@@ -979,13 +979,29 @@ Proof.
     reflexivity.
 Qed.
 
+Lemma ps_pdiff_one_raw {d} i : ps_pdiff (d := d) i 1 == 0.
+Proof.
+  unfold ps_pdiff; destruct (d - i)%nat eqn:E; [reflexivity|].
+  intros k; unfold tuple_derive; simpl.
+  rewrite ps0; unfold one_ps.
+  destruct (is_zero_tuple (nth1 d i + k)) eqn:Z; [|ring].
+  exfalso; apply is_zero_tuple_spec in Z.
+  assert (Hi : (i < d)%nat) by lia.
+  assert (H1 : tuple_nth i (nth1 d i + k) 0%nat = tuple_nth i (0 : nat^d) 0%nat) by (rewrite Z; reflexivity).
+  rewrite vec_plus_spec, nth1_spec1 in H1 by auto.
+  change O with (@zero nat nat_setoid nat_rawring) in H1.
+  rewrite vec0_nth in H1; simpl in H1; lia.
+Qed.
+
 #[global] Instance ps_diffRing {d} :  PartialDifferentialRing (A := ps d).
 Proof.
   exists (ps_pdiff (d := d)).
-  - intros; apply ps_pdiff_plus.
-  - intros;apply ps_diff_product.
+  - intros n; constructor.
+    + apply ps_pdiff_proper.
+    + intros; apply ps_pdiff_plus.
+    + intros; rewrite ps_diff_product; apply add_proper; [apply mulC|reflexivity].
+    + apply ps_pdiff_one_raw.
   - intros;unfold ps_pdiff;destruct (d-d1)%nat;destruct (d-d2)%nat;simpl; try apply ps_diff_switch; unfold tuple_derive;intros k;simpl;try rewrite !ps0;ring.
-  - apply ps_pdiff_proper. 
 Defined.
 
 Lemma deriv_rec_1 {d} (f : nat^d -> A) hd (tl : nat^0) : (derive_rec f (tuple_cons hd tl)) == nth_derivative 0 f hd.

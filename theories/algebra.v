@@ -235,13 +235,37 @@ Qed.
 
 End Sums.
 
+(* A derivation on a commutative semiring. *)
+Class Derivation `{R_semiRing : SemiRing} (D : A -> A) := {
+    derivation_proper :: Proper (equiv ==> equiv) D;
+    derivation_add : forall a b, D (add a b) == add (D a) (D b);
+    derivation_mul : forall a b, D (mul a b) == add (mul (D a) b) (mul a (D b));
+    derivation_one : D one == zero
+}.
+
+(* A partial differential semiring: commuting derivations pdiff 0, pdiff 1, ... *)
 Class PartialDifferentialRing  `{R_semiRing : SemiRing}:= {
     pdiff : nat -> A -> A;
-    pdiff_plus : forall  d r1 r2, pdiff d (add r1 r2) == add (pdiff d r1) (pdiff d r2);
-    pdiff_mult : forall d r1 r2, pdiff  d (mul r1 r2) == add (mul r2 (pdiff d r1)) (mul r1  (pdiff d r2));
-    pdiff_comm : forall d1 d2 r, pdiff d1 (pdiff d2 r) == pdiff d2 (pdiff d1 r);
-    pdiff_proper :: forall n, Proper (equiv ==> equiv) (pdiff n);
+    pdiff_derivation :: forall n, Derivation (pdiff n);
+    pdiff_comm : forall d1 d2 r, pdiff d1 (pdiff d2 r) == pdiff d2 (pdiff d1 r)
 }.
+
+Section PartialDifferentialRingTheory.
+Context `{PartialDifferentialRing}.
+Add Ring PDRing : ComSemiRingTheory.
+
+#[global] Instance pdiff_proper n : Proper (equiv ==> equiv) (pdiff n).
+Proof. apply derivation_proper. Defined.
+
+Lemma pdiff_plus d r1 r2 : pdiff d (add r1 r2) == add (pdiff d r1) (pdiff d r2).
+Proof. apply derivation_add. Qed.
+
+Lemma pdiff_mult d r1 r2 : pdiff d (mul r1 r2) == add (mul r2 (pdiff d r1)) (mul r1 (pdiff d r2)).
+Proof. rewrite derivation_mul; ring. Qed.
+
+Lemma pdiff_one d : pdiff d one == zero.
+Proof. apply derivation_one. Qed.
+End PartialDifferentialRingTheory.
 
 Definition nth_derivative  `{PartialDifferentialRing }  (i : nat) (y : A) (n : nat) :  A.
 Proof.
@@ -699,16 +723,20 @@ Defined.
 
 #[global] Instance  VectorPDiffRing {m} :  PartialDifferentialRing (A := A^m).  
 Proof.
-  exists pdiff_tuple;intros; try (apply (tuple_nth_ext' _ _ 0 0);intros;rewrite !pdiff_tuple_nth;auto).
-  - rewrite !vec_plus_spec;auto.
-    rewrite pdiff_plus, !pdiff_tuple_nth;auto.
+  exists pdiff_tuple.
+  - intros n; constructor; intros; try (apply (tuple_nth_ext' _ _ 0 0);intros;rewrite !pdiff_tuple_nth;auto).
+    + apply tuple_map_proper; apply pdiff_proper.
+    + rewrite !vec_plus_spec;auto.
+      rewrite pdiff_plus, !pdiff_tuple_nth;auto.
+      reflexivity.
+    + rewrite !vec_plus_spec, !vec_mult_spec;auto.
+      rewrite derivation_mul, !pdiff_tuple_nth;auto.
+      reflexivity.
+    + rewrite vec0_nth, vec1_nth; auto.
+      apply pdiff_one.
+  - intros; apply (tuple_nth_ext' _ _ 0 0);intros;rewrite !pdiff_tuple_nth;auto.
+    rewrite pdiff_comm.
     reflexivity.
-  - rewrite !vec_mult_spec, !vec_plus_spec, !vec_mult_spec;auto.
-    rewrite pdiff_mult, !pdiff_tuple_nth;auto.
-    reflexivity.
-  - rewrite pdiff_comm.
-    reflexivity.
- - apply tuple_map_proper;apply H0.
 Defined.
 
 End VectorDiffRing.

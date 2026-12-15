@@ -94,16 +94,18 @@ Definition hurwitz_pdiff (i : nat) (f : H[J, A]) : H[J, A] :=
 
 #[global] Instance hurwitz_pdiffRing : PartialDifferentialRing (A := H[J, A]).
 Proof.
-  exists hurwitz_pdiff; unfold hurwitz_pdiff.
-  - intros i f g a; simpl; destruct (Nat.ltb i idx_dim); [reflexivity|ring].
-  - intros i f g a; simpl; destruct (Nat.ltb i idx_dim) eqn:E.
+  exists hurwitz_pdiff; [intros i; constructor|]; unfold hurwitz_pdiff.
+  - intros f g Hfg a; simpl; destruct (Nat.ltb i idx_dim); [apply Hfg|reflexivity].
+  - intros f g a; simpl; destruct (Nat.ltb i idx_dim); [reflexivity|ring].
+  - intros f g a; simpl; destruct (Nat.ltb i idx_dim) eqn:E.
     + pose proof (proj1 (Nat.ltb_lt _ _) E) as Hi; unfold hurwitz_mul.
-      rewrite splits_add_unit by exact Hi; rewrite wsum_plus; apply add_proper; [|reflexivity].
-      rewrite (splits_comm (fun b c => g b * f (idx_add c (idx_unit i)))).
-      apply wsum_ext; intros; apply mulC.
+      rewrite splits_add_unit by exact Hi; rewrite wsum_plus; reflexivity.
     + unfold hurwitz_mul; rewrite !wsum_zero by (intros; ring); ring.
+  - intros a; simpl; destruct (Nat.ltb i idx_dim) eqn:E; [|reflexivity].
+    pose proof (proj1 (Nat.ltb_lt _ _) E) as Hi.
+    destruct (idx_eq_dec (idx_add a (idx_unit i)) idx0) as [Heq|]; [|reflexivity].
+    apply (f_equal degree) in Heq; rewrite degree_add_unit, degree_idx0 in Heq by exact Hi; discriminate.
   - intros i j f a; simpl; destruct (Nat.ltb i idx_dim), (Nat.ltb j idx_dim);
       try reflexivity; rewrite add_unit_comm; reflexivity.
-  - intros i f g Hfg a; simpl; destruct (Nat.ltb i idx_dim); [apply Hfg|reflexivity].
 Defined.
 End HurwitzDerivative.
