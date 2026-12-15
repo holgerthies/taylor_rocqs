@@ -32,6 +32,7 @@ theories/psderivative.v
 theories/germeval.v
 theories/formalbound.v
 theories/polyhurwitz.v
+theories/polygerm.v
 theories/seriesproduct.v
 theories/timederiv.v
 theories/qfield.v

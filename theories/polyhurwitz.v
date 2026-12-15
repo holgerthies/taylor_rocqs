@@ -226,15 +226,6 @@ Proof.
   rewrite (mulC (inject_Q k) x), mulA, <- archimedean.Qmult, E, <- Hw; apply le_refl.
 Qed.
 
-(* a polynomial is a germ of every radius rho, with any rational bound M >= its weighted norm *)
-Definition poly_germ (q : @mpoly R (S d)) (rho M : Q) (Hr : (0 < rho)%Q)
-  (HM : poly_norm_w (inject_Q rho) q <= inject_Q M) : germ (J := multi_index (S d)) (E := R).
-Proof.
-  refine {| germ_coeffs := T q; germ_radius := rho; germ_bound := M; germ_radius_pos := Hr |}.
-  intros L HL. eapply le_trans; [|exact HM].
-  apply derivatives_l1; [rewrite <- Q0; apply Qle, Qlt_le_weak, Hr|apply npow_inject_Qpower|exact HL].
-Defined.
-
 Lemma poly_norm_zero e rho : poly_norm_w rho (0 : @mpoly R e) == 0.
 Proof. destruct e; [apply (proj2 (abs_zero 0)); reflexivity|reflexivity]. Qed.
 

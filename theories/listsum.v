@@ -1,5 +1,5 @@
 (* Finite sums of real numbers over lists. *)
-From Stdlib Require Import ZArith QArith Qpower Psatz List Arith.
+From Stdlib Require Import ZArith QArith Qpower Psatz List Arith Permutation.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean.
@@ -77,6 +77,18 @@ Qed.
 Definition pair_eq_dec {X Y} (dx : forall a b : X, {a = b} + {a <> b})
   (dy : forall a b : Y, {a = b} + {a <> b}) (p q : X * Y) : {p = q} + {p <> q}.
 Proof. decide equality. Defined.
+
+Lemma lsum_perm {X} (h : X -> R) l l' : Permutation l l' -> lsum h l == lsum h l'.
+Proof.
+  induction 1; simpl; [reflexivity|rewrite IHPermutation; reflexivity|ring|].
+  rewrite IHPermutation1, IHPermutation2; reflexivity.
+Qed.
+
+Lemma lsum_zero {X} (h : X -> R) l : (forall x, In x l -> h x == 0) -> lsum h l == 0.
+Proof.
+  induction l as [|x l IH]; intros H; simpl; [reflexivity|].
+  rewrite H by (simpl; auto). rewrite IH by (intros y Hy; apply H; simpl; auto). ring.
+Qed.
 
 Lemma lsum_ext {X} (h h' : X -> R) l : (forall x, In x l -> h x == h' x) -> lsum h l == lsum h' l.
 Proof.
