@@ -185,6 +185,13 @@ Proof. cbn; lia. Qed.
 Lemma nat_fact n : idx_fact (J := nat) n = fact n.
 Proof. cbn; lia. Qed.
 
+Lemma nat_splits_eq n : splits (J := nat) n = nat_splits n.
+Proof.
+  unfold splits; cbn [to_mi nat_IndexSet idx_dim mi_splits fst].
+  generalize (nat_splits n) as l; induction l as [|[[b c] k] l IH]; [reflexivity|].
+  cbn; rewrite Nat.mul_1_r; f_equal; exact IH.
+Qed.
+
 Lemma nat_of_degree n : of_degree (J := nat) n = [n].
 Proof.
   unfold of_degree.

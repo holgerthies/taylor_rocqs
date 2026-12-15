@@ -11,7 +11,7 @@ Definition x_var : @mpoly nat 1 := [0; 1].
 
 (* the first n coefficients of the formal solution *)
 Definition solution_coefficients (F : (@mpoly nat 1)^1) (y0 : nat) (n : nat) : list nat :=
-  map (taylor_map (time_deriv F) (eval_at t(y0)) x_var) (seq 0 n).
+  map (taylor_map (lie_deriv F) (eval_at t(y0)) x_var) (seq 0 n).
 
 (* y' = 1 + y^2, y(0) = 0: y = tan t, the coefficients are the tangent numbers *)
 Example tangent_numbers :

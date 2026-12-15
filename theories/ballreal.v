@@ -13,7 +13,7 @@ From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib.Reals Require Import ConstructiveCauchyReals ConstructiveCauchyAbs ConstructiveRcomplete.
 From Stdlib.Reals.Abstract Require Import ConstructiveReals ConstructiveMinMax.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple polynomial polyivp coqreals.
+Require Import algebra archimedean tuple polynomial polyivp liederiv formalsolution coqreals.
 Require Import transfer ball ballstep breal brealcr.
 Import ListNotations.
 
@@ -101,7 +101,7 @@ Definition ball_rhs := tuple_map (mpoly_map bQr) (vecp (A := Qr) (S d) rhs).
 Definition ball_Fis (F : (list (@mpoly Qr (S d)))^(S d)) := tuple_map (map (mpoly_map bQr)) F.
 
 Lemma enclosure_data :
-  encl d (vecp (A := A) (S d) rhs) Nmax w ball_rhs (ball_Fis (deriv_lists (vecp (S d) rhs) Nmax)).
+  encl d (vecp (A := A) (S d) rhs) Nmax w ball_rhs (ball_Fis (taylor_lists (vecp (S d) rhs) Nmax)).
 Proof.
   assert (P : trel (mrel RQr (S d)) (vecp (A := Qr) (S d) rhs) (vecp (A := A) (S d) rhs)).
   { intros i Hi a b. unfold vecp.
@@ -110,10 +110,10 @@ Proof.
   split.
   - intros i Hi a b. unfold ball_rhs. rewrite (tuple_map_nth _ _ _ _ (0 : @mpoly Qr (S d))); auto.
     apply (mrel_map RQr); [apply RQr_inb|]. apply P; auto.
-  - intros i Hi. unfold ball_Fis, deriv_lists. rewrite (tuple_map_nth _ _ _ _ ([] : list (@mpoly Qr (S d)))); auto.
+  - intros i Hi. unfold ball_Fis, taylor_lists. rewrite (tuple_map_nth _ _ _ _ ([] : list (@mpoly Qr (S d)))); auto.
     destruct (seq_to_tuple _ _) as [t T]; cbn [proj1_sig]. rewrite (tuple_nth_indep _ _ _ 0), T; auto.
     apply (Forall2_mrel_map RQr (inb w) bQr (S d)); [apply RQr_inb|].
-    apply (deriv_list_rel RQr RQr0 RQr1 RQr_add RQr_mul d _ _ Nmax i P).
+    apply (lie_taylor_list_rel RQr RQr0 RQr1 RQr_add RQr_mul d _ _ Nmax i P).
 Qed.
 End QrTransfer.
 
@@ -122,7 +122,7 @@ End QrTransfer.
    value as a vector of reals *)
 Record ivp_data {d} (ivp : APIVP (d := S d)) (Nmax : nat) := {
   Fis : (list (@mpoly Qr (S d)))^(S d);
-  Fis_ok : Fis = deriv_lists (vecp (A := Qr) (S d) ivp.(ivp_rhs)) Nmax;
+  Fis_ok : Fis = taylor_lists (vecp (A := Qr) (S d) ivp.(ivp_rhs)) Nmax;
   start : BReal^(S d) }.
 Arguments Fis {d ivp Nmax}.
 Arguments Fis_ok {d ivp Nmax}.
@@ -132,7 +132,7 @@ Arguments start {d ivp Nmax}.
 Definition rational_start {d} (ivp : APIVP (d := S d)) : BReal^(S d) := tuple_map cinject_Q ivp.(ivp_y0).
 
 Definition prepare {d} (ivp : APIVP (d := S d)) Nmax : ivp_data ivp Nmax :=
-  {| Fis := deriv_lists (vecp (A := Qr) (S d) ivp.(ivp_rhs)) Nmax; Fis_ok := eq_refl; start := rational_start ivp |}.
+  {| Fis := taylor_lists (vecp (A := Qr) (S d) ivp.(ivp_rhs)) Nmax; Fis_ok := eq_refl; start := rational_start ivp |}.
 
 (* the same IVP from the real initial value y0 *)
 Definition with_start {d} {ivp : APIVP (d := S d)} {Nmax} (D : ivp_data ivp Nmax) (y0 : BReal^(S d)) : ivp_data ivp Nmax :=

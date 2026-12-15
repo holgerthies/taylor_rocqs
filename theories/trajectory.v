@@ -6,7 +6,7 @@ From Stdlib Require Import QArith ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean tuple polynomial polyivp.
-Require Import normedspace derivative odesolution psderivative odederivative taylorcoefficients.
+Require Import normedspace derivative odesolution psderivative odederivative taylorcoefficients formalsolution.
 
 Section Trajectory.
 Context `{CR : ConstructiveReals}.
@@ -52,7 +52,7 @@ Proof.
   { assert (G1 : forall u : R, u * 0 == 0) by (intros; ring).
     assert (G2 : forall u v : R, u * (0 * v) == 0) by (intros; ring).
     unfold ps_sum. apply sum_zero. intros [|m] _; simpl npow.
-    - rewrite mul1, coeff_tau. unfold tau. simpl Nat.iter. rewrite poly_comp1_eval, vec0_nth. apply G1.
+    - rewrite mul1, coeff_tau. unfold tau, taylor_map, eval_at. simpl Nat.iter. rewrite poly_comp1_eval, vec0_nth. apply G1.
     - apply G2. }
   rewrite Z in HN. exact HN.
 Qed.

@@ -1,4 +1,4 @@
-(* Bounds on the formal solution of an ODE in the weighted l1 norm: the time derivative,
+(* Bounds on the formal solution of an ODE in the weighted l1 norm: the Lie derivative,
    its iterates and the Taylor coefficients, and the solution as a germ. *)
 From Stdlib Require Import ZArith QArith Qpower Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -20,11 +20,11 @@ Context {J : Type} `{IndexSet J}.
 Section Cauchy.
 
 
-(* the coefficients of D q = sum_i F_i d_i q  (time_deriv, formalsolution.v) *)
-Lemma time_deriv_at (F : H[J, R]^idx_dim) (q : H[J, R]) a :
-  time_deriv F q a == lsum (fun i => hurwitz_mul (F\_i) (hurwitz_pdiff i q) a) (seq 0 idx_dim).
+(* the coefficients of D q = sum_i F_i d_i q  (lie_deriv, formalsolution.v) *)
+Lemma lie_deriv_at (F : H[J, R]^idx_dim) (q : H[J, R]) a :
+  lie_deriv F q a == lsum (fun i => hurwitz_mul (F\_i) (hurwitz_pdiff i q) a) (seq 0 idx_dim).
 Proof.
-  unfold time_deriv, sum; generalize (seq 0 idx_dim); intros l.
+  unfold lie_deriv, sum; generalize (seq 0 idx_dim); intros l.
   induction l as [|i l IH]; simpl; [reflexivity|rewrite <- IH; reflexivity].
 Qed.
 
@@ -45,13 +45,13 @@ Proof.
 Qed.
 
 (* ||D q||_r' <= M ||q||_r / (r - r')  when ||F_i||_r' <= M *)
-Theorem time_deriv_l1_bounded (F : H[J, R]^idx_dim) q r r' M K :
+Theorem lie_deriv_l1_bounded (F : H[J, R]^idx_dim) q r r' M K :
   (0 <= r')%Q -> (r' < r)%Q -> (0 <= M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) r' M) -> l1_bounded q r K ->
-  l1_bounded (time_deriv F q) r' (M * (K / (r - r'))).
+  l1_bounded (lie_deriv F q) r' (M * (K / (r - r'))).
 Proof.
   intros Hr0 Hr1 HM HF Hq L HL.
-  rewrite (weighted_sum_ext _ _ _ _ (time_deriv_at F q)).
+  rewrite (weighted_sum_ext _ _ _ _ (lie_deriv_at F q)).
   set (L2 := right_support L).
   assert (HM' : 0 <= inject_Q M) by (rewrite <- Q0; apply archimedean.Qle, HM).
   eapply le_trans; [apply weighted_sum_lsum_le, Hr0|].
@@ -68,10 +68,10 @@ Qed.
 
 
 (* k steps of size h from radius rho:  ||D_F^k q||_(rho - k h) <= K (M / h)^k *)
-Lemma time_deriv_iter_l1_bounded (F : H[J, R]^idx_dim) q rho h M K k :
+Lemma lie_deriv_iter_l1_bounded (F : H[J, R]^idx_dim) q rho h M K k :
   (0 < h)%Q -> (0 <= M)%Q -> (inject_Z (Z.of_nat k) * h <= rho)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
-  l1_bounded (Nat.iter k (time_deriv F) q) (rho - inject_Z (Z.of_nat k) * h) (K * (M / h) ^ Z.of_nat k).
+  l1_bounded (Nat.iter k (lie_deriv F) q) (rho - inject_Z (Z.of_nat k) * h) (K * (M / h) ^ Z.of_nat k).
 Proof.
   intros Hh HM Hk HF Hq; induction k as [|k IH].
   - simpl Nat.iter; change (inject_Z (Z.of_nat 0)) with 0%Q in *;
@@ -83,7 +83,7 @@ Proof.
     assert (Hr : (rho - inject_Z (Z.of_nat (S k)) * h == rho - inject_Z (Z.of_nat k) * h - h)%Q)
       by (rewrite inject_Z_S; ring).
     simpl Nat.iter.
-    eapply l1_bounded_bound_le; [|apply (time_deriv_l1_bounded F _ (rho - inject_Z (Z.of_nat k) * h));
+    eapply l1_bounded_bound_le; [|apply (lie_deriv_l1_bounded F _ (rho - inject_Z (Z.of_nat k) * h));
       [| |exact HM| |apply IH; lra]].
     + rewrite Hr, Qpow_S; apply Qle_lteq; right.
       assert (Ed : QArith_base.Qeq (rho - inject_Z (Z.of_nat k) * h
@@ -98,7 +98,7 @@ Qed.
 Theorem taylor_coefficient_bound (F : H[J, R]^idx_dim) q rho M K n :
   (0 < rho)%Q -> (0 <= M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
-  abs (Nat.iter n (time_deriv F) q idx0) <= inject_Q (K * (inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n).
+  abs (Nat.iter n (lie_deriv F) q idx0) <= inject_Q (K * (inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n).
 Proof.
   intros Hrho HM HF Hq; apply l1_bounded_head.
   destruct n as [|n].
@@ -107,7 +107,7 @@ Proof.
     assert (Hm : (0 < m)%Q) by (unfold m, Qlt; simpl; lia).
     assert (Hh : (0 < rho / m)%Q) by (apply Qlt_shift_div_l; lra).
     assert (E : (m * (rho / m) == rho)%Q) by (field; lra).
-    pose proof (time_deriv_iter_l1_bounded F q rho (rho / m) M K (S n) Hh HM
+    pose proof (lie_deriv_iter_l1_bounded F q rho (rho / m) M K (S n) Hh HM
                   (proj2 (Qle_lteq _ _) (or_intror E)) HF Hq) as Hb.
     eapply l1_bounded_radius_le in Hb; [|apply Qle_refl|fold m; lra].
     eapply l1_bounded_bound_le; [|exact Hb].
@@ -259,7 +259,7 @@ Context {J : Type} `{IndexSet J}.
 Theorem time_germ_bound (F : H[J, R]^idx_dim) q rho M K :
   (0 < rho)%Q -> (0 < M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
-  l1_bounded (fun n : nat => Nat.iter n (time_deriv F) q idx0) (rho / (8 * M)) (2 * K).
+  l1_bounded (fun n : nat => Nat.iter n (lie_deriv F) q idx0) (rho / (8 * M)) (2 * K).
 Proof.
   intros Hrho HM HF Hq L HL.
   (* K >= 0, from the empty sum *)

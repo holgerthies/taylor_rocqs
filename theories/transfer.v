@@ -4,7 +4,7 @@
 From Stdlib Require Import Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
-Require Import algebra archimedean tuple polynomial polyivp.
+Require Import algebra archimedean tuple polynomial liederiv formalsolution polyivp.
 
 Section Transfer.
 Context {X Y : Type} `{SX : Setoid X} `{SY : Setoid Y}
@@ -176,14 +176,14 @@ Proof.
   - induction Hp; simpl; constructor; auto.
 Qed.
 
-Lemma deriv_list_rel d (f : (@mpoly X (S d))^(S d)) g n i :
-  trel (mrel R (S d)) f g -> Forall2 (mrel R (S d)) (deriv_list f n i) (deriv_list g n i).
+Lemma lie_taylor_list_rel d (f : (@mpoly X (S d))^(S d)) g n i :
+  trel (mrel R (S d)) f g -> Forall2 (mrel R (S d)) (taylor_list (poly_lie_deriv f) (poly_comp1 i) n) (taylor_list (poly_lie_deriv g) (poly_comp1 i) n).
 Proof.
   intros Hf. destruct (mrel_ops R R0 R1 Radd Rmul (S d)) as [Z [O [A M]]].
-  induction n; simpl; constructor; auto.
-  - apply (poly_comp1_rel R R0 R1 Radd Rmul (S d) i).
-  - apply (sum_rel (mrel R (S d))); auto. intros j Hj. apply M; [apply Hf; auto|].
-    apply poly_pdiff_rel. destruct IHn; simpl; auto.
+  apply taylor_list_rel; [|apply (poly_comp1_rel R R0 R1 Radd Rmul (S d) i)].
+  intros a b Hab. unfold poly_lie_deriv.
+  apply (sum_rel (mrel R (S d))); auto. intros j Hj. apply M; [apply Hf; auto|].
+  apply poly_pdiff_rel; exact Hab.
 Qed.
 
 Hypothesis RQ : forall q, QArith_base.Qle (QArith_base.Qmake BinNums.Z0 BinNums.xH) q -> R (inject_Q q) (inject_Q q).

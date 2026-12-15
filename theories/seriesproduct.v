@@ -336,30 +336,6 @@ Proof.
       by (rewrite (archimedean.Qmult (dconst q)); ring).
     apply scale_le; auto. pose proof (tail_bound q M Q0 Q1'). lra.
 Qed.
-(* the formal derivative (ps_deriv) of a Cauchy product satisfies the product rule *)
-Lemma ntimes_add n m (x : R) : ntimes (n + m) x == ntimes n x + ntimes m x.
-Proof. induction n; simpl; [ring|]. rewrite IHn. ring. Qed.
-
-Lemma cprod_deriv a b n :
-  ps_deriv (cprod a b) n == cprod (ps_deriv a) b n + cprod a (ps_deriv b) n.
-Proof.
-  unfold ps_deriv, cprod.
-  (* (n+1) a_k b_(n+1-k) = k a_k b_(n+1-k) + (n+1-k) a_k b_(n+1-k) *)
-  assert (E : forall k, (k < S (S n))%nat -> ntimes (S n) (a k * b (S n - k)%nat) ==
-             ntimes k (a k * b (S n - k)%nat) + ntimes (S n - k) (a k * b (S n - k)%nat)).
-  { intros k Hk. rewrite <- ntimes_add. replace (k + (S n - k))%nat with (S n) by lia. reflexivity. }
-  assert (L : forall m N (f : nat -> R), ntimes m (sum f N) == sum (fun k => ntimes m (f k)) N).
-  { intros m N f. induction N; [unfold sum; simpl; apply ntimes_zero|].
-    rewrite !sum_S, ntimes_plus, IHN. reflexivity. }
-  rewrite L, (sum_ext _ _ _ E), <- sum_plus. apply ring_eq_plus_eq.
-  - rewrite sum_S_fun. simpl ntimes at 1. rewrite addC, add0.
-    apply sum_ext. intros k Hk. simpl Nat.sub. rewrite (mulC (a (S k))), ntimes_mult, mulC. reflexivity.
-  - rewrite sum_S. replace (S n - S n)%nat with 0%nat by lia. simpl ntimes at 2.
-    setoid_replace (sum (fun k => ntimes (S n - k) (a k * b (S n - k)%nat)) (S n) + 0)
-      with (sum (fun k => ntimes (S n - k) (a k * b (S n - k)%nat)) (S n)) by ring.
-    apply sum_ext. intros k Hk. replace (S n - k)%nat with (S (n - k)) by lia.
-    rewrite ntimes_mult. reflexivity.
-Qed.
 (* a series with |a_n| <= K q^n that converges to v is a geometric series with limit v
    (the tail bound needs <= to be closed) *)
 Section FromLimit.

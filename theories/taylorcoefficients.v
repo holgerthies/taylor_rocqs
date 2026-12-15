@@ -1,5 +1,5 @@
 (* The derivative of the solver's solution is p(y(t)).
-   For the polynomial vector field f = shift_mpoly p y0, D = time_deriv f
+   For the polynomial vector field f = shift_mpoly p y0, D = lie_deriv f
    (formalsolution.v) maps g to the derivative of g(y(t)), and
    tau_n(g) = (D^n g)(0) / n! are the Taylor coefficients of g along the solution.
    The solver's coefficients of component j are tau_n(x_j), and tau satisfies
@@ -13,7 +13,8 @@ From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean realpowers tuple polynomial combinatorics polyivp.
-Require Import maxnorm normedspace derivative odesolution polyderivative psderivative seriesproduct odederivative timederiv.
+Require Import maxnorm normedspace derivative odesolution polyderivative psderivative seriesproduct odederivative liederiv.
+Require Import multiindex indexset hurwitz formalsolution polyhurwitz.
 
 Section TaylorCoefficients.
 Context `{CR : ConstructiveReals}.
@@ -24,59 +25,73 @@ Local Open Scope algebra_scope.
 
 Variables (d : nat) (f : (@mpoly R (S d))^(S d)).
 Add Ring MRing : (ComSemiRingTheory (A := @mpoly R (S d))).
-Local Notation D := (time_deriv f).
+Local Notation D := (lie_deriv f).
 
-(* the Taylor coefficients of g along the solution *)
-Definition tau n g := ![n] * (Nat.iter n D g).[0].
+(* the Taylor coefficients of g along the solution: the formal solution, divided by n! *)
+Definition tau n g := ![n] * taylor_map D (eval_at 0) g n.
 
-Lemma time_deriv_const c : D (const_to_mpoly (S d) c) == 0.
+Lemma lie_deriv_const c : D (const_to_mpoly (S d) c) == 0.
 Proof.
-  unfold time_deriv. apply sum_zero. intros.
+  unfold lie_deriv. apply sum_zero. intros.
   change (D[i] (const_to_mpoly (S d) c)) with (poly_pdiff i (const_to_mpoly (S d) c)).
   rewrite poly_pdiff_const. ring.
 Qed.
 
 Lemma tau_proper n g h : g == h -> tau n g == tau n h.
-Proof. intros E. unfold tau. rewrite E. reflexivity. Qed.
+Proof.
+  intros E. unfold tau. pose proof (hom_proper (f := taylor_map D (eval_at 0)) _ _ E) as P.
+  specialize (P n). rewrite P. reflexivity.
+Qed.
 
 Lemma tau_plus n g h : tau n (g + h) == tau n g + tau n h.
-Proof. unfold tau. rewrite (iter_add D), mpoly_add_spec. ring. Qed.
+Proof.
+  unfold tau. pose proof (hom_add (f := taylor_map D (eval_at 0)) g h) as P.
+  specialize (P n). rewrite P. simpl. ring.
+Qed.
 
 Lemma tau_const c n : tau n (const_to_mpoly (S d) c) == match n with O => c | S _ => 0 end.
 Proof.
-  unfold tau. destruct n.
+  unfold tau, taylor_map, eval_at. destruct n.
   - change (![0]) with (1 : R).
     change (Nat.iter 0 D (const_to_mpoly (S d) c)) with (const_to_mpoly (S d) c).
     rewrite const_to_mpoly_eval. ring.
-  - rewrite Nat.iter_succ_r, time_deriv_const, (iter_zero D), zero_poly_eval. ring.
+  - rewrite Nat.iter_succ_r, lie_deriv_const, (iter_zero D), zero_poly_eval. ring.
 Qed.
 
 Lemma tau_deriv n g : ntimes (S n) (tau (S n) g) == tau n (D g).
-Proof. unfold tau. rewrite ntimes_invfact, Nat.iter_succ_r. reflexivity. Qed.
+Proof. unfold tau, taylor_map, eval_at. rewrite ntimes_invfact, Nat.iter_succ_r. reflexivity. Qed.
 
-Lemma ntimes_cancel n (x y : R) : ntimes (S n) x == ntimes (S n) y -> x == y.
+Lemma invfact_binomial n k : (k <= n)%nat -> ![n] * ntimes (binomial n k) 1 == ![k] * ![n - k].
 Proof.
-  intros E. assert (G : forall z : R, z == ntimes (S n) z * inv_Sn n).
-  { intros z. setoid_replace (ntimes (S n) z) with (ntimes (S n) (z * 1)) by (rewrite mul1; reflexivity).
-    rewrite ntimes_mult, mulA, inv_Sn_spec. ring. }
-  rewrite (G x), (G y), E. reflexivity.
+  intros Hk.
+  assert (E : ntimes (binomial n k) 1 * factorial k * factorial (n - k) == (factorial n : R)).
+  { rewrite <- ntimes_embed, !factorial_fact, <- !nat_mult_compat, binomial_fact by exact Hk; reflexivity. }
+  pose proof (fact_invfact n) as Fn; pose proof (fact_invfact k) as Fk; pose proof (fact_invfact (n - k)) as Fnk.
+  setoid_replace (![n] * ntimes (binomial n k) 1)
+    with (![n] * (ntimes (binomial n k) 1 * factorial k * factorial (n - k)) * (![k] * ![n - k])).
+  - rewrite E. setoid_replace (![n] * factorial n : R) with (1 : R) by (rewrite mulC; exact Fn). ring.
+  - setoid_replace (![n] * (ntimes (binomial n k) 1 * factorial k * factorial (n - k)) * (![k] * ![n - k]))
+      with (![n] * ntimes (binomial n k) 1 * (factorial k * ![k]) * (factorial (n - k) * ![n - k])) by ring.
+    rewrite Fk, Fnk. ring.
 Qed.
 
-Lemma cprod_ext a a' b b' n : (forall k, a k == a' k) -> (forall k, b k == b' k) -> cprod a b n == cprod a' b' n.
-Proof. intros Ea Eb. unfold cprod. apply sum_ext. intros. rewrite Ea, Eb. reflexivity. Qed.
-
-(* the Leibniz rule *)
-Lemma tau_mult n : forall g h, tau n (g * h) == cprod (fun k => tau k g) (fun k => tau k h) n.
+(* the Hurwitz product, divided by n!, is the Cauchy product of the coefficients divided by k! *)
+Lemma hurwitz_mul_cprod (a b : H[nat, R]) n :
+  ![n] * hurwitz_mul a b n == cprod (fun k => ![k] * a k) (fun k => ![k] * b k) n.
 Proof.
-  induction n; intros g h.
-  - unfold cprod, tau. rewrite sum_1. simpl Nat.sub. change (![0]) with (1 : R).
-    change (Nat.iter 0 D (g * h)) with (g * h); change (Nat.iter 0 D g) with g; change (Nat.iter 0 D h) with h.
-    rewrite mpoly_mul_spec. ring.
-  - apply (ntimes_cancel n). rewrite tau_deriv, (tau_proper _ _ _ (derivation_mul g h)), tau_plus, !IHn.
-    change (ntimes (S n) (cprod (fun k => tau k g) (fun k => tau k h) (S n)))
-      with (ps_deriv (cprod (fun k => tau k g) (fun k => tau k h)) n).
-    rewrite cprod_deriv. unfold ps_deriv.
-    apply ring_eq_plus_eq; apply cprod_ext; intros; try reflexivity; symmetry; apply tau_deriv.
+  unfold hurwitz_mul, cprod; rewrite nat_splits_eq, nat_wsum, sum_mult.
+  apply sum_ext; intros k Hk.
+  rewrite ntimes_spec, ntimes_embed.
+  setoid_replace (![n] * (ntimes (binomial n k) 1 * (a k * b (n - k)%nat)))
+    with ((![n] * ntimes (binomial n k) 1) * (a k * b (n - k)%nat)) by ring.
+  rewrite invfact_binomial by lia. ring.
+Qed.
+
+(* the Leibniz rule, from the formal solution *)
+Lemma tau_mult n g h : tau n (g * h) == cprod (fun k => tau k g) (fun k => tau k h) n.
+Proof.
+  unfold tau. pose proof (hom_mul (f := taylor_map D (eval_at 0)) g h) as P.
+  specialize (P n). rewrite P. apply hurwitz_mul_cprod.
 Qed.
 End TaylorCoefficients.
 
@@ -100,9 +115,9 @@ Proof.
   rewrite coeff_iter. reflexivity.
 Qed.
 
-Lemma time_deriv_var j : (j < S d)%nat -> time_deriv fs (poly_comp1 j) == tuple_nth j fs 0.
+Lemma lie_deriv_var j : (j < S d)%nat -> lie_deriv fs (poly_comp1 j) == tuple_nth j fs 0.
 Proof.
-  intros J. unfold time_deriv. simpl pdiff. rewrite (sum_single _ j); auto.
+  intros J. unfold lie_deriv. simpl pdiff. rewrite (sum_single _ j); auto.
   - rewrite pdiff_var1; auto. ring.
   - intros k K N. rewrite pdiff_var0; auto. ring.
 Qed.
@@ -110,7 +125,7 @@ Qed.
 (* the differentiated series of component i has the Taylor coefficients of f_i *)
 Lemma deriv_coeff i n : (i <= d)%nat -> ps_deriv (coeff d p y0 i) n == tau d fs n (tuple_nth i fs 0).
 Proof.
-  intros Hi. unfold ps_deriv. rewrite coeff_tau, tau_deriv. apply tau_proper. apply time_deriv_var. lia.
+  intros Hi. unfold ps_deriv. rewrite coeff_tau, tau_deriv. apply tau_proper. apply lie_deriv_var. lia.
 Qed.
 
 Lemma qhalf_qpow n : (qhalf n == qpow (Qmake 1 2) n)%Q.

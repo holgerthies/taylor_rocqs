@@ -16,7 +16,7 @@ From Stdlib Require Import List.
 From Stdlib Require Import Setoid.
 From Stdlib Require Import Classes.SetoidClass.
 Require Import tuple algebra indexset hurwitz polynomial.
-Require Export timederiv.
+Require Export liederiv.
 Open Scope algebra_scope.
 
 (* Semiring homomorphisms. *)
@@ -34,27 +34,21 @@ Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Add Ring KRing : (ComSemiRingTheory (A := K)).
 
 
-(* derivative of a time series: drop the first coefficient *)
-Definition hshift (a : H[nat, K]) : H[nat, K] := fun n => a (S n).
-
 (* value at time 0 *)
 Definition hhead (a : H[nat, K]) : K := a 0%nat.
 
-Lemma hshift_mul (f g : H[nat, K]) n :
-  hurwitz_mul f g (S n)
-  == hurwitz_mul (hshift f) g n + hurwitz_mul f (hshift g) n.
+(* the derivative of a univariate Hurwitz series drops the first coefficient *)
+Lemma pdiff0_nat (a : H[nat, K]) n : pdiff 0 a n == a (S n).
 Proof.
-  unfold hurwitz_mul, hshift; rewrite <- nat_add_unit, splits_add_unit by (cbn; lia).
-  rewrite wsum_plus; apply add_proper; apply wsum_ext; intros b c; rewrite nat_add_unit; reflexivity.
+  change (hurwitz_pdiff 0 a n == a (S n)). unfold hurwitz_pdiff.
+  cbn [Nat.ltb Nat.leb idx_dim nat_IndexSet]. rewrite nat_add_unit. reflexivity.
 Qed.
 
-#[global] Instance hshift_derivation : Derivation hshift.
+Lemma pdiff0_mul (f g : H[nat, K]) n :
+  hurwitz_mul f g (S n) == hurwitz_mul (pdiff 0 f) g n + hurwitz_mul f (pdiff 0 g) n.
 Proof.
-  constructor.
-  - intros a b Hab n; apply Hab.
-  - intros a b n; reflexivity.
-  - intros a b n; apply hshift_mul.
-  - intros n; unfold hshift; simpl; destruct (Nat.eq_dec (S n) 0); [lia|reflexivity].
+  rewrite <- pdiff0_nat. pose proof (derivation_mul (D := pdiff 0) f g) as E.
+  specialize (E n). exact E.
 Qed.
 
 #[global] Instance hhead_hom : SemiRingHom hhead.
@@ -79,11 +73,55 @@ Lemma general_leibniz n p q :
 Proof.
   revert p q; induction n; intros p q.
   - unfold hurwitz_mul; simpl; rewrite !add0; reflexivity.
-  - rewrite Nat.iter_succ_r, derivation_mul, (iter_add D), !IHn, hshift_mul.
-    unfold hshift; apply add_proper; unfold hurwitz_mul; apply wsum_ext; intros b c;
-      rewrite Nat.iter_succ_r; reflexivity.
+  - rewrite Nat.iter_succ_r, derivation_mul, (iter_add D), !IHn, pdiff0_mul.
+    apply add_proper; unfold hurwitz_mul; apply wsum_ext; intros b c;
+      rewrite !pdiff0_nat, Nat.iter_succ_r; reflexivity.
 Qed.
 End GeneralLeibniz.
+
+(* The first coefficients D^n p, ..., D p, p of the Taylor map with eps the identity,
+   highest order first, computed by iteration.  Only a map D is needed, so the solver
+   can compute the list for polynomials over balls. *)
+Section TaylorList.
+Context {X : Type} (D : X -> X).
+
+Fixpoint taylor_list (p : X) (n : nat) : list X :=
+  match n with
+  | O => p :: nil
+  | S m => let l := taylor_list p m in D (hd p l) :: l
+  end.
+
+Lemma taylor_list_length p n : length (taylor_list p n) = S n.
+Proof. induction n; simpl; auto. Qed.
+
+Lemma taylor_list_skipn p n N : (N <= n)%nat -> skipn (n - N) (taylor_list p n) = taylor_list p N.
+Proof.
+  intros L. replace n with (N + (n - N))%nat at 2 by lia.
+  induction (n - N)%nat as [|k IH]; [simpl; f_equal; lia|].
+  replace (N + S k)%nat with (S (N + k)) by lia. simpl. auto.
+Qed.
+
+Lemma taylor_list_nth p n k q : (k <= n)%nat -> nth (n - k) (taylor_list p n) q = Nat.iter k D p.
+Proof.
+  revert k; induction n; intros k Hk.
+  - replace k with 0%nat by lia. reflexivity.
+  - destruct (Nat.eq_dec k (S n)) as [->|Hne].
+    + rewrite Nat.sub_diag. simpl. f_equal.
+      replace (hd p (taylor_list p n)) with (nth (n - n) (taylor_list p n) q)
+        by (rewrite Nat.sub_diag; destruct n; reflexivity).
+      apply IHn; lia.
+    + replace (S n - k)%nat with (S (n - k)) by lia. apply IHn; lia.
+Qed.
+
+End TaylorList.
+
+(* a relation preserved by the maps is preserved by the lists *)
+Lemma taylor_list_rel {X Y} (D : X -> X) (E : Y -> Y) (Rel : X -> Y -> Prop) p q n :
+  (forall a b, Rel a b -> Rel (D a) (E b)) -> Rel p q -> Forall2 Rel (taylor_list D p n) (taylor_list E q n).
+Proof.
+  intros HD Hpq. induction n; simpl; constructor; auto.
+  apply HD. destruct IHn; simpl; auto.
+Qed.
 
 Section FormalSolution.
 Context {R K : Type} `{R_semiRing : SemiRing (A := R)} `{K_semiRing : SemiRing (A := K)}.
@@ -95,7 +133,7 @@ Context (eps : R -> K) `{eps_hom : !SemiRingHom eps}.
 (* phi is a homomorphism of differential semirings with initial value eps *)
 Record formal_solution (phi : R -> H[nat, K]) : Prop := {
   solution_hom : SemiRingHom phi;
-  solution_deriv : forall p, phi (D p) == hshift (phi p);
+  solution_deriv : forall p, phi (D p) == pdiff 0 (phi p);
   solution_head : forall p, hhead (phi p) == eps p
 }.
 
@@ -127,12 +165,16 @@ Proof.
     apply wsum_ext; intros; apply hom_mul.
 Qed.
 
+(* the list computes the Taylor map *)
+Lemma taylor_map_list p n k : (k <= n)%nat -> taylor_map p k == eps (nth (n - k) (taylor_list D p n) p).
+Proof. intros Hk. unfold taylor_map. rewrite taylor_list_nth by exact Hk. reflexivity. Qed.
+
 (* existence *)
 Theorem taylor_map_formal_solution : formal_solution taylor_map.
 Proof.
   constructor.
   - exact taylor_map_hom.
-  - intros p n; unfold taylor_map, hshift; rewrite Nat.iter_succ_r; reflexivity.
+  - intros p n; rewrite pdiff0_nat; unfold taylor_map; rewrite Nat.iter_succ_r; reflexivity.
   - intros p; reflexivity.
 Qed.
 
@@ -143,8 +185,7 @@ Proof.
   intros [_ Hderiv Hhead] p n; revert p; induction n; intros p.
   - apply Hhead.
   - unfold taylor_map; rewrite Nat.iter_succ_r.
-    change (phi p (S n)) with (hshift (phi p) n).
-    rewrite <- (Hderiv p n); apply IHn.
+    rewrite <- pdiff0_nat, <- (Hderiv p n); apply IHn.
 Qed.
 End FormalSolution.
 
@@ -170,9 +211,9 @@ Qed.
 
 (* the formal solution of the polynomial IVP exists and is unique *)
 Theorem polynomial_ode_formal_solution (F : P^d) (y0 : K^d) :
-  formal_solution (time_deriv F) (eval_at y0) (taylor_map (time_deriv F) (eval_at y0))
-  /\ forall phi, formal_solution (time_deriv F) (eval_at y0) phi ->
-           forall p, phi p == taylor_map (time_deriv F) (eval_at y0) p.
+  formal_solution (lie_deriv F) (eval_at y0) (taylor_map (lie_deriv F) (eval_at y0))
+  /\ forall phi, formal_solution (lie_deriv F) (eval_at y0) phi ->
+           forall p, phi p == taylor_map (lie_deriv F) (eval_at y0) p.
 Proof.
   split; [apply taylor_map_formal_solution | apply formal_solution_unique].
   all: typeclasses eauto.

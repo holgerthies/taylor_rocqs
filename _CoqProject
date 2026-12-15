@@ -34,7 +34,7 @@ theories/formalbound.v
 theories/polyhurwitz.v
 theories/polygerm.v
 theories/seriesproduct.v
-theories/timederiv.v
+theories/liederiv.v
 theories/qfield.v
 theories/polyivp.v
 theories/odederivative.v

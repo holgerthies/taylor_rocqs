@@ -7,7 +7,7 @@ From Stdlib Require Import Psatz List Ring ZArith QArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean realpowers tuple polynomial combinatorics timederiv polyivp psderivative germeval odederivative.
+Require Import algebra archimedean realpowers tuple polynomial combinatorics liederiv polyivp psderivative germeval odederivative formalsolution.
 Open Scope algebra_scope.
 
 Section TaylorStep.
@@ -15,6 +15,15 @@ Context `{R : ConstructiveReals}.
 Local Notation A := (CRcarrier R).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing: (ComRingTheory (A :=A)).
+
+Lemma eval_poly_sum (p : @poly A) (x : A) : eval_poly p x == sum (fun i => (nth i p 0) * npow x i) (length p).
+Proof.
+  induction p; [reflexivity|].
+  simpl. rewrite sum_S_fun, IHp.
+  apply ring_eq_plus_eq; [simpl; ring|].
+  rewrite sum_mult. apply sum_ext. intros. simpl. ring.
+Qed.
+
 
 (* composition distributes over finite sums *)
 Lemma mpoly_composition_sum {m n} (f : nat -> @mpoly A m) (g : (@mpoly A (S n))^m) i :
@@ -63,15 +72,15 @@ Qed.
 Lemma iter_shift {d} (y0 : A^(S d)) (tau : (@mpoly A (S d))^(S d))
   (Htau : forall i, (i < S d)%nat -> tau\_i == poly_comp1 i + const_to_mpoly (S d) y0\_i)
   (f : (@mpoly A (S d))^(S d)) i n : (i < S d)%nat ->
-  Nat.iter (S n) (time_deriv (tuple_map (fun q => mpoly_composition q tau) f)) (poly_comp1 i)
-  == mpoly_composition (Nat.iter (S n) (time_deriv f) (poly_comp1 i)) tau.
+  Nat.iter (S n) (lie_deriv (tuple_map (fun q => mpoly_composition q tau) f)) (poly_comp1 i)
+  == mpoly_composition (Nat.iter (S n) (lie_deriv f) (poly_comp1 i)) tau.
 Proof.
   intros Hi.
   set (f' := tuple_map (fun q => mpoly_composition q tau) f).
-  assert (step : forall n, (forall j, (j < S d)%nat -> D[j] (Nat.iter n (time_deriv f') (poly_comp1 i)) == mpoly_composition (D[j] (Nat.iter n (time_deriv f) (poly_comp1 i))) tau) ->
-                      Nat.iter (S n) (time_deriv f') (poly_comp1 i) == mpoly_composition (Nat.iter (S n) (time_deriv f) (poly_comp1 i)) tau).
-  { intros m IH. simpl Nat.iter. unfold time_deriv at 1 2.
-    change (sum (fun j => f'\_j * D[j] (Nat.iter m (time_deriv f') (poly_comp1 i))) (S d) == mpoly_composition (sum (fun j => f\_j * D[j] (Nat.iter m (time_deriv f) (poly_comp1 i))) (S d)) tau).
+  assert (step : forall n, (forall j, (j < S d)%nat -> D[j] (Nat.iter n (lie_deriv f') (poly_comp1 i)) == mpoly_composition (D[j] (Nat.iter n (lie_deriv f) (poly_comp1 i))) tau) ->
+                      Nat.iter (S n) (lie_deriv f') (poly_comp1 i) == mpoly_composition (Nat.iter (S n) (lie_deriv f) (poly_comp1 i)) tau).
+  { intros m IH. simpl Nat.iter. unfold lie_deriv at 1 2.
+    change (sum (fun j => f'\_j * D[j] (Nat.iter m (lie_deriv f') (poly_comp1 i))) (S d) == mpoly_composition (sum (fun j => f\_j * D[j] (Nat.iter m (lie_deriv f) (poly_comp1 i))) (S d)) tau).
     rewrite mpoly_composition_sum.
     apply sum_ext; intros j Hj.
     rewrite poly_composition_mult_comp, <-IH by lia.
@@ -97,14 +106,14 @@ Qed.
 (* the Taylor polynomial from the derivative polynomials of f, evaluated at y0, is y0_i plus
    the partial sum of the solution germ of f shifted to y0 *)
 Lemma taylor_shift {d} (f : (@mpoly A (S d))^(S d)) (y0 : A^(S d)) n i t : (i < S d)%nat ->
-  taylor_value (deriv_list f n i) y0 t == ps_sum (coeff d f y0 i) t (S n) + y0\_i.
+  taylor_value (taylor_list (poly_lie_deriv f) (poly_comp1 i) n) y0 t == ps_sum (coeff d f y0 i) t (S n) + y0\_i.
 Proof.
   intros Hi.
-  assert (Ec : forall k, (k < S n)%nat -> nth k (taylor_coeffs (deriv_list f n i) y0) 0 == ![k] * (Nat.iter k (time_deriv f) (poly_comp1 i)).[y0]).
-  { intros k Hk. rewrite taylor_coeffs_nth by (rewrite deriv_list_length; auto).
-    rewrite rev_nth by (rewrite deriv_list_length; auto). rewrite deriv_list_length.
+  assert (Ec : forall k, (k < S n)%nat -> nth k (taylor_coeffs (taylor_list (poly_lie_deriv f) (poly_comp1 i) n) y0) 0 == ![k] * (Nat.iter k (lie_deriv f) (poly_comp1 i)).[y0]).
+  { intros k Hk. rewrite taylor_coeffs_nth by (rewrite taylor_list_length; auto).
+    rewrite rev_nth by (rewrite taylor_list_length; auto). rewrite taylor_list_length.
     replace (S n - S k)%nat with (n - k)%nat by lia.
-    rewrite deriv_list_nth, inv_fact_inv_factorial by auto. reflexivity. }
+    rewrite taylor_list_nth, poly_lie_deriv_eq, inv_fact_inv_factorial by lia. reflexivity. }
   unfold coeff, gcoeff, fs, shift_mpoly. destruct (seq_to_tuple _ _) as [tau Htau].
   assert (Htau' : forall j, (j < S d)%nat -> tau\_j == poly_comp1 j + const_to_mpoly (S d) y0\_j)
     by (intros; rewrite Htau; auto; reflexivity).
@@ -112,10 +121,10 @@ Proof.
   { apply (tuple_nth_ext' _ _ 0 0); intros j Hj.
     rewrite eval_tuple_rec_nth, Htau' by auto.
     rewrite mpoly_add_spec, poly_comp1_eval, const_to_mpoly_eval, vec0_nth. ring. }
-  unfold taylor_value, ps_sum. rewrite eval_poly_sum, taylor_coeffs_length, deriv_list_length, !sum_S_fun.
+  unfold taylor_value, ps_sum. rewrite eval_poly_sum, taylor_coeffs_length, taylor_list_length, !sum_S_fun.
   rewrite (Ec 0%nat) by lia. simpl Nat.iter. rewrite !poly_comp1_eval, vec0_nth.
-  enough (sum (fun k => nth (S k) (taylor_coeffs (deriv_list f n i) y0) 0 * npow t (S k)) n ==
-          sum (fun k => ![S k] * (Nat.iter (S k) (time_deriv (tuple_map (fun q => mpoly_composition q tau) f)) (poly_comp1 i)).[0] * npow t (S k)) n) as -> by (simpl; ring).
+  enough (sum (fun k => nth (S k) (taylor_coeffs (taylor_list (poly_lie_deriv f) (poly_comp1 i) n) y0) 0 * npow t (S k)) n ==
+          sum (fun k => ![S k] * (Nat.iter (S k) (lie_deriv (tuple_map (fun q => mpoly_composition q tau) f)) (poly_comp1 i)).[0] * npow t (S k)) n) as -> by (simpl; ring).
   apply sum_ext; intros k Hk.
   rewrite (Ec (S k)) by lia.
   rewrite (iter_shift y0 tau Htau' f i k Hi), mpoly_composition_spec, Ey. reflexivity.
@@ -128,7 +137,7 @@ Hypothesis Hi : (i < S d)%nat.
 (* the step value and the Taylor polynomial of order N differ by at most 2^k 2 q^(N+1)
    for q >= |t| Rb, 2 q <= 1 *)
 Lemma taylor_error t (Ht : abs t <= rad d p y k) N q : abs t * Rb d p y k <= q -> (1 + 1) * q <= 1 ->
-  abs ((sol_value d p y k t Ht) \_ i + y\_i - taylor_value (deriv_list p N i) y t) <= (1 + 1) * Kb k * npow q (S N).
+  abs ((sol_value d p y k t Ht) \_ i + y\_i - taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t) <= (1 + 1) * Kb k * npow q (S N).
 Proof.
   intros Hq Hq2. rewrite taylor_shift by exact Hi.
   setoid_replace ((sol_value d p y k t Ht) \_ i + y\_i - (ps_sum (coeff d p y i) t (S N) + y\_i))
@@ -140,7 +149,7 @@ Qed.
 
 (* the Taylor polynomial differs from y_i by at most 2^k 2 |t| Rb for 2 |t| Rb <= 1 *)
 Lemma taylor_increment t N : (1 + 1) * (abs t * Rb d p y k) <= 1 ->
-  abs (taylor_value (deriv_list p N i) y t - y\_i) <= (1 + 1) * Kb k * (abs t * Rb d p y k).
+  abs (taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t - y\_i) <= (1 + 1) * Kb k * (abs t * Rb d p y k).
 Proof.
   intros Hq. rewrite taylor_shift by exact Hi.
   set (q := abs t * Rb d p y k) in *.

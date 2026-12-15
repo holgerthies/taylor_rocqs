@@ -1,12 +1,61 @@
 (* An element f of a partial differential ring as the Hurwitz series of its partial
    derivatives at a point:  derivatives f a = ev (Dx[a] f)  for a semiring homomorphism ev
    (for polynomials: evaluation at a point).  This map is a ring homomorphism that turns
-   pdiff i into the shift by e_i, so it commutes with time_deriv. *)
+   pdiff i into the shift by e_i, so it commutes with lie_deriv. *)
 From Stdlib Require Import QArith Qpower ZArith List Arith Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean combinatorics tuple polynomial polyivp.
 Require Import indexset hurwitz germ formalsolution formalbound qpower realpowers listsum.
+
+(* the coefficient of x^k of a polynomial *)
+Section PolynomialCoefficient.
+Context `{RawRing}.
+
+Definition poly_coeff {d} (p : A{x^d}) (k : nat^d) : A.
+Proof.
+  induction d.
+  apply p.
+  destruct (destruct_tuple_cons k) as [hd [tl P]].
+  apply (IHd (nth hd p 0) tl).
+Defined.
+
+Lemma poly_coeff_cons {d} (p : A{x^(S d)}) hd tl : poly_coeff p (tuple_cons hd tl) = poly_coeff (nth hd p 0) tl.
+Proof.
+  simpl. destruct (destruct_tuple_cons (tuple_cons hd tl)) as [hd' [tl' P]].
+  apply tuple_cons_ext in P. destruct P as [-> ->]. reflexivity.
+Qed.
+
+End PolynomialCoefficient.
+
+(* Dx[k] respects equality of the multi-index *)
+#[global] Instance derive_helper_proper_full `{PartialDifferentialRing} {d} i :
+  Proper (SetoidClass.equiv ==> SetoidClass.equiv ==> SetoidClass.equiv) (derive_rec_helper (d := d) i).
+Proof.
+  intros a b eq k1 k2 eq'. revert i. induction d; intros; simpl; [rewrite eq; reflexivity|].
+  destruct (destruct_tuple_cons k1) as [hd [tl ->]]. destruct (destruct_tuple_cons k2) as [hd' [tl' ->]].
+  apply tuple_cons_equiv in eq'. destruct eq'.
+  enough (hd = hd') as -> by (apply nth_derivative_proper; setoid_rewrite IHd; try reflexivity; auto).
+  simpl in H1; auto.
+Defined.
+
+Lemma deriv_rec_next_pdiff `{PartialDifferentialRing} {m} f (k : nat^m) i : (i < m)%nat ->
+  derive_rec (pdiff i f) k == derive_rec f (k + nth1 m i).
+Proof.
+  intros. unfold derive_rec. rewrite deriv_next_helper.
+  enough (forall j, D[i + j] (derive_rec_helper j f k) == derive_rec_helper j f (k + nth1 m i)).
+  { replace i with (i + 0)%nat at 1 by lia. apply H2. }
+  generalize dependent i; induction m; intros; try lia.
+  destruct (destruct_tuple_cons k) as [k0 [kt ->]].
+  destruct i.
+  - replace (0 + j)%nat with j by lia. simpl nth1. setoid_rewrite tuple_cons_plus.
+    replace (k0 + 1)%nat with (S k0) by lia. rewrite add0, !derive_rec_helper_next.
+    rewrite nth_derivative_S, nth_deriv_independent. reflexivity.
+  - simpl nth1. setoid_rewrite tuple_cons_plus. replace (k0 + 0)%nat with k0 by lia.
+    rewrite !derive_rec_helper_next, <-nth_deriv_independent. apply nth_derivative_proper.
+    replace (S i + j)%nat with (i + S j)%nat by lia. apply IHm; lia.
+Qed.
+
 
 (* multi-indices as the tuples used by Dx[k] *)
 Fixpoint to_tuple (d : nat) : multi_index d -> nat^d :=
@@ -39,7 +88,7 @@ Context (ev : P -> K) `{ev_hom : !SemiRingHom ev} (d : nat).
 Definition derivatives (f : P) : H[multi_index d, K] := fun a => ev (Dx[to_tuple d a] f).
 
 #[global] Instance derivatives_proper : Proper (equiv ==> equiv) derivatives.
-Proof. intros f g E a; unfold derivatives; apply hom_proper, derive_rec_proper_full; [exact E|reflexivity]. Qed.
+Proof. intros f g E a; unfold derivatives; apply hom_proper; rewrite E; reflexivity. Qed.
 
 Lemma derivatives_add f g : derivatives (f + g) == derivatives f + derivatives g.
 Proof. intros a; unfold derivatives; simpl; rewrite derive_rec_plus; apply hom_add. Qed.
@@ -100,23 +149,115 @@ Proof.
 Qed.
 
 (* derivatives turns the derivative along y' = F(y) into the one along y' = derivatives o F *)
-Lemma derivatives_time_deriv (F : P^d) p :
-  derivatives (time_deriv F p) == time_deriv (tuple_map derivatives F) (derivatives p).
+Lemma derivatives_lie_deriv (F : P^d) p :
+  derivatives (lie_deriv F p) == lie_deriv (tuple_map derivatives F) (derivatives p).
 Proof.
-  unfold time_deriv; rewrite derivatives_sum; apply sum_ext; intros i Hi.
+  unfold lie_deriv; rewrite derivatives_sum; apply sum_ext; intros i Hi.
   rewrite derivatives_mul, derivatives_pdiff by exact Hi.
   rewrite (tuple_map_nth derivatives F i 0 0) by exact Hi; reflexivity.
 Qed.
 
 Lemma derivatives_iter (F : P^d) p n :
-  derivatives (Nat.iter n (time_deriv F) p)
-  == Nat.iter n (time_deriv (tuple_map derivatives F)) (derivatives p).
+  derivatives (Nat.iter n (lie_deriv F) p)
+  == Nat.iter n (lie_deriv (tuple_map derivatives F)) (derivatives p).
 Proof.
   induction n as [|n IH]; [reflexivity|]; simpl Nat.iter.
-  rewrite derivatives_time_deriv; unfold time_deriv at 1 2; apply sum_ext; intros i _.
+  rewrite derivatives_lie_deriv; unfold lie_deriv at 1 2; apply sum_ext; intros i _.
   rewrite IH; reflexivity.
 Qed.
 End Derivatives.
+
+(* the coefficient of x^k is (Dx[k] p)(0) / k! *)
+Section PolynomialCoefficientDerivative.
+Context `{CR : ConstructiveReals}.
+Local Notation A := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing : (ComRingTheory (A := A)).
+Local Open Scope algebra_scope.
+
+Lemma poly_coeff0 {d} k : poly_coeff (0 : A{x^d}) k == 0.
+Proof.
+  induction d; [reflexivity|].
+  destruct (destruct_tuple_cons k) as [hd [tl ->]].
+  rewrite poly_coeff_cons. destruct hd; apply IHd.
+Qed.
+
+Lemma deriv_rec_0 {d e} (k : nat^e) : Dx[k] (0 : A{x^d}) == 0.
+Proof.
+  enough (forall i, derive_rec_helper i (0 : A{x^d}) k == (0 : A{x^d})) by (unfold derive_rec; apply H).
+  induction e; intros; [reflexivity|].
+  destruct (destruct_tuple_cons k) as [k0 [kt ->]].
+  rewrite derive_rec_helper_next, nth_derivative_proper by apply IHe.
+  induction k0; [reflexivity|]. rewrite nth_derivative_S. simpl. rewrite poly_pdiff0. apply IHk0.
+Qed.
+
+Lemma deriv_rec_ntimes {d} (p : A{x^d}) (k : nat^d) n : Dx[k] (ntimes n p) == ntimes n (Dx[k] p).
+Proof. induction n; [apply deriv_rec_0|]. simpl ntimes. rewrite derive_rec_plus, IHn. reflexivity. Qed.
+
+Lemma ntimes_eval {d} (p : A{x^d}) n x : (ntimes n p).[x] == ntimes n (p.[x]).
+Proof. induction n; simpl; [rewrite zero_poly_eval; reflexivity|]. rewrite mpoly_add_spec, IHn. reflexivity. Qed.
+
+Lemma nth_derivative_0 {d} (p : A{x^d}) i : nth_derivative i p 0 == p.
+Proof. reflexivity. Qed.
+
+Lemma poly_eval_0 {d} (p : A{x^S d}) : p.{0} == nth 0 p 0.
+Proof.
+  destruct p; simpl; [setoid_rewrite nil_eval; reflexivity|].
+  unfold eval_mpoly. simpl. rewrite const_to_mpoly_zero, mulC, mul0, add0. reflexivity.
+Qed.
+
+Lemma pdiff_nth0 {d} (p : A{x^S d}) i : D[i] (nth 0 p 0) == nth 0 (D[S i] p) 0.
+Proof. destruct p; simpl; [setoid_rewrite poly_pdiff0|]; reflexivity. Qed.
+
+Lemma nth_derivative_nth0 {d} (p : A{x^S d}) i k : nth_derivative i (nth 0 p 0) k == nth 0 (nth_derivative (S i) p k) 0.
+Proof.
+  induction k; [reflexivity|].
+  rewrite nth_derivative_S, nth_deriv_independent, IHk, pdiff_nth0.
+  apply nth_proper_list. rewrite nth_derivative_S, nth_deriv_independent. reflexivity.
+Qed.
+
+Lemma derive_rec_helper_nth0 {d e} (p : A{x^S d}) (k : nat^e) i :
+  derive_rec_helper i (nth 0 p 0) k == nth 0 (derive_rec_helper (S i) p k) 0.
+Proof.
+  revert i. induction e; intros; [reflexivity|].
+  destruct (destruct_tuple_cons k) as [k0 [kt ->]].
+  rewrite !derive_rec_helper_next, nth_derivative_proper by apply IHe.
+  apply nth_derivative_nth0.
+Qed.
+
+Lemma nth_derivative_poly_spec (p : A{x^1}) k : nth 0 (nth_derivative 0 p k) 0 == [k]! * (nth k p 0).
+Proof.
+  revert p. induction k; intros; [simpl; ring|].
+  rewrite nth_proper_list by apply nth_derivative_S.
+  rewrite IHk. simpl (D[_]_). rewrite derive_poly_nth, ntimes_spec, <-mulA.
+  apply ring_eq_mult_eq; [|reflexivity]. simpl. rewrite mulC. reflexivity.
+Qed.
+
+(* the coefficient of x^k is (Dx[k] p)(0) / k! *)
+Lemma poly_coeff_deriv {d} (p : A{x^S d}) k : poly_coeff p k == t![k] * (Dx[k] p).[0].
+Proof.
+  revert p k. induction d; intros p k.
+  - simpl. destruct (destruct_tuple_cons k) as [k0 [kt ->]].
+    unfold derive_rec. simpl.
+    destruct (destruct_tuple_cons (tuple_cons k0 kt)) as [k0' [kt' P]].
+    destruct (tuple_cons_ext _ _ _ _ P) as [<- <-].
+    rewrite poly_eval_0, nth_derivative_poly_spec.
+    rewrite mul1, <-mulA, (mulC ![k0]), fact_invfact, mulC, mul1. reflexivity.
+  - destruct (destruct_tuple_cons k) as [k0 [kt ->]].
+    rewrite poly_coeff_cons, IHd.
+    enough ((Dx[tuple_cons k0 kt] p).[0] == [k0]! * ((Dx[kt] ((nth k0 p 0) : A{x^(S d)}))).[0]) as ->.
+    { rewrite <-mulA. apply ring_eq_mult_eq; [|reflexivity].
+      rewrite inv_factt_cons, mulC, <-mulA, fact_invfact. ring. }
+    clear IHd. revert p. induction k0; intros.
+    + unfold derive_rec. rewrite derive_rec_helper_next. simpl factorial. ring_simplify.
+      rewrite nth_derivative_0, vec0_cons, eval_tuple_cons_simpl, poly_eval_0, derive_rec_helper_nth0.
+      reflexivity.
+    + rewrite <-deriv_rec_next, IHk0.
+      setoid_rewrite derive_poly_nth.
+      rewrite deriv_rec_ntimes, ntimes_eval, ntimes_spec, <-mulA.
+      apply ring_eq_mult_eq; [|reflexivity]. simpl. ring.
+Qed.
+End PolynomialCoefficientDerivative.
 
 (* For polynomials over R and evaluation at 0, derivatives q a = a! * (coefficient a of q),
    so its weighted l1 norm at radius 1 is the sum of the absolute coefficients. *)
@@ -276,13 +417,13 @@ Qed.
 Theorem poly_iter_bound (fs : (@mpoly R (S d))^(S d)) j w rho M n : (0 < rho)%Q -> 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= M)%Q ->
   poly_vec_bound_w w fs <= inject_Q M ->
-  abs ((Nat.iter n (time_deriv fs) (poly_comp1 j)).[0])
+  abs ((Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0])
   <= inject_Q (rho * (inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n).
 Proof.
   intros Hr Hw0 Hw HM HF; pose proof (eval_at_hom (K := R) (0 : R^(S d))) as Hev.
   assert (Hw1 : w == inject_Q rho) by (pose proof (Hw 1%nat) as H1; simpl npow in H1; rewrite mul1 in H1; exact H1).
-  change ((Nat.iter n (time_deriv fs) (poly_comp1 j)).[0])
-    with (eval_at (0 : R^(S d)) (Nat.iter n (time_deriv fs) (poly_comp1 j))).
+  change ((Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0])
+    with (eval_at (0 : R^(S d)) (Nat.iter n (lie_deriv fs) (poly_comp1 j))).
   rewrite <- (derivatives_idx0 (eval_at 0) (ev_hom := Hev) (S d)), (derivatives_iter (eval_at 0) (S d) fs (poly_comp1 j) n idx0).
   pose proof (taylor_coefficient_bound (J := multi_index (S d)) (tuple_map T fs) (T (poly_comp1 j)) rho M rho n) as B.
   eapply le_trans; [apply B; [exact Hr|exact HM| |]|apply le_refl].
@@ -297,7 +438,7 @@ Qed.
 Corollary poly_coeff_rate (fs : (@mpoly R (S d))^(S d)) j w rho q n : (0 < rho)%Q -> 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= q)%Q ->
   poly_vec_bound_w w fs <= inject_Q q ->
-  ![n] * abs ((Nat.iter n (time_deriv fs) (poly_comp1 j)).[0]) <= inject_Q rho * npow (inject_Q (Qmake 27 8 * q / rho)) n.
+  ![n] * abs ((Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0]) <= inject_Q rho * npow (inject_Q (Qmake 27 8 * q / rho)) n.
 Proof.
   intros Hr Hw0 Hw Hq HF; rewrite npow_inject_Qpower.
   set (Y := inject_Q ((Qmake 27 8 * q / rho) ^ Z.of_nat n)).

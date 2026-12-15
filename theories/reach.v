@@ -7,7 +7,7 @@
 From Stdlib Require Import ZArith QArith Qabs Qminmax Qround Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib.Reals.Abstract Require Import ConstructiveReals ConstructiveMinMax.
-Require Import brealcr algebra archimedean tuple polynomial polyivp qfield odederivative ball transfer taylorstep ballstep breal ballreal.
+Require Import liederiv formalsolution brealcr algebra archimedean tuple polynomial polyivp qfield odederivative ball transfer taylorstep ballstep breal ballreal.
 Require Import coqreals derivative odesolution odecorrect.
 Local Open Scope Q_scope.
 
@@ -384,7 +384,7 @@ Lemma poly_vec_bound_rel d e rho rho' (p : @tuple e (@mpoly X (S d))) q : R rho 
 Proof.
   intros Hr. revert p q. induction e; intros p q Hp; [apply R0|].
   destruct (destruct_tuple_cons p) as [p0 [pt ->]]. destruct (destruct_tuple_cons q) as [q0 [qt ->]].
-  rewrite !poly_vec_bound_w_cons_eq. apply Rmax.
+  rewrite !poly_vec_bound_w_cons. apply Rmax.
   - apply poly_norm_rel; auto. specialize (Hp 0%nat ltac:(lia) zero zero). rewrite !tuple_nth_cons_hd in Hp. exact Hp.
   - apply IHe. intros i Hi a b. specialize (Hp (S i) ltac:(lia) a b). rewrite !tuple_nth_cons_tl in Hp. exact Hp.
 Qed.
@@ -410,14 +410,14 @@ Variables (d : nat) (g : @tuple (S d) (@mpoly A (S d))).
 Lemma taylor_near N i (x h : A) : (i < S d)%nat -> 0 <= h ->
   let r := Rb d g (cvec (S d) x) 0 in
   embNat 2 * (h * r) <= 1 ->
-  abs (eval_poly (taylor_coeffs (deriv_list g N i) (cvec (S d) x)) h - x) <= embNat 2 * (h * r).
+  abs (eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv g) (poly_comp1 i) N) (cvec (S d) x)) h - x) <= embNat 2 * (h * r).
 Proof.
   intros Hi h0 r Hq.
   assert (Ah : abs h == h) by (apply abs_pos; exact h0).
   assert (two : (embNat 2 : A) == 1 + 1) by (rewrite embNatQ, <- Q1, <- archimedean.Qplus; reflexivity).
   rewrite two in Hq |- *. rewrite <- Ah in Hq.
   pose proof (taylor_increment d g (cvec (S d) x) i 0 Hi h N Hq) as T.
-  change (taylor_value (deriv_list g N i) (cvec (S d) x) h) with (eval_poly (taylor_coeffs (deriv_list g N i) (cvec (S d) x)) h) in T.
+  change (taylor_value (taylor_list (poly_lie_deriv g) (poly_comp1 i) N) (cvec (S d) x) h) with (eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv g) (poly_comp1 i) N) (cvec (S d) x)) h) in T.
   rewrite cvec_nth in T by auto. fold r in T. rewrite Ah in T.
   apply (le_trans _ _ _ T). unfold Kb. cbn [npow]. rewrite mul1. apply le_refl.
 Qed.
@@ -457,14 +457,14 @@ Proof.
 Qed.
 
 Lemma taylor_Q_near N i x h : (i < S d)%nat -> 0 <= h -> 2 * (h * rq x) <= 1 ->
-  Qabs (eval_poly (taylor_coeffs (deriv_list f N i) (cvec (S d) x)) h - x) <= 2 * (h * rq x).
+  Qabs (eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv f) (poly_comp1 i) N) (cvec (S d) x)) h - x) <= 2 * (h * rq x).
 Proof.
   intros Hi h0 Hq.
   assert (Y : trel Rq (cvec (S d) x) (cvec (S d) (inject_Q x : RQ))) by (apply cvec_trel; unfold Rq; reflexivity).
-  assert (Ev : Rq (eval_poly (taylor_coeffs (deriv_list f N i) (cvec (S d) x)) h)
-                  (eval_poly (taylor_coeffs (deriv_list fR N i) (cvec (S d) (inject_Q x))) (inject_Q h))).
+  assert (Ev : Rq (eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv f) (poly_comp1 i) N) (cvec (S d) x)) h)
+                  (eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv fR) (poly_comp1 i) N) (cvec (S d) (inject_Q x))) (inject_Q h))).
   { apply (eval_poly_rel Rq); auto; [|unfold Rq; reflexivity].
-    apply (taylor_coeffs_rel Rq); auto; [intros; unfold Rq; reflexivity|]. apply (deriv_list_rel Rq); auto. }
+    apply (taylor_coeffs_rel Rq); auto; [intros; unfold Rq; reflexivity|]. apply (lie_taylor_list_rel Rq); auto. }
   assert (Er : Rq (rq x) (Rb d fR (cvec (S d) (inject_Q x)) 0)).
   { unfold rq, Rb, Mw. cbn [npow]. apply Rq_mul; [apply Rq_mul|exact Rq1]; [unfold Rq; reflexivity|].
     apply (poly_M_rel Rq); auto. }
@@ -558,18 +558,18 @@ Proof.
 Qed.
 
 Lemma Fis_bounded {Nmax} (F : @tuple (S d) (list (@mpoly Qr (S d)))) w (w0 : (0 <= w)%Z) N i :
-  F = deriv_lists (vecp (S d) rhs) Nmax -> (N <= Nmax)%nat -> (i < S d)%nat ->
+  F = taylor_lists (vecp (S d) rhs) Nmax -> (N <= Nmax)%nat -> (i < S d)%nat ->
   let l := tuple_nth i (ball_Fis w d F) nil in
-  Forall2 (mrel (Rb w) (S d)) (deriv_list fabs N i) (skipn (length l - S N) l).
+  Forall2 (mrel (Rb w) (S d)) (taylor_list (poly_lie_deriv fabs) (poly_comp1 i) N) (skipn (length l - S N) l).
 Proof.
-  intros -> HN Hi l. unfold l, ball_Fis, deriv_lists.
+  intros -> HN Hi l. unfold l, ball_Fis, taylor_lists.
   rewrite (tuple_map_nth _ _ _ _ (nil : list (@mpoly Qr (S d)))) by auto.
   destruct (seq_to_tuple _ _) as [t T]; cbn [proj1_sig]. rewrite (tuple_nth_indep _ _ _ zero), T by auto.
-  rewrite length_map, deriv_list_length. replace (S Nmax - S N)%nat with (Nmax - N)%nat by lia. rewrite skipn_map.
-  rewrite <- (deriv_list_skipn fabs Nmax N i HN).
+  rewrite length_map, taylor_list_length. replace (S Nmax - S N)%nat with (Nmax - N)%nat by lia. rewrite skipn_map.
+  rewrite <- (taylor_list_skipn (poly_lie_deriv fabs) (poly_comp1 i) Nmax N HN).
   apply (Forall2_mrel_map RA); [apply RA_Rb; auto|].
   apply Forall2_skipn. destruct RA_ops as [R0 [R1 [Ra Rm]]].
-  apply (deriv_list_rel RA R0 R1 Ra Rm d _ _ Nmax i rhs_RA).
+  apply (lie_taylor_list_rel RA R0 R1 Ra Rm d _ _ Nmax i rhs_RA).
 Qed.
 
 (* the bound for the weight exponent (ballstep.v) of balls with centers <= M, radii <= 1 *)
@@ -674,7 +674,7 @@ Qed.
 
 (* a successful step at a ball with centers <= M and radii <= rho: the new radii *)
 Lemma step_bound {Nmax} (F : @tuple (S d) (list (@mpoly Qr (S d)))) N (y y' : @tuple (S d) ball) M rho s :
-  F = deriv_lists (vecp (S d) rhs) Nmax -> (1 <= N <= Nmax)%nat ->
+  F = taylor_lists (vecp (S d) rhs) Nmax -> (1 <= N <= Nmax)%nat ->
   0 <= M -> 0 <= rho -> rho <= 1 ->
   (forall i, (i < S d)%nat -> bounded w (tuple_nth i y bzero) (Maj M rho 0)) ->
   2 * ((1 # Z.to_pos (Z.shiftl 1 s)) * rq d fabs M) <= 1 -> 2 * ((1 # Z.to_pos (Z.shiftl 1 s)) * rq d fabs (M + 1)) <= 1 ->
@@ -682,7 +682,7 @@ Lemma step_bound {Nmax} (F : @tuple (S d) (list (@mpoly Qr (S d)))) N (y y' : @t
   forall i, (i < S d)%nat -> inject_Z (e (tuple_nth i y' bzero)) <=
     inject_Z (Z.shiftl 1 w) * (rho * (1 + 2 * (1 # Z.to_pos (Z.shiftl 1 s)) * (rq d fabs (M + 1) + rq d fabs M))
       + trunc N (weight_exp w y) (radius w (weight_exp w y) (ball_rhs w d rhs) y) s)
-    + taylor_round d (deriv_list fabs N i) M + 2.
+    + taylor_round d (taylor_list (poly_lie_deriv fabs) (poly_comp1 i) N) M + 2.
 Proof.
   intros HF HN M0 r0 r1 Hy HrM HrM1 Es.
   pose proof (radius_bounded y M rho M0 r0 r1 Hy) as [R0 _].
@@ -703,8 +703,8 @@ Proof.
   pose proof (taylor_Q_near d fabs N i M h Hi h0 HrM) as QM.
   pose proof (taylor_Q_near d fabs N i (M + 1) h Hi h0 HrM1) as QM1.
   unfold taylor_at in TR. fold h in TR. apply Qabs_Qle_condition in QM, QM1.
-  set (a := eval_poly (taylor_coeffs (deriv_list fabs N i) (cvec (S d) M)) h) in *.
-  set (b := eval_poly (taylor_coeffs (deriv_list fabs N i) (cvec (S d) (M + 1))) h) in *.
+  set (a := eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv fabs) (poly_comp1 i) N) (cvec (S d) M)) h) in *.
+  set (b := eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv fabs) (poly_comp1 i) N) (cvec (S d) (M + 1))) h) in *.
   set (E := eval_poly _ _) in TR |- *.
   set (P := inject_Z (Z.shiftl 1 w)) in *. pose proof (p_ge1 w w0) as P1. fold P in P1.
   (* ulps x <= x 2^w + 1 *)
@@ -931,7 +931,7 @@ Hypothesis HB : forall t, in_interval (inject_Q 0) (inject_Q T) t -> forall i, (
 Let M := Qabs B + 1.
 Let Rm := radius_max (ivp_rhs ivp) M.
 Let a := 2 * (rq d (fabs (ivp_rhs ivp)) (M + 1) + rq d (fabs (ivp_rhs ivp)) M).
-Let round N := fold_right QArith_base.Qplus 0 (map (fun i => taylor_round d (deriv_list (fabs (ivp_rhs ivp)) N i) M) (seq 0 (S d))).
+Let round N := fold_right QArith_base.Qplus 0 (map (fun i => taylor_round d (taylor_list (poly_lie_deriv (fabs (ivp_rhs ivp))) (poly_comp1 i) N) M) (seq 0 (S d))).
 Let c := fold_right QArith_base.Qplus 0 (map round (seq 0 (S Nmax))) + 2.
 Let K := 1 + c.
 Let n := S (Z.to_nat (Qceiling (2 * a * (Qabs T + 1)))).
@@ -1022,26 +1022,27 @@ Proof. change 1 with (inject_Z 1). rewrite <- Zle_Qle. unfold n. lia. Qed.
 Lemma n_a : 2 * a * (Qabs T + 1) <= inject_Z (Z.of_nat n).
 Proof. unfold n. apply (Qle_trans _ _ _ (Qle_ceiling _)). rewrite <- Zle_Qle. lia. Qed.
 
-Lemma round_nonneg N i : (N <= Nmax)%nat -> (i < S d)%nat -> 0 <= taylor_round d (deriv_list (fabs (ivp_rhs ivp)) N i) M.
+Lemma round_nonneg N i : (N <= Nmax)%nat -> (i < S d)%nat -> 0 <= taylor_round d (taylor_list (poly_lie_deriv (fabs (ivp_rhs ivp))) (poly_comp1 i) N) M.
 Proof.
   intros HN' Hi.
   exact (taylor_round_nonneg _ _ _ _ (Fis_bounded (ivp_rhs ivp) D.(Fis) 0 (Z.le_refl 0) N i (Fis_ok D) HN' Hi) M M_nonneg).
 Qed.
 
 (* c bounds the rounding error per step for every order up to Nmax *)
-Lemma round_c i N : (i < S d)%nat -> (N <= Nmax)%nat -> taylor_round d (deriv_list (fabs (ivp_rhs ivp)) N i) M + 2 <= c.
+Lemma round_c i N : (i < S d)%nat -> (N <= Nmax)%nat -> taylor_round d (taylor_list (poly_lie_deriv (fabs (ivp_rhs ivp))) (poly_comp1 i) N) M + 2 <= c.
 Proof.
   intros Hi HN'. unfold c. apply Qplus_le_compat; [|apply Qle_refl].
   assert (R0 : forall N', In N' (seq 0 (S Nmax)) -> 0 <= round N').
   { intros N' I. apply in_seq in I. unfold round. clear Hi.
     assert (forall l, (forall j, In j l -> (j < S d)%nat) ->
-      0 <= fold_right QArith_base.Qplus 0 (map (fun i => taylor_round d (deriv_list (fabs (ivp_rhs ivp)) N' i) M) l)) as H.
+      0 <= fold_right QArith_base.Qplus 0 (map (fun i => taylor_round d (taylor_list (poly_lie_deriv (fabs (ivp_rhs ivp))) (poly_comp1 i) N') M) l)) as H.
     { induction l as [|j l IH]; intros L; simpl; [lra|].
-      pose proof (round_nonneg N' j ltac:(lia) (L j (or_introl eq_refl))).
-      pose proof (IH (fun u U => L u (or_intror U))). lra. }
+      pose proof (round_nonneg N' j ltac:(lia) (L j (or_introl eq_refl))) as H1.
+      pose proof (IH (fun u U => L u (or_intror U))) as H2.
+      apply (Qle_trans _ (0 + 0)); [lra|]. apply Qplus_le_compat; [exact H1|exact H2]. }
     apply H. intros j J. apply in_seq in J. lia. }
   apply (Qle_trans _ (round N)).
-  - unfold round. apply (sum_ge (fun i => taylor_round d (deriv_list (fabs (ivp_rhs ivp)) N i) M)); [|apply in_seq; lia].
+  - unfold round. apply (sum_ge (fun i => taylor_round d (taylor_list (poly_lie_deriv (fabs (ivp_rhs ivp))) (poly_comp1 i) N) M)); [|apply in_seq; lia].
     intros y Y'. apply in_seq in Y'. apply round_nonneg; lia.
   - apply (sum_ge round); [exact R0|apply in_seq; lia].
 Qed.

@@ -1,5 +1,5 @@
 (* The solver's step as the evaluation of an analytic germ, and its derivative.
-   For y' = p(y) and a point y0, let fs = p shifted to y0 and D = time_deriv fs.  The
+   For y' = p(y) and a point y0, let fs = p shifted to y0 and D = lie_deriv fs.  The
    Hurwitz coefficients (D^n x_i)(0) of component i have weighted l1 norm at most 2^(k+1)
    at radius 1/(2 Rc) (poly_coeff_rate, polyhurwitz.v), so they form a germ (sol_germ);
    the step value at |t| <= rad = 1/(4 Rb), Rc <= Rb = 4 M 2^-k, is its value germ_eval
@@ -51,6 +51,10 @@ Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring HRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
+
+Lemma two_nonneg : 0 <= (#2 : R).
+Proof. rewrite ntimes_embed; apply ntimes_nonneg, le_0_1. Qed.
+
 
 Lemma npow_monotone x y n : 0 <= x -> x <= y -> npow x n <= npow (y : R) n.
 Proof. intros. induction n; simpl; [apply le_refl|]. apply mul_le_le_compat_pos; auto. apply npow_pos; auto. Qed.
@@ -322,10 +326,10 @@ Proof. apply inv_approx_pos, four_Rb_ge1. Qed.
 
 (* the Hurwitz coefficients (D^n x_j)(0) and Taylor coefficients c_n = (D^n x_j)(0) / n!
    of component j of the solution, and the coefficient vectors *)
-Definition gcoeff j n := (Nat.iter n (time_deriv fs) (poly_comp1 j)).[0].
+Definition gcoeff j n := (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0].
 Definition coeff j n := ![n] * gcoeff j n.
 
-Lemma coeff_iter j n : coeff j n == ![n] * (Nat.iter n (time_deriv fs) (poly_comp1 j)).[0].
+Lemma coeff_iter j n : coeff j n == ![n] * (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0].
 Proof. reflexivity. Qed.
 
 Definition gcoeffs n : R^(S d) := proj1_sig (seq_to_tuple (def := 0) (fun j => gcoeff j n) (S d)).

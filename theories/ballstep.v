@@ -6,7 +6,7 @@ From Stdlib Require Import Psatz List ZArith QArith Qabs Qminmax Qround.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple polynomial combinatorics polyivp.
+Require Import algebra archimedean tuple polynomial combinatorics polyivp liederiv formalsolution.
 Require Import odederivative ball transfer taylorstep.
 
 (* q^n in Q (archimedean.v shadows Qmult) *)
@@ -31,7 +31,7 @@ Definition radius {d} (k : nat) (p : (@mpoly ball (S d))^(S d)) (y : ball^(S d))
   (4 * sup w (poly_M (bpow2 k) p y) * Qmake 1 (two_pow k))%Q.
 
 (* one step of size h = 2^-s and order N, from the derivative polynomials Fis (highest
-   order first, as deriv_lists computes them, of order >= N).  With q >= h Rb and
+   order first, as taylor_lists computes them, of order >= N).  With q >= h Rb and
    q <= 1/4, h is in the domain |h| <= 1/(4 Rb) of the step and the Taylor polynomial is
    within 2^k 2 q^(N+1) of it (taylor_error); one more ulp covers the rounding. *)
 Definition step {d} (p : (@mpoly ball (S d))^(S d)) (Fis : (list (@mpoly ball (S d)))^(S d))
@@ -176,7 +176,7 @@ Lemma poly_vec_bound_w_upb d n rho rhob (p : (@mpoly A (S d))^n) pb : rho == inj
 Proof.
   intros Er Ee Em. revert p pb. induction n; intros p pb Hp; [apply upb_zero|].
   destruct (destruct_tuple_cons p) as [p0 [pt ->]]. destruct (destruct_tuple_cons pb) as [q0 [qt ->]].
-  rewrite !poly_vec_bound_w_cons_eq. apply upb_max; auto.
+  rewrite !poly_vec_bound_w_cons. apply upb_max; auto.
   - apply poly_norm_w_upb; auto. specialize (Hp 0%nat ltac:(lia) 0 0). rewrite !tuple_nth_cons_hd in Hp. exact Hp.
   - apply IHn. intros i Hi a b. specialize (Hp (S i) ltac:(lia) a b). rewrite !tuple_nth_cons_tl in Hp. exact Hp.
 Qed.
@@ -214,7 +214,7 @@ Qed.
    h = 2^-s is in the domain of sol_value and the result encloses y_i + sol_value at h *)
 Lemma step_sound d (p : (@mpoly A (S d))^(S d)) pb Fb Nmax N s (y : A^(S d)) yb yb' :
   trel (mrel I (S d)) p pb ->
-  (forall i, (i < S d)%nat -> Forall2 (mrel I (S d)) (deriv_list p Nmax i) (tuple_nth i Fb [])) ->
+  (forall i, (i < S d)%nat -> Forall2 (mrel I (S d)) (taylor_list (poly_lie_deriv p) (poly_comp1 i) Nmax) (tuple_nth i Fb [])) ->
   (N <= Nmax)%nat -> trel I y yb -> step w pb Fb N s yb = Some yb' ->
   let h := inject_Q (Qmake 1 (Z.to_pos (Z.shiftl 1 s))) in
   let k := weight_exp w yb in
@@ -263,7 +263,7 @@ Proof.
   split; auto. intros Hh0 i Hi.
   rewrite Ht by auto. set (L := tuple_nth i Fb []) in *.
   assert (LL : length L = S Nmax)
-    by (pose proof (Forall2_length (HF i Hi)) as E; rewrite deriv_list_length in E; unfold L; lia).
+    by (pose proof (Forall2_length (HF i Hi)) as E; rewrite taylor_list_length in E; unfold L; lia).
   rewrite LL. replace (S Nmax - S N)%nat with (Nmax - N)%nat by lia.
   (* the step size is exact on balls *)
   set (hb := {| m := Z.shiftl 1 (w - s); e := 0 |}).
@@ -276,9 +276,9 @@ Proof.
       rewrite !Z2Pos.id by lia. rewrite <- Z.pow_add_r by lia. replace (w - s + s)%Z with w by lia. ring. }
     rewrite Eq. unfold Qminus. rewrite Qplus_opp_r. unfold QArith_base.Qle. simpl. lia. }
   (* the Taylor polynomial of order N on balls encloses the real one *)
-  assert (E1 : I (taylor_value (deriv_list p N i) y h) (taylor_value (skipn (Nmax - N) L) yb hb)).
+  assert (E1 : I (taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y h) (taylor_value (skipn (Nmax - N) L) yb hb)).
   { unfold taylor_value. apply (eval_poly_rel I I0 Iadd Imul); auto.
-    rewrite <- (deriv_list_skipn p Nmax N i HN).
+    rewrite <- (taylor_list_skipn (poly_lie_deriv p) (poly_comp1 i) Nmax N HN).
     eapply (taylor_coeffs_rel I I0 I1 Iadd Imul); [intros q1 _; apply (inb_of_Q w w0 q1)| |auto].
     apply Forall2_skipn, HF; auto. }
   (* the truncation error: 2^k 2 q^(N+1) (taylor_error) *)
@@ -315,7 +315,7 @@ Variables (d : nat) (p : (@mpoly A (S d))^(S d)) (Nmax : nat).
 (* pb and Fb enclose p and its derivative polynomials up to order Nmax at precision w *)
 Definition encl w (pb : (@mpoly ball (S d))^(S d)) (Fb : (list (@mpoly ball (S d)))^(S d)) :=
   trel (mrel (inb w) (S d)) p pb /\
-  forall i, (i < S d)%nat -> Forall2 (mrel (inb w) (S d)) (deriv_list p Nmax i) (tuple_nth i Fb []).
+  forall i, (i < S d)%nat -> Forall2 (mrel (inb w) (S d)) (taylor_list (poly_lie_deriv p) (poly_comp1 i) Nmax) (tuple_nth i Fb []).
 
 Definition hstep (s : Z) : A := inject_Q (Qmake 1 (Z.to_pos (Z.shiftl 1 s))).
 
