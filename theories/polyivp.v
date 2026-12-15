@@ -1,4 +1,5 @@
 (* Polynomial initial value problems and the polynomials the solver computes from them:
+   - the polynomial IVP as an instance of formal solutions (polynomial_ode_formal_solution);
    - polynomial expressions with rational coefficients (PolyExpr) and the problems
      y' = p(y), y(0) = y0 given by them (APIVP);
    - the iterated Lie derivatives L_f^n x_i, ..., x_i of the coordinates, the coefficients
@@ -12,6 +13,58 @@ From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean polynomial tuple combinatorics liederiv formalsolution.
+
+(* the Lie derivative of polynomials with only the raw operations, so that the solver can
+   compute it on balls; over a semiring it is lie_deriv (poly_lie_deriv_eq) *)
+Section RawPolynomialLieDerivative.
+Context {K : Type} `{K_rawRing : RawRing (A := K)}.
+Context {d : nat}.
+
+Definition poly_lie_deriv (F : (@mpoly K d)^d) (p : @mpoly K d) : @mpoly K d :=
+  sum (fun j => tuple_nth j F 0 * poly_pdiff j p) d.
+End RawPolynomialLieDerivative.
+
+Section PolynomialLieDerivative.
+Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
+Context {d : nat}.
+
+Lemma poly_lie_deriv_eq (F : (@mpoly K d)^d) : poly_lie_deriv F = lie_deriv F.
+Proof. reflexivity. Qed.
+
+#[global] Instance poly_lie_deriv_derivation (F : (@mpoly K d)^d) : Derivation (lie_deriv F).
+Proof. apply lie_deriv_derivation. Qed.
+End PolynomialLieDerivative.
+
+(* The polynomial instance:  y' = F(y), y(0) = y0  with F a polynomial vector field. *)
+Section PolynomialODE.
+Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
+Context {d : nat}.
+Abbreviation P := (@mpoly K d).
+
+(* evaluation at the initial value y0 *)
+Definition eval_at (y0 : K^d) (p : P) : K := p.[y0].
+
+#[global] Instance eval_at_hom (y0 : K^d) : SemiRingHom (eval_at y0).
+Proof.
+  unfold eval_at; constructor.
+  - apply pmeval_proper.
+  - rewrite zero_poly_eval; reflexivity.
+  - rewrite <- (const_to_mpoly_eval d 1 y0); apply pmeval_proper.
+    symmetry; apply const_to_mpoly_one.
+  - intros; apply mpoly_add_spec.
+  - intros; apply mpoly_mul_spec.
+Qed.
+
+(* the formal solution of the polynomial IVP exists and is unique *)
+Theorem polynomial_ode_formal_solution (F : P^d) (y0 : K^d) :
+  formal_solution (lie_deriv F) (eval_at y0) (taylor_map (lie_deriv F) (eval_at y0))
+  /\ forall phi, formal_solution (lie_deriv F) (eval_at y0) phi ->
+           forall p, phi p == taylor_map (lie_deriv F) (eval_at y0) p.
+Proof.
+  split; [apply taylor_map_formal_solution | apply formal_solution_unique].
+  all: typeclasses eauto.
+Qed.
+End PolynomialODE.
 
 Section Definitions.
 Context `{RawFieldOps}.
@@ -28,13 +81,17 @@ Fixpoint inv_fact (n : nat) :=
 Definition taylor_lists {d} (f : (@mpoly A (S d))^(S d)) n :=
   proj1_sig (seq_to_tuple (def := 0) (fun i => taylor_list (poly_lie_deriv f) (poly_comp1 i) n) (S d)).
 
-(* the Taylor coefficients (D^k x_i)(y) / k!, from the derivative polynomials *)
-Definition taylor_coeffs {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A.
-Proof.
-  induction l.
-  apply nil.
-  apply (IHl ++ (cons (inv_fact (Datatypes.length IHl) * (eval_tuple a y)) nil)).
-Defined.
+(* multiply the k-th entry by 1/(k0 + k)! *)
+Fixpoint scale_inv_fact (k0 : nat) (l : list A) : list A :=
+  match l with
+  | nil => nil
+  | c :: l' => inv_fact k0 * c :: scale_inv_fact (S k0) l'
+  end.
+
+(* the Taylor coefficients q_k(y) / k! of a list q_n, ..., q_0 of polynomials; for
+   l = taylor_list D p n this is solution_coefficients D (eval at y) p n divided by k! *)
+Definition taylor_coeffs {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
+  scale_inv_fact 0 (rev (map (fun q => eval_tuple q y) l)).
 
 Definition taylor_value {d} (l : list (@mpoly A (S d))) (y : A^(S d)) (t : A) : A :=
   eval_poly (taylor_coeffs l y) t.
@@ -70,8 +127,18 @@ Opaque poly_norm_w. simpl.
 Qed.
 Transparent poly_norm_w.
 
+Lemma scale_inv_fact_length k0 l : length (scale_inv_fact k0 l) = length l.
+Proof. revert k0; induction l; intros; simpl; auto. Qed.
+
+Lemma scale_inv_fact_nth k0 l k : (k < length l)%nat -> nth k (scale_inv_fact k0 l) 0 = inv_fact (k0 + k) * nth k l 0.
+Proof.
+  revert k0 k; induction l as [|c l IH]; intros k0 k Hk; [simpl in Hk; lia|].
+  destruct k; simpl; [rewrite PeanoNat.Nat.add_0_r; reflexivity|].
+  rewrite IH by (simpl in Hk; lia). do 2 f_equal. lia.
+Qed.
+
 Lemma taylor_coeffs_length {d} (l : list (@mpoly A (S d))) y : length (taylor_coeffs l y) = length l.
-Proof. induction l; [reflexivity|]. simpl. rewrite length_app, IHl. simpl. apply PeanoNat.Nat.add_1_r. Qed.
+Proof. unfold taylor_coeffs. rewrite scale_inv_fact_length, length_rev, length_map. reflexivity. Qed.
 End Definitions.
 
 (* polynomial expressions with rational coefficients *)
@@ -134,16 +201,10 @@ Qed.
 Lemma taylor_coeffs_nth {d} (l : list (@mpoly A (S d))) y k :
   (k < length l)%nat -> nth k (taylor_coeffs l y) 0 == inv_fact k * (nth k (rev l) 0).[y].
 Proof.
-  intros Hk. induction l; [inversion Hk|].
-  assert (C : taylor_coeffs (a :: l) y = taylor_coeffs l y ++ [inv_fact (length (taylor_coeffs l y)) * a.[y]])
-    by reflexivity.
-  rewrite C. simpl rev.
-  destruct (PeanoNat.Nat.lt_ge_cases k (length l)) as [Hlt|Hge].
-  - rewrite app_nth1 by (rewrite taylor_coeffs_length; auto).
-    rewrite app_nth1 by (rewrite length_rev; auto). auto.
-  - assert (E : k = length l) by (apply PeanoNat.Nat.le_antisymm; [apply le_S_n; exact Hk|exact Hge]).
-    subst k. rewrite <-(taylor_coeffs_length l y) at 1. rewrite nth_middle, taylor_coeffs_length.
-    rewrite <-length_rev, nth_middle, length_rev. reflexivity.
+  intros Hk. unfold taylor_coeffs.
+  rewrite scale_inv_fact_nth by (rewrite length_rev, length_map; exact Hk).
+  rewrite <- map_rev, (nth_indep _ _ ((fun q => eval_tuple q y) 0)) by (rewrite length_map, length_rev; exact Hk).
+  rewrite (map_nth (fun q => eval_tuple q y)). reflexivity.
 Qed.
 
 End Reals.

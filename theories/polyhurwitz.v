@@ -6,7 +6,7 @@ From Stdlib Require Import QArith Qpower ZArith List Arith Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean combinatorics tuple polynomial polyivp.
-Require Import indexset hurwitz germ formalsolution formalbound qpower realpowers listsum.
+Require Import indexset hurwitz germ formalsolution liederiv formalbound qpower realpowers listsum.
 
 (* the coefficient of x^k of a polynomial *)
 Section PolynomialCoefficient.

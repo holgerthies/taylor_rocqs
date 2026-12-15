@@ -12,7 +12,7 @@ From Stdlib Require Import QArith Qpower Qround ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean realpowers tuple polynomial combinatorics polyivp.
-Require Import derivative polyderivative psderivative formalsolution indexset maxnorm normedspace germ germeval formalbound polyhurwitz listsum.
+Require Import derivative polyderivative psderivative formalsolution liederiv indexset maxnorm normedspace germ germeval formalbound polyhurwitz listsum.
 
 (* rational powers of 1/2 *)
 Fixpoint qhalf n : Q := match n with O => 1%Q | S n => (Qmake 1 2 * qhalf n)%Q end.

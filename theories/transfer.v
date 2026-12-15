@@ -197,10 +197,14 @@ Qed.
 Lemma taylor_coeffs_rel d (l : list (@mpoly X (S d))) l' y y' :
   Forall2 (mrel R (S d)) l l' -> trel R y y' -> Forall2 R (taylor_coeffs l y) (taylor_coeffs l' y').
 Proof.
-  intros F Hy.
-  assert (C : forall T `{RawFieldOps (A := T)} (a : @mpoly T (S d)) l z, taylor_coeffs (a :: l) z =
-    taylor_coeffs l z ++ [inv_fact (length (taylor_coeffs l z)) * eval_tuple a z]) by reflexivity.
-  induction F; [constructor|]. rewrite !C, (Forall2_length IHF). apply Forall2_app; auto. constructor; auto.
-  apply Rmul; [apply inv_fact_rel|]. apply (eval_tuple_rel R R0 R1 Radd Rmul); auto.
+  intros F Hy. unfold taylor_coeffs.
+  assert (Ev : Forall2 R (map (fun q => eval_tuple q y) l) (map (fun q => eval_tuple q y') l')).
+  { induction F; cbn [map]; constructor; auto. apply (eval_tuple_rel R R0 R1 Radd Rmul); auto. }
+  assert (Rv : forall a b, Forall2 R a b -> Forall2 R (rev a) (rev b)).
+  { intros a b Hab; induction Hab; simpl; [constructor|]. apply Forall2_app; auto. }
+  assert (Sc : forall k a b, Forall2 R a b -> Forall2 R (scale_inv_fact k a) (scale_inv_fact k b)).
+  { intros k a b Hab; revert k; induction Hab; intros k; simpl; constructor; auto.
+    apply Rmul; [apply inv_fact_rel|auto]. }
+  apply Sc, Rv, Ev.
 Qed.
 End DerivativePolynomials.

@@ -1,9 +1,8 @@
 (*
    Formal solutions of ODEs in differential algebra.
    An ODE  y' = F(y), y(0) = y0  is described algebraically by a
-   differential semiring (R, D) (e.g. polynomials, with D p the derivative of
-   p(y(t)) along a solution) and a semiring homomorphism eps : R -> K
-   (e.g. evaluation at y0).  A formal solution is a homomorphism
+   differential semiring (R, D) and a semiring homomorphism eps : R -> K
+   (for polynomials: the Lie derivative and evaluation at y0, polyivp.v).  A formal solution is a homomorphism
    phi : R -> hurwitz nat K into univariate Hurwitz series that commutes
    with the derivatives (D on R, the shift on series) and whose head is eps.
    We show that the Taylor map  p |-> (eps (D^n p))_n  is the unique formal
@@ -15,8 +14,7 @@ From Stdlib Require Import Arith.
 From Stdlib Require Import List.
 From Stdlib Require Import Setoid.
 From Stdlib Require Import Classes.SetoidClass.
-Require Import tuple algebra indexset hurwitz polynomial.
-Require Export liederiv.
+Require Import tuple algebra indexset hurwitz.
 Open Scope algebra_scope.
 
 (* Semiring homomorphisms. *)
@@ -115,6 +113,25 @@ Qed.
 
 End TaylorList.
 
+(* the coefficients eps p, eps (D p), ..., eps (D^n p) of the Taylor map, computed from
+   the list; for any maps D and eps *)
+Definition solution_coefficients {X K} (D : X -> X) (eps : X -> K) (p : X) (n : nat) : list K :=
+  rev (map eps (taylor_list D p n)).
+
+Lemma solution_coefficients_length {X K} (D : X -> X) (eps : X -> K) p n :
+  length (solution_coefficients D eps p n) = S n.
+Proof. unfold solution_coefficients. rewrite length_rev, length_map. apply taylor_list_length. Qed.
+
+Lemma solution_coefficients_nth {X K} (D : X -> X) (eps : X -> K) p n k c : (k <= n)%nat ->
+  nth k (solution_coefficients D eps p n) c = eps (Nat.iter k D p).
+Proof.
+  intros Hk. unfold solution_coefficients.
+  rewrite rev_nth by (rewrite length_map, taylor_list_length; lia).
+  rewrite length_map, taylor_list_length. replace (S n - S k)%nat with (n - k)%nat by lia.
+  rewrite (nth_indep _ c (eps p)) by (rewrite length_map, taylor_list_length; lia).
+  rewrite map_nth. f_equal. apply taylor_list_nth; exact Hk.
+Qed.
+
 (* a relation preserved by the maps is preserved by the lists *)
 Lemma taylor_list_rel {X Y} (D : X -> X) (E : Y -> Y) (Rel : X -> Y -> Prop) p q n :
   (forall a b, Rel a b -> Rel (D a) (E b)) -> Rel p q -> Forall2 Rel (taylor_list D p n) (taylor_list E q n).
@@ -165,9 +182,10 @@ Proof.
     apply wsum_ext; intros; apply hom_mul.
 Qed.
 
-(* the list computes the Taylor map *)
-Lemma taylor_map_list p n k : (k <= n)%nat -> taylor_map p k == eps (nth (n - k) (taylor_list D p n) p).
-Proof. intros Hk. unfold taylor_map. rewrite taylor_list_nth by exact Hk. reflexivity. Qed.
+(* solution_coefficients computes the Taylor map *)
+Lemma solution_coefficients_taylor_map p n k c : (k <= n)%nat ->
+  nth k (solution_coefficients D eps p n) c == taylor_map p k.
+Proof. intros Hk. rewrite solution_coefficients_nth by exact Hk. reflexivity. Qed.
 
 (* existence *)
 Theorem taylor_map_formal_solution : formal_solution taylor_map.
@@ -188,34 +206,3 @@ Proof.
     rewrite <- pdiff0_nat, <- (Hderiv p n); apply IHn.
 Qed.
 End FormalSolution.
-
-(* The polynomial instance:  y' = F(y), y(0) = y0  with F a polynomial vector field. *)
-Section PolynomialODE.
-Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
-Context {d : nat}.
-Abbreviation P := (@mpoly K d).
-
-(* evaluation at the initial value y0 *)
-Definition eval_at (y0 : K^d) (p : P) : K := p.[y0].
-
-#[global] Instance eval_at_hom (y0 : K^d) : SemiRingHom (eval_at y0).
-Proof.
-  unfold eval_at; constructor.
-  - apply pmeval_proper.
-  - rewrite zero_poly_eval; reflexivity.
-  - rewrite <- (const_to_mpoly_eval d 1 y0); apply pmeval_proper.
-    symmetry; apply const_to_mpoly_one.
-  - intros; apply mpoly_add_spec.
-  - intros; apply mpoly_mul_spec.
-Qed.
-
-(* the formal solution of the polynomial IVP exists and is unique *)
-Theorem polynomial_ode_formal_solution (F : P^d) (y0 : K^d) :
-  formal_solution (lie_deriv F) (eval_at y0) (taylor_map (lie_deriv F) (eval_at y0))
-  /\ forall phi, formal_solution (lie_deriv F) (eval_at y0) phi ->
-           forall p, phi p == taylor_map (lie_deriv F) (eval_at y0) p.
-Proof.
-  split; [apply taylor_map_formal_solution | apply formal_solution_unique].
-  all: typeclasses eauto.
-Qed.
-End PolynomialODE.

@@ -3,7 +3,7 @@
 From Stdlib Require Import ZArith QArith Qpower Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple indexset hurwitz normedspace qpower listsum germ formalsolution.
+Require Import algebra archimedean tuple indexset hurwitz normedspace qpower listsum germ formalsolution liederiv.
 Import ListNotations.
 
 Section FormalBound.

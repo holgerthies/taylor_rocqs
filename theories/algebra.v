@@ -243,6 +243,31 @@ Class Derivation `{R_semiRing : SemiRing} (D : A -> A) := {
     derivation_one : D one == zero
 }.
 
+(* iterates of a derivation *)
+Section DerivationTheory.
+Context {R : Type} `{R_semiRing : SemiRing (A := R)}.
+Add Ring RRing : (ComSemiRingTheory (A := R)).
+Context (D : R -> R) `{D_derivation : !Derivation D}.
+
+Lemma derivation_zero : D 0 == 0.
+Proof.
+  setoid_replace (0 : R) with (0 * 0 : R) at 1 by ring.
+  rewrite derivation_mul; ring.
+Qed.
+
+#[global] Instance iter_proper n : Proper (equiv ==> equiv) (Nat.iter n D).
+Proof.
+  induction n; intros p q Hpq; [exact Hpq|].
+  simpl; apply derivation_proper; apply IHn; exact Hpq.
+Qed.
+
+Lemma iter_add n p q : Nat.iter n D (p + q) == Nat.iter n D p + Nat.iter n D q.
+Proof. induction n; [reflexivity|]; simpl; rewrite IHn; apply derivation_add. Qed.
+
+Lemma iter_zero n : Nat.iter n D 0 == 0.
+Proof. induction n; [reflexivity|]; simpl; rewrite IHn; apply derivation_zero. Qed.
+End DerivationTheory.
+
 (* A partial differential semiring: commuting derivations pdiff 0, pdiff 1, ... *)
 Class PartialDifferentialRing  `{R_semiRing : SemiRing}:= {
     pdiff : nat -> A -> A;
