@@ -37,6 +37,7 @@ theories/seriesproduct.v
 theories/liederiv.v
 theories/qfield.v
 theories/polyivp.v
+theories/hurwitzivp.v
 theories/odederivative.v
 theories/taylorcoefficients.v
 theories/trajectory.v
