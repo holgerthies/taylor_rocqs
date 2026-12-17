@@ -2,10 +2,10 @@
    For the polynomial vector field f = shift_mpoly p y0, D = lie_deriv f
    (formalsolution.v) maps g to the derivative of g(y(t)), and
    tau_n(g) = (D^n g)(0) / n! are the Taylor coefficients of g along the solution.
-   The solver's coefficients of component j are tau_n(x_j), and tau satisfies
-   the Leibniz rule tau_n(g h) = sum_(k<=n) tau_k(g) tau_(n-k)(h).  Using
-   seriesproduct.v, for every polynomial g the series sum_n tau_n(g) t^n converges
-   to g(sol(t)).  Since tau_n(f_i) = (n+1) tau_(n+1)(x_i), the differentiated
+   The solver's coefficients of component j are tau_n(x_j).  Since the formal
+   solution is a semiring homomorphism, the series of g with sum_n tau_n(g) t^n -> g(sol(t))
+   are closed under sums and products (taylorseries.v); they contain the constants and
+   the coordinates, hence every polynomial g.  Since tau_n(f_i) = (n+1) tau_(n+1)(x_i), the differentiated
    solution series of component i converges to f_i(sol(t)), so the differentiated vector
    series converges to f(sol(t)), and solution_derivative (odederivative.v) gives
    y'(t) = p(y(t)) on [-r, r]. *)
@@ -13,8 +13,8 @@ From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean realpowers tuple polynomial combinatorics polyivp.
-Require Import maxnorm normedspace derivative odesolution polyderivative psderivative seriesproduct odederivative liederiv.
-Require Import multiindex indexset hurwitz formalsolution polyhurwitz.
+Require Import maxnorm normedspace normedalgebra derivative odesolution polyderivative psderivative seriesproduct odederivative liederiv.
+Require Import multiindex indexset hurwitz formalsolution taylorseries.
 
 Section TaylorCoefficients.
 Context `{CR : ConstructiveReals}.
@@ -43,56 +43,9 @@ Proof.
   specialize (P n). rewrite P. reflexivity.
 Qed.
 
-Lemma tau_plus n g h : tau n (g + h) == tau n g + tau n h.
-Proof.
-  unfold tau. pose proof (hom_add (f := taylor_map D (eval_at 0)) g h) as P.
-  specialize (P n). rewrite P. simpl. ring.
-Qed.
-
-Lemma tau_const c n : tau n (const_to_mpoly (S d) c) == match n with O => c | S _ => 0 end.
-Proof.
-  unfold tau, taylor_map, eval_at. destruct n.
-  - change (![0]) with (1 : R).
-    change (Nat.iter 0 D (const_to_mpoly (S d) c)) with (const_to_mpoly (S d) c).
-    rewrite const_to_mpoly_eval. ring.
-  - rewrite Nat.iter_succ_r, lie_deriv_const, (iter_zero D), zero_poly_eval. ring.
-Qed.
-
 Lemma tau_deriv n g : ntimes (S n) (tau (S n) g) == tau n (D g).
 Proof. unfold tau, taylor_map, eval_at. rewrite ntimes_invfact, Nat.iter_succ_r. reflexivity. Qed.
 
-Lemma invfact_binomial n k : (k <= n)%nat -> ![n] * ntimes (binomial n k) 1 == ![k] * ![n - k].
-Proof.
-  intros Hk.
-  assert (E : ntimes (binomial n k) 1 * factorial k * factorial (n - k) == (factorial n : R)).
-  { rewrite <- ntimes_embed, !factorial_fact, <- !nat_mult_compat, binomial_fact by exact Hk; reflexivity. }
-  pose proof (fact_invfact n) as Fn; pose proof (fact_invfact k) as Fk; pose proof (fact_invfact (n - k)) as Fnk.
-  setoid_replace (![n] * ntimes (binomial n k) 1)
-    with (![n] * (ntimes (binomial n k) 1 * factorial k * factorial (n - k)) * (![k] * ![n - k])).
-  - rewrite E. setoid_replace (![n] * factorial n : R) with (1 : R) by (rewrite mulC; exact Fn). ring.
-  - setoid_replace (![n] * (ntimes (binomial n k) 1 * factorial k * factorial (n - k)) * (![k] * ![n - k]))
-      with (![n] * ntimes (binomial n k) 1 * (factorial k * ![k]) * (factorial (n - k) * ![n - k])) by ring.
-    rewrite Fk, Fnk. ring.
-Qed.
-
-(* the Hurwitz product, divided by n!, is the Cauchy product of the coefficients divided by k! *)
-Lemma hurwitz_mul_cprod (a b : H[nat, R]) n :
-  ![n] * hurwitz_mul a b n == cprod (fun k => ![k] * a k) (fun k => ![k] * b k) n.
-Proof.
-  unfold hurwitz_mul, cprod; rewrite nat_splits_eq, nat_wsum, sum_mult.
-  apply sum_ext; intros k Hk.
-  rewrite ntimes_spec, ntimes_embed.
-  setoid_replace (![n] * (ntimes (binomial n k) 1 * (a k * b (n - k)%nat)))
-    with ((![n] * ntimes (binomial n k) 1) * (a k * b (n - k)%nat)) by ring.
-  rewrite invfact_binomial by lia. ring.
-Qed.
-
-(* the Leibniz rule, from the formal solution *)
-Lemma tau_mult n g h : tau n (g * h) == cprod (fun k => tau k g) (fun k => tau k h) n.
-Proof.
-  unfold tau. pose proof (hom_mul (f := taylor_map D (eval_at 0)) g h) as P.
-  specialize (P n). rewrite P. apply hurwitz_mul_cprod.
-Qed.
 End TaylorCoefficients.
 
 Section Solver.
@@ -117,32 +70,14 @@ Qed.
 
 Lemma lie_deriv_var j : (j < S d)%nat -> lie_deriv fs (poly_comp1 j) == tuple_nth j fs 0.
 Proof.
-  intros J. unfold lie_deriv. simpl pdiff. rewrite (sum_single _ j); auto.
-  - rewrite pdiff_var1; auto. ring.
-  - intros k K N. rewrite pdiff_var0; auto. ring.
+  intros J. apply lie_deriv_variable; [exact J | apply pdiff_var1; exact J |].
+  intros k _ N. apply pdiff_var0; exact N.
 Qed.
 
 (* the differentiated series of component i has the Taylor coefficients of f_i *)
 Lemma deriv_coeff i n : (i <= d)%nat -> ps_deriv (coeff d p y0 i) n == tau d fs n (tuple_nth i fs 0).
 Proof.
   intros Hi. unfold ps_deriv. rewrite coeff_tau, tau_deriv. apply tau_proper. apply lie_deriv_var. lia.
-Qed.
-
-Lemma qhalf_qpow n : (qhalf n == qpow (Qmake 1 2) n)%Q.
-Proof. induction n; simpl; [reflexivity|]. rewrite IHn. reflexivity. Qed.
-
-Lemma cprod_pow (a b : nat -> R) x n :
-  cprod (fun k => a k * npow x k) (fun k => b k * npow x k) n == cprod a b n * npow x n.
-Proof.
-  unfold cprod. rewrite (mulC (sum _ _)), sum_mult. apply sum_ext. intros k Hk.
-  assert (E : npow x n == npow x k * npow x (n - k)).
-  { rewrite <- npow_plus. replace (k + (n - k))%nat with n by lia. reflexivity. }
-  rewrite E. ring.
-Qed.
-
-Lemma abs_npow x n : abs (npow x n) == npow (abs x) n.
-Proof.
-  induction n; simpl npow; [apply abs_pos, le_0_1|]. rewrite abs_mult, IHn. reflexivity.
 Qed.
 
 (* at a time t in [-r, r], every polynomial g has a geometric Taylor series
@@ -153,69 +88,66 @@ Hypothesis It : in_interval (- rad d p y0 kw) (rad d p y0 kw) t.
 
 Definition Sol : R^(S d) := sol d p y0 kw t.
 
-Definition Pg (g : @mpoly R (S d)) := exists K q, geo_series (fun n => tau d fs n g * npow t n) K q g.[Sol].
+#[local] Instance lie_derivation_fs : Derivation (lie_deriv fs) := lie_deriv_derivation fs.
+#[local] Instance taylor_hom_fs : SemiRingHom (taylor_map (lie_deriv fs) (eval_at 0)) := taylor_map_hom _ _.
+
+(* the terms of the series of tau(g) at t, as real numbers *)
+Lemma tterm_tau g n : tterm (taylor_map (lie_deriv fs) (eval_at 0) g) t n == tau d fs n g * npow t n.
+Proof.
+  unfold tterm, tau. simpl vscale.
+  change (npow t n * ![n] * taylor_map (lie_deriv fs) (eval_at 0) g n
+          == ![n] * taylor_map (lie_deriv fs) (eval_at 0) g n * npow t n). ring.
+Qed.
+
+Definition Pg (g : @mpoly R (S d)) := taylor_conv (taylor_map (lie_deriv fs) (eval_at 0)) t g g.[Sol].
 
 Lemma Pg_proper g h : g == h -> Pg g -> Pg h.
-Proof.
-  intros E [K [q G]]. exists K, q. refine (geo_ext _ _ _ _ _ _ _ _ G).
-  - intros n. rewrite (tau_proper d fs n g h E). reflexivity.
-  - rewrite E. reflexivity.
-Qed.
+Proof. intros E. apply (taylor_conv_proper _ (tau_hom := taylor_hom_fs) t g h); [exact E|rewrite E; reflexivity]. Qed.
+
+Lemma Pg_value g v : g.[Sol] == v -> taylor_conv (taylor_map (lie_deriv fs) (eval_at 0)) t g v -> Pg g.
+Proof. intros Ev. apply (taylor_conv_proper _ (tau_hom := taylor_hom_fs) t g g); [reflexivity|symmetry; exact Ev]. Qed.
 
 Lemma Pg_const c : Pg (const_to_mpoly (S d) c).
 Proof.
-  assert (G : forall (u : R) n, (match n with O => u | S _ => 0 end) * npow t n == match n with O => u | S _ => 0 end)
-    by (intros u [|k]; simpl; ring).
-  exists (abs c), (Qmake 1 2).
-  refine (geo_ext _ _ _ _ _ _ _ _ (geo_const c (Qmake 1 2) ltac:(lra) ltac:(lra))).
-  - intros n. rewrite tau_const. symmetry. apply G.
-  - rewrite const_to_mpoly_eval. reflexivity.
+  apply (Pg_value _ c); [apply const_to_mpoly_eval|].
+  apply (taylor_conv_const (taylor_map (lie_deriv fs) (eval_at 0)) t). intros n. rewrite (taylor_map_const _ _ _ n (lie_deriv_const d fs c)).
+  destruct n; [apply const_to_mpoly_eval|reflexivity].
 Qed.
 
 Lemma Pg_add g h : Pg g -> Pg h -> Pg (g + h).
 Proof.
-  intros [K1 [q1 G1]] [K2 [q2 G2]].
-  pose proof G1 as [A0 [A1 _]]. pose proof G2 as [B0 [B1 _]].
-  assert (M1 : (Qmax q1 q2 < 1)%Q) by (apply Q.max_lub_lt; auto).
-  exists (K1 + K2), (Qmax q1 q2).
-  refine (geo_ext _ _ _ _ _ _ _ _ (geo_add _ _ _ _ _ _ _
-            (geo_weaken _ _ _ _ _ (Q.le_max_l q1 q2) M1 G1) (geo_weaken _ _ _ _ _ (Q.le_max_r q1 q2) M1 G2))).
-  - intros n. cbv beta. rewrite tau_plus. ring.
-  - rewrite mpoly_add_spec. reflexivity.
+  intros G H. apply (Pg_value _ (vadd g.[Sol] h.[Sol])); [apply mpoly_add_spec|].
+  exact (taylor_conv_add _ (tau_hom := taylor_hom_fs) t g h _ _ G H).
 Qed.
 
 Lemma Pg_mul g h : Pg g -> Pg h -> Pg (g * h).
 Proof.
-  intros [K1 [q1 G1]] [K2 [q2 G2]].
-  pose proof G1 as [A0 [A1 _]]. pose proof G2 as [B0 [B1 _]].
-  assert (M1 : (Qmax q1 q2 < 1)%Q) by (apply Q.max_lub_lt; auto).
-  eexists. eexists.
-  refine (geo_ext _ _ _ _ _ _ _ _ (geo_mul _ _ _ _ _ _ _
-            (geo_weaken _ _ _ _ _ (Q.le_max_l q1 q2) M1 G1) (geo_weaken _ _ _ _ _ (Q.le_max_r q1 q2) M1 G2))).
-  - intros n. rewrite cprod_pow, tau_mult. reflexivity.
-  - rewrite mpoly_mul_spec. reflexivity.
+  intros G H. apply (Pg_value _ (mul g.[Sol] h.[Sol])); [apply mpoly_mul_spec|].
+  exact (taylor_conv_mul _ (tau_hom := taylor_hom_fs) t g h _ _ G H).
 Qed.
 
 Lemma Pg_var j : (j <= d)%nat -> Pg (poly_comp1 j).
 Proof.
   intros Hj. pose proof (abs_le_sym d p y0 kw t (proj1 It) (proj2 It)) as T1. pose proof (abs_nonneg t) as T0.
+  apply (Pg_value _ ((sol d p y0 kw t) \_ j)); [apply poly_comp1_eval|].
   exists (Kb kw), (Qmake 1 2).
-  apply (geo_ext (fun n => coeff d p y0 j n * npow t n) _ _ _ ((sol d p y0 kw t) \_ j)).
-  - intros n. rewrite coeff_tau. reflexivity.
-  - rewrite poly_comp1_eval by lia. reflexivity.
-  - apply (geo_of_limit); [lra|lra| | |].
-    + apply (le_trans _ _ _ le_0_1), one_le_two_pow'.
-    + intros n. rewrite abs_mult, abs_npow.
-      apply (le_trans _ (Kb kw * npow (Rc d p y0 kw) n * npow (abs t) n)).
-      { apply mul_le_le_compat_pos; [apply abs_nonneg|apply npow_pos; auto|apply coeff_bound; auto|apply le_refl]. }
-      rewrite mulA, <- npow_mult. apply mul_le_compat_pos; [apply (le_trans _ _ _ le_0_1), one_le_two_pow'|].
-      rewrite (iq_eq _ _ (Qeq_sym _ _ (qhalf_qpow n))), <- npow_inv2_qhalf.
-      assert (R0 : 0 <= Rc d p y0 kw) by apply Rc_nonneg.
-      apply npow_monotone; [apply mul_pos_pos; auto|].
-      apply (le_trans _ (Rc d p y0 kw * rad d p y0 kw)); [apply mul_le_compat_pos; auto|].
-      pose proof (mul_le_compat_pos inv2_pos (rad_Rc d p y0 kw)) as B.
-      rewrite inv2_twice, mulC, mul1, mulC in B. rewrite mulC. exact B.
-    + exact (sol_converges_nth d p y0 kw j t ltac:(lia) It).
+  apply geo_of_limit; [lra|lra| | |].
+  - apply (le_trans _ _ _ le_0_1), one_le_two_pow'.
+  - intros n. rewrite tterm_tau, <- coeff_tau. change (`|?x|) with (abs x). rewrite abs_mult, abs_npow.
+    apply (le_trans _ (Kb kw * npow (Rc d p y0 kw) n * npow (abs t) n)).
+    { apply mul_le_le_compat_pos; [apply abs_nonneg|apply npow_pos; auto|apply coeff_bound; auto|apply le_refl]. }
+    rewrite mulA, <- npow_mult. apply mul_le_compat_pos; [apply (le_trans _ _ _ le_0_1), one_le_two_pow'|].
+    rewrite (iq_eq _ _ (Qeq_sym _ _ (qhalf_qpow n))), <- npow_inv2_qhalf.
+    assert (R0 : 0 <= Rc d p y0 kw) by apply Rc_nonneg.
+    apply npow_monotone; [apply mul_pos_pos; auto|].
+    apply (le_trans _ (Rc d p y0 kw * rad d p y0 kw)); [apply mul_le_compat_pos; auto|].
+    pose proof (mul_le_compat_pos inv2_pos (rad_Rc d p y0 kw)) as B.
+    rewrite inv2_twice, mulC, mul1, mulC in B. rewrite mulC. exact B.
+  - intros eps He. destruct (sol_converges_nth d p y0 kw j t ltac:(lia) It eps He) as [N0 HN].
+    exists N0. intros N HN'. specialize (HN N HN').
+    assert (Es : vsum (tterm (taylor_map (lie_deriv fs) (eval_at 0) (poly_comp1 j)) t) N == ps_sum (coeff d p y0 j) t N).
+    { rewrite <- sum_vsum. unfold ps_sum. apply sum_ext. intros n _. rewrite tterm_tau, coeff_tau. reflexivity. }
+    rewrite Es. exact HN.
 Qed.
 
 (* polynomials composed with polynomials satisfying Pg satisfy Pg *)
@@ -285,12 +217,13 @@ Theorem solution_ode :
 Proof.
   apply (solution_derivative d p y0 kw). intros t It.
   apply vconverges_components. intros i Hi.
-  destruct (Pg_f t It i ltac:(lia)) as [K [q G]].
-  intros eps He. destruct (geo_converges _ _ _ _ G eps He) as [N0 HN]. exists N0. intros N HN'.
+  pose proof (taylor_conv_converges _ _ _ _ (Pg_f t It i ltac:(lia))) as C.
+  intros eps He. destruct (C eps He) as [N0 HN]. exists N0. intros N HN'.
   rewrite poly_field_nth, vps_deriv_nth by lia.
-  unfold ps_sum. rewrite (sum_ext _ (fun n => tau d fs n (tuple_nth i fs 0) * npow t n)).
-  - apply HN; auto.
-  - intros n _. rewrite deriv_coeff by lia. reflexivity.
+  assert (Es : ps_sum (ps_deriv (coeff d p y0 i)) t N
+               == vsum (tterm (taylor_map (lie_deriv fs) (eval_at 0) (tuple_nth i fs 0)) t) N).
+  { rewrite <- sum_vsum. unfold ps_sum. apply sum_ext. intros n _. rewrite tterm_tau, deriv_coeff by lia. reflexivity. }
+  rewrite Es. apply HN; auto.
 Qed.
 
 (* the same statement with the original field: y'(t) = p(y(t)) where y(t) = y0 + sol(t) *)

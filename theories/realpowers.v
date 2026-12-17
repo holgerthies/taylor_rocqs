@@ -4,6 +4,7 @@ From Stdlib Require Import ZArith QArith Qpower Qround Psatz Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean qpower.
+Require combinatorics.
 
 Lemma two_pow_le n m : (n <= m)%nat -> (Z.pos (two_pow n) <= Z.pos (two_pow m))%Z.
 Proof.
@@ -67,4 +68,10 @@ Qed.
 
 Lemma inv2_ceiling q : npow (inv2 : R) (Z.to_nat (Qceiling q)) * inject_Q q <= 1.
 Proof. rewrite npow_inv2, <- Qmult, <- Q1; apply Qle, two_pow_ceiling. Qed.
+Lemma factorial_fact n : combinatorics.factorial n == (embNat (fact n) : R).
+Proof.
+  induction n as [|n IH]; [change (combinatorics.factorial 0) with (1 : R); rewrite embNatQ, <- Q1; reflexivity|].
+  change (combinatorics.factorial (S n)) with ((embNat (S n) : R) * combinatorics.factorial n).
+  change (fact (S n)) with (S n * fact n)%nat; rewrite IH, combinatorics.nat_mult_compat; reflexivity.
+Qed.
 End RealPowers.

@@ -315,47 +315,6 @@ Definition germ_mul (f g : germ (J := J) (E := E)) : germ (J := J) (E := E) := {
                (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g))) |}.
 End AlgebraProduct.
 
-Lemma weighted_sum_ext (c c' : J -> R) r L : (forall a, c a == c' a) ->
-  weighted_sum c r L == weighted_sum c' r L.
-Proof.
-  intros E; rewrite !weighted_sum_lsum; apply lsum_ext; intros a _; unfold wterm; rewrite E; reflexivity.
-Qed.
-
-Lemma hurwitz_mul_weighted_sum (f g : J -> R) r L : (0 <= r)%Q -> NoDup L ->
-  weighted_sum (hurwitz_mul f g) r L
-  <= weighted_sum f r (left_support L) * weighted_sum g r (right_support L).
-Proof.
-  intros Hr HL; rewrite (weighted_sum_ext _ _ r L (hurwitz_mul_bilinear f g)).
-  apply (bilinear_weighted_sum mul norm_mul); assumption.
-Qed.
-
-Lemma weighted_sum_lsum_le {X} (h : X -> J -> R) l r L : (0 <= r)%Q ->
-  weighted_sum (fun a => lsum (fun x => h x a) l) r L <= lsum (fun x => weighted_sum (h x) r L) l.
-Proof.
-  intros Hr; rewrite weighted_sum_lsum.
-  setoid_replace (lsum (fun x => weighted_sum (h x) r L) l)
-    with (lsum (fun x => lsum (wterm r (h x)) L) l)
-    by (apply lsum_ext; intros; apply weighted_sum_lsum).
-  rewrite lsum_swap; apply lsum_le; intros a _; unfold wterm.
-  assert (Hw : 0 <= inject_Q (hurwitz_weight r a)).
-  { rewrite <- Q0; apply archimedean.Qle, hurwitz_weight_nonneg, Hr. }
-  rewrite (mulC _ (inject_Q _)).
-  eapply le_trans; [exact (mul_le_compat_pos Hw (abs_lsum (fun x => h x a) l))|].
-  rewrite lsum_mul_l; apply lsum_le; intros x _; rewrite mulC; apply le_refl.
-Qed.
-
-Lemma l1_bounded_bound_le (c : J -> R) r M M' : (M <= M')%Q -> l1_bounded c r M -> l1_bounded c r M'.
-Proof. intros HM Hc L HL; eapply le_trans; [apply Hc, HL|apply archimedean.Qle, HM]. Qed.
-
-(* at radius 0 the norm is the absolute value of the constant coefficient *)
-Lemma l1_bounded_head (c : J -> R) M : l1_bounded c 0 M -> abs (c idx0) <= inject_Q M.
-Proof.
-  intros Hc; pose proof (l1_bounded_coeff c 0 M idx0 Hc) as H1.
-  unfold hurwitz_weight in H1; rewrite degree_idx0, fact_idx0 in H1.
-  setoid_replace (inject_Q (0 ^ Z.of_nat 0 / inject_Z (Z.of_nat 1))) with (1 : R) in H1
-    by (rewrite <- archimedean.Q1; apply injectQ_proper; reflexivity).
-  rewrite mul1 in H1; exact H1.
-Qed.
 
 (* the indices a + e_i, a in Ls i, i < idx_dim *)
 Definition shifted_pairs (Ls : nat -> list J) : list (J * nat) :=
@@ -460,11 +419,69 @@ Proof.
 Qed.
 End Shift.
 
-Lemma hurwitz_pdiff_shift (q : J -> R) i a : hurwitz_pdiff i q a == series_shift i q a.
-Proof. unfold hurwitz_pdiff, series_shift; destruct (Nat.ltb i idx_dim); reflexivity. Qed.
+(* Bounds for series with coefficients in a commutative normed algebra E. *)
+Section AlgebraBounds.
+Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
-(* the Cauchy estimate for real Hurwitz series *)
-Lemma hurwitz_cauchy_estimate (q : J -> R) r r' (Ls : nat -> list J) :
+Lemma weighted_sum_ext (c c' : J -> E) r L : (forall a, c a == c' a) ->
+  weighted_sum c r L == weighted_sum c' r L.
+Proof.
+  intros Ec; rewrite !weighted_sum_terms; apply lsum_ext; intros a _; unfold weight_term.
+  rewrite Ec; reflexivity.
+Qed.
+
+Lemma hurwitz_mul_weighted_sum (f g : J -> E) r L : (0 <= r)%Q -> NoDup L ->
+  weighted_sum (hurwitz_mul f g) r L
+  <= weighted_sum f r (left_support L) * weighted_sum g r (right_support L).
+Proof.
+  intros Hr HL; rewrite (weighted_sum_ext _ _ r L (hurwitz_mul_bilinear f g)).
+  apply (bilinear_weighted_sum mul norm_mul); assumption.
+Qed.
+
+(* finite sums in E *)
+Definition asum {X} (h : X -> E) (l : list X) : E := fold_right (fun x s => h x + s) 0 l.
+
+Lemma norm_asum {X} (h : X -> E) l : `|asum h l| <= lsum (fun x => `|h x|) l.
+Proof.
+  induction l as [|x l IH]; simpl.
+  - rewrite alg_zero, norm_vzero; apply le_refl.
+  - rewrite alg_add; eapply le_trans; [apply norm_triangle|].
+    apply le_le_plus_le; [apply le_refl|exact IH].
+Qed.
+
+Lemma weighted_sum_asum_le {X} (h : X -> J -> E) l r L : (0 <= r)%Q ->
+  weighted_sum (fun a => asum (fun x => h x a) l) r L <= lsum (fun x => weighted_sum (h x) r L) l.
+Proof.
+  intros Hr; rewrite weighted_sum_terms.
+  setoid_replace (lsum (fun x => weighted_sum (h x) r L) l)
+    with (lsum (fun x => lsum (weight_term r (h x)) L) l)
+    by (apply lsum_ext; intros; apply weighted_sum_terms).
+  rewrite lsum_swap; apply lsum_le; intros a _; unfold weight_term.
+  assert (Hw : 0 <= inject_Q (hurwitz_weight r a)).
+  { rewrite <- Q0; apply archimedean.Qle, hurwitz_weight_nonneg, Hr. }
+  rewrite (mulC _ (inject_Q _)).
+  eapply le_trans; [exact (mul_le_compat_pos Hw (norm_asum (fun x => h x a) l))|].
+  rewrite lsum_mul_l; apply lsum_le; intros x _; rewrite mulC; apply le_refl.
+Qed.
+
+Lemma l1_bounded_bound_le (c : J -> E) r M M' : (M <= M')%Q -> l1_bounded c r M -> l1_bounded c r M'.
+Proof. intros HM Hc L HL; eapply le_trans; [apply Hc, HL|apply archimedean.Qle, HM]. Qed.
+
+(* at radius 0 the norm is the norm of the constant coefficient *)
+Lemma l1_bounded_head (c : J -> E) M : l1_bounded c 0 M -> `|c idx0| <= inject_Q M.
+Proof.
+  intros Hc; pose proof (l1_bounded_coeff c 0 M idx0 Hc) as H1.
+  unfold hurwitz_weight in H1; rewrite degree_idx0, fact_idx0 in H1.
+  setoid_replace (inject_Q (0 ^ Z.of_nat 0 / inject_Z (Z.of_nat 1))) with (1 : R) in H1
+    by (rewrite <- archimedean.Q1; apply injectQ_proper; reflexivity).
+  rewrite mul1 in H1; exact H1.
+Qed.
+
+Lemma hurwitz_pdiff_shift (q : J -> E) i a : hurwitz_pdiff i q a == series_shift i q a.
+Proof. unfold hurwitz_pdiff, series_shift; destruct (Nat.ltb i idx_dim); [reflexivity|apply alg_zero]. Qed.
+
+(* the Cauchy estimate for Hurwitz series *)
+Lemma hurwitz_cauchy_estimate (q : J -> E) r r' (Ls : nat -> list J) :
   (0 <= r')%Q -> (r' <= r)%Q -> (forall i, NoDup (Ls i)) ->
   inject_Q (r - r') * lsum (fun i => weighted_sum (hurwitz_pdiff i q) r' (Ls i)) (seq 0 idx_dim)
   <= weighted_sum q r (cauchy_support Ls).
@@ -475,5 +492,6 @@ Proof.
     by (apply lsum_ext; intros i _; apply weighted_sum_ext, hurwitz_pdiff_shift).
   apply cauchy_estimate; assumption.
 Qed.
+End AlgebraBounds.
 
 End GermOperations.

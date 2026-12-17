@@ -4,6 +4,7 @@ From Stdlib Require Import ZArith.
 Import ListNotations.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean.
+Require Import risingfactorial.
 Require Import composition algebralemmas.
 Require Import abstractpowerseries.
 

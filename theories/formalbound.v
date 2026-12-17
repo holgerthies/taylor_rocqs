@@ -3,7 +3,7 @@
 From Stdlib Require Import ZArith QArith Qpower Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple indexset hurwitz normedspace qpower listsum germ formalsolution liederiv.
+Require Import algebra archimedean tuple indexset hurwitz normedspace normedalgebra qpower listsum germ formalsolution liederiv.
 Import ListNotations.
 
 Section FormalBound.
@@ -15,14 +15,15 @@ Local Open Scope algebra_scope.
 
 
 Context {J : Type} `{IndexSet J}.
+Context {A : Type} `{NormedAlgebra (CR := CR) A}.
 
 
 Section Cauchy.
 
 
 (* the coefficients of D q = sum_i F_i d_i q  (lie_deriv, formalsolution.v) *)
-Lemma lie_deriv_at (F : H[J, R]^idx_dim) (q : H[J, R]) a :
-  lie_deriv F q a == lsum (fun i => hurwitz_mul (F\_i) (hurwitz_pdiff i q) a) (seq 0 idx_dim).
+Lemma lie_deriv_at (F : H[J, A]^idx_dim) (q : H[J, A]) a :
+  lie_deriv F q a == asum (fun i => hurwitz_mul (F\_i) (hurwitz_pdiff i q) a) (seq 0 idx_dim).
 Proof.
   unfold lie_deriv, sum; generalize (seq 0 idx_dim); intros l.
   induction l as [|i l IH]; simpl; [reflexivity|rewrite <- IH; reflexivity].
@@ -45,7 +46,7 @@ Proof.
 Qed.
 
 (* ||D q||_r' <= M ||q||_r / (r - r')  when ||F_i||_r' <= M *)
-Theorem lie_deriv_l1_bounded (F : H[J, R]^idx_dim) q r r' M K :
+Theorem lie_deriv_l1_bounded (F : H[J, A]^idx_dim) q r r' M K :
   (0 <= r')%Q -> (r' < r)%Q -> (0 <= M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) r' M) -> l1_bounded q r K ->
   l1_bounded (lie_deriv F q) r' (M * (K / (r - r'))).
@@ -54,7 +55,7 @@ Proof.
   rewrite (weighted_sum_ext _ _ _ _ (lie_deriv_at F q)).
   set (L2 := right_support L).
   assert (HM' : 0 <= inject_Q M) by (rewrite <- Q0; apply archimedean.Qle, HM).
-  eapply le_trans; [apply weighted_sum_lsum_le, Hr0|].
+  eapply le_trans; [apply weighted_sum_asum_le, Hr0|].
   eapply le_trans.
   { apply lsum_le; intros i Hi; apply in_seq in Hi.
     eapply le_trans; [apply hurwitz_mul_weighted_sum; assumption|].
@@ -68,7 +69,7 @@ Qed.
 
 
 (* k steps of size h from radius rho:  ||D_F^k q||_(rho - k h) <= K (M / h)^k *)
-Lemma lie_deriv_iter_l1_bounded (F : H[J, R]^idx_dim) q rho h M K k :
+Lemma lie_deriv_iter_l1_bounded (F : H[J, A]^idx_dim) q rho h M K k :
   (0 < h)%Q -> (0 <= M)%Q -> (inject_Z (Z.of_nat k) * h <= rho)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
   l1_bounded (Nat.iter k (lie_deriv F) q) (rho - inject_Z (Z.of_nat k) * h) (K * (M / h) ^ Z.of_nat k).
@@ -95,10 +96,10 @@ Proof.
 Qed.
 
 (* the n-th Taylor coefficient  (D_F^n q)(0)  is bounded by K (n M / rho)^n *)
-Theorem taylor_coefficient_bound (F : H[J, R]^idx_dim) q rho M K n :
+Theorem taylor_coefficient_bound (F : H[J, A]^idx_dim) q rho M K n :
   (0 < rho)%Q -> (0 <= M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
-  abs (Nat.iter n (lie_deriv F) q idx0) <= inject_Q (K * (inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n).
+  `|Nat.iter n (lie_deriv F) q idx0| <= inject_Q (K * (inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n).
 Proof.
   intros Hrho HM HF Hq; apply l1_bounded_head.
   destruct n as [|n].
@@ -254,9 +255,10 @@ Proof.
 Qed.
 
 Context {J : Type} `{IndexSet J}.
+Context {A : Type} `{NormedAlgebra (CR := CR) A}.
 
 (* The Taylor coefficients (D_F^n q)(0) form a time germ of radius rho / (8 M) and bound 2 K. *)
-Theorem time_germ_bound (F : H[J, R]^idx_dim) q rho M K :
+Theorem time_germ_bound (F : H[J, A]^idx_dim) q rho M K :
   (0 < rho)%Q -> (0 < M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
   l1_bounded (fun n : nat => Nat.iter n (lie_deriv F) q idx0) (rho / (8 * M)) (2 * K).
@@ -268,17 +270,17 @@ Proof.
     exfalso; pose proof (Hq [] (NoDup_nil _)) as H0'; simpl in H0'.
     apply H0'; eapply CRlt_le_trans; [apply CR_of_Q_lt, Hn|]; apply CRle_refl. }
   assert (Hs : (0 <= rho / (8 * M))%Q) by (apply Qle_shift_div_l; lra).
-  rewrite weighted_sum_lsum.
+  rewrite weighted_sum_terms.
   apply (le_trans _ (lsum (fun n => inject_Q K * inject_Q ((1 # 2) ^ Z.of_nat n)) L)).
   2: { rewrite <- lsum_mul_l, (archimedean.Qmult 2 K), mulC.
        rewrite (mulC _ (inject_Q K)), (mulC (inject_Q 2)).
        apply mul_le_compat_pos; [rewrite <- Q0; apply archimedean.Qle, HK|apply half_pow_list, HL]. }
   (* each term: |tau_n| s^n / n! <= K (n M / rho)^n s^n / n! = K (n/8)^n / n! <= K (1/2)^n *)
-  apply lsum_le; intros n _; unfold wterm.
+  apply lsum_le; intros n _; unfold weight_term.
   pose proof (taylor_coefficient_bound F q rho M K n Hrho ltac:(lra) HF Hq) as Hb.
   assert (Hw : 0 <= inject_Q (hurwitz_weight (rho / (8 * M)) n))
     by (rewrite <- Q0; apply archimedean.Qle, hurwitz_weight_nonneg, Hs).
-  eapply le_trans; [rewrite (mulC (abs _)); exact (mul_le_compat_pos Hw Hb)|].
+  eapply le_trans; [rewrite (mulC (norm _)); exact (mul_le_compat_pos Hw Hb)|].
   rewrite <- !archimedean.Qmult; apply archimedean.Qle.
   unfold hurwitz_weight; rewrite nat_degree, nat_fact.
   assert (E : ((inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n * (rho / (8 * M)) ^ Z.of_nat n

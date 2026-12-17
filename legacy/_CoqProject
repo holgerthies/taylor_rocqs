@@ -5,6 +5,7 @@
 src/plot_plugin.mlpack
 src/g_plot_plugin.mlg
 
+theories/risingfactorial.v
 theories/algebralemmas.v
 theories/polynomiallemmas.v
 theories/composition.v

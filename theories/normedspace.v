@@ -240,6 +240,23 @@ Proof.
   rewrite !vsum_S, IH, vscale_addr; reflexivity.
 Qed.
 
+Lemma vsum_vzero N : vsum (fun _ => (vzero : E)) N == vzero.
+Proof. induction N as [|N IH]; [reflexivity|]. rewrite vsum_S, IH, vadd0. reflexivity. Qed.
+
+Lemma vsum_vadd (a b : nat -> E) N : vsum (fun n => vadd (a n) (b n)) N == vadd (vsum a N) (vsum b N).
+Proof.
+  induction N as [|N IH]; [simpl; rewrite vadd0; reflexivity|].
+  rewrite !vsum_S, IH, !vaddA. apply vadd_proper; [reflexivity|].
+  rewrite <- !vaddA. apply vadd_proper; [apply vaddC|reflexivity].
+Qed.
+
+Lemma vsum_split (a : nat -> E) M k : vsum a (M + k) == vadd (vsum a M) (vsum (fun j => a (M + j)%nat) k).
+Proof.
+  induction k as [|k IH].
+  - rewrite Nat.add_0_r. simpl. rewrite vadd0. reflexivity.
+  - rewrite Nat.add_succ_r, !vsum_S, IH, vaddA. reflexivity.
+Qed.
+
 Lemma norm_vsum (f : nat -> E) N : `|vsum f N| <= sum (fun n => `|f n|) N.
 Proof.
   induction N as [|N IH]; [rewrite norm_vzero; apply le_refl|].

@@ -38,8 +38,12 @@ theories/liederiv.v
 theories/qfield.v
 theories/polyivp.v
 theories/hurwitzivp.v
+theories/hurwitzcomp.v
 theories/odederivative.v
+theories/taylorseries.v
 theories/taylorcoefficients.v
+theories/germcomp.v
+theories/germode.v
 theories/trajectory.v
 theories/gluing.v
 theories/uniqueness.v

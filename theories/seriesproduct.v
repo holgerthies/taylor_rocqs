@@ -1,12 +1,12 @@
-(* Sums and Cauchy products of series with explicit geometric bounds.
-   geo_series a K q v says: |a_n| <= K q^n and |v - sum_(n<M) a_n| <= K q^M / (1 - q)
+(* Sums and Cauchy products of series with explicit geometric bounds, with values in a
+   normed space E.  geo_series a K q v says: |a_n| <= K q^n and |v - sum_(n<M) a_n| <= K q^M / (1 - q)
    for all n, M, with a rational ratio 0 <= q < 1.  Such series converge to v; the
-   class is closed under sums (same q) and Cauchy products (with the ratio
-   (1 + q) / 2).  All bounds are explicit, so no limits are taken in the proofs. *)
+   class is closed under sums (same q) and, in a normed algebra, under Cauchy products (with
+   the ratio (1 + q) / 2).  All bounds are explicit, so no limits are taken in the proofs. *)
 From Stdlib Require Import QArith ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean derivative psderivative.
+Require Import algebra archimedean qpower realpowers derivative psderivative normedspace normedalgebra.
 
 (* rational facts *)
 Fixpoint qpow (x : Q) (n : nat) : Q := match n with O => 1%Q | S n => (x * qpow x n)%Q end.
@@ -162,11 +162,6 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-Definition geo_series (a : nat -> R) (K : R) (q : Q) (v : R) :=
-  (0 <= q)%Q /\ (q < 1)%Q /\ 0 <= K /\
-  (forall n, abs (a n) <= K * inject_Q (qpow q n)) /\
-  (forall M, abs (v - sum a M) <= K * inject_Q (qpow q M * cq q)%Q).
-
 Lemma iq_eq x y : (x == y)%Q -> inject_Q x == inject_Q y.
 Proof. intros. apply injectQ_proper. exact H. Qed.
 
@@ -181,170 +176,6 @@ Proof.
   induction N.
   - unfold sum. simpl. unfold qnat. simpl. rewrite Q0. ring.
   - rewrite sum_S, IHN, (iq_eq _ _ (qnat_S N)), archimedean.Qplus, Q1. ring.
-Qed.
-
-Lemma geo_ext a b K q v w : (forall n, a n == b n) -> v == w -> geo_series a K q v -> geo_series b K q w.
-Proof.
-  intros E Ev [Q0 [Q1' [K0 [C T]]]]. repeat split; auto.
-  - intros n. rewrite <- E. apply C.
-  - intros M. rewrite <- Ev, <- (sum_ext a b M) by (intros; apply E). apply T.
-Qed.
-
-Lemma geo_weaken a K q q' v : (q <= q')%Q -> (q' < 1)%Q -> geo_series a K q v -> geo_series a K q' v.
-Proof.
-  intros L L1 [Q0 [Q1' [K0 [C T]]]]. repeat split; auto; [lra| |].
-  - intros n. apply (le_trans _ _ _ (C n)). apply scale_le; auto. apply qpow_mono; auto.
-  - intros M. apply (le_trans _ _ _ (T M)). apply scale_le; auto.
-    pose proof (qpow_mono q q' M Q0 L). pose proof (cq_mono q q' Q0 L L1).
-    pose proof (qpow_nonneg q M Q0). destruct (cq_spec q Q1') as [_ P].
-    apply Qmult_le_compat_nonneg; lra.
-Qed.
-
-Lemma geo_converges a K q v : geo_series a K q v -> converges_to (sum a) v.
-Proof.
-  intros [Q0 [Q1' [K0 [C T]]]] eps He.
-  destruct (geo_small (qupper K) q eps (nat_Q_nonneg _) Q0 Q1' He) as [N HN].
-  exists N. intros M HM. apply (le_trans _ _ _ (T M)).
-  apply (le_trans _ (inject_Q (qupper K) * inject_Q (qpow q M * cq q)%Q)).
-  - rewrite (mulC K), (mulC (inject_Q (qupper K))). apply mul_le_compat_pos; [|apply qupper_spec].
-    apply inject_Q_nonneg'. pose proof (qpow_nonneg q M Q0). destruct (cq_spec q Q1') as [_ P].
-    apply Qmult_le_0_compat; lra.
-  - rewrite <- archimedean.Qmult. apply iq_le. apply HN. auto.
-Qed.
-
-Lemma geo_const c q : (0 <= q)%Q -> (q < 1)%Q ->
-  geo_series (fun n => match n with O => c | S _ => 0 end) (abs c) q c.
-Proof.
-  intros Q0 Q1'. pose proof (cq_ge1 q Q0 Q1'). repeat split; auto; [apply abs_nonneg| |].
-  - intros [|n].
-    + simpl. rewrite Q1, mul1. apply le_refl.
-    + rewrite (proj2 (abs_zero 0)) by reflexivity. apply mul_pos_pos; [apply abs_nonneg|].
-      apply inject_Q_nonneg', qpow_nonneg; auto.
-  - intros [|M].
-    + unfold sum. simpl. setoid_replace (c - 0) with c by ring.
-      setoid_replace (abs c) with (abs c * 1) at 1 by ring. rewrite <- Q1.
-      apply scale_le; [apply abs_nonneg|]. lra.
-    + rewrite sum_S_fun. rewrite (sum_zero (fun n => match S n with O => c | S _ => 0 end)) by (intros; reflexivity).
-      setoid_replace (c - (c + 0)) with (0 : R) by ring.
-      rewrite (proj2 (abs_zero 0)) by reflexivity. apply mul_pos_pos; [apply abs_nonneg|].
-      apply inject_Q_nonneg'. apply Qmult_le_0_compat; [apply qpow_nonneg; auto|lra].
-Qed.
-
-Lemma geo_add a b K1 K2 q va vb : geo_series a K1 q va -> geo_series b K2 q vb ->
-  geo_series (fun n => a n + b n) (K1 + K2) q (va + vb).
-Proof.
-  intros [Q0 [Q1' [K10 [C1 T1]]]] [_ [_ [K20 [C2 T2]]]].
-  repeat split; auto.
-  - setoid_replace (0 : R) with (0 + 0 : R) by ring. apply le_le_plus_le; auto.
-  - intros n. apply (le_trans _ _ _ (abs_triangle _ _)).
-    setoid_replace ((K1 + K2) * inject_Q (qpow q n)) with (K1 * inject_Q (qpow q n) + K2 * inject_Q (qpow q n)) by ring.
-    apply le_le_plus_le; auto.
-  - intros M. rewrite <- sum_plus.
-    setoid_replace (va + vb - (sum a M + sum b M)) with ((va - sum a M) + (vb - sum b M)) by ring.
-    apply (le_trans _ _ _ (abs_triangle _ _)).
-    setoid_replace ((K1 + K2) * inject_Q (qpow q M * cq q)%Q)
-      with (K1 * inject_Q (qpow q M * cq q)%Q + K2 * inject_Q (qpow q M * cq q)%Q) by ring.
-    apply le_le_plus_le; auto.
-Qed.
-
-(* the Cauchy product *)
-Definition cprod (a b : nat -> R) n := sum (fun k => a k * b (n - k)%nat) (S n).
-
-Lemma mertens a b M : sum (cprod a b) M == sum (fun k => a k * sum b (M - k)%nat) M.
-Proof.
-  induction M.
-  - unfold sum. reflexivity.
-  - rewrite sum_S, IHM. unfold cprod. rewrite (sum_S (fun k => a k * sum b (S M - k)%nat)).
-    rewrite (sum_ext (fun k => a k * sum b (S M - k)%nat) (fun k => a k * sum b (M - k)%nat + a k * b (M - k)%nat)).
-    2: { intros k Hk. replace (S M - k)%nat with (S (M - k)) by lia. rewrite sum_S. ring. }
-    rewrite <- sum_plus. replace (S M - M)%nat with 1%nat by lia.
-    rewrite (sum_S (fun k => a k * b (M - k)%nat)). replace (M - M)%nat with 0%nat by lia.
-    rewrite sum_1. ring.
-Qed.
-
-Lemma geo_mul a b K1 K2 q va vb : geo_series a K1 q va -> geo_series b K2 q vb ->
-  geo_series (cprod a b) (K1 * K2 * inject_Q (dconst q)) (qmid q) (va * vb).
-Proof.
-  intros [Q0 [Q1' [K10 [C1 T1]]]] [_ [_ [K20 [C2 T2]]]].
-  destruct (qmid_facts q Q0 Q1') as [M0 [M1 [M2 Ec]]].
-  destruct (cq_spec q Q1') as [Ecq Pc]. pose proof (cq_ge1 q Q0 Q1') as Cge.
-  assert (E0 : (0 <= econst q)%Q) by (unfold econst; apply Qmult_le_0_compat; lra).
-  assert (D0 : (0 <= dconst q)%Q) by (unfold dconst; lra).
-  assert (KK : 0 <= K1 * K2) by (apply mul_pos_pos; auto).
-  (* |a_k| |x_(m-k)| <= K1 K2 q^m r  when  |x_j| <= K2 q^j r *)
-  assert (P : forall (x : nat -> R) (r : Q) k m, (0 <= r)%Q -> (k <= m)%nat ->
-                (forall j, abs (x j) <= K2 * inject_Q (qpow q j * r)%Q) ->
-                abs (a k * x (m - k)%nat) <= K1 * K2 * inject_Q (qpow q m * r)%Q).
-  { intros x r k m R0 Hk Hx. rewrite abs_mult.
-    apply (le_trans _ ((K1 * inject_Q (qpow q k)) * (K2 * inject_Q (qpow q (m - k) * r)%Q))).
-    - apply mul_le_le_compat_pos; auto; apply abs_nonneg.
-    - setoid_replace ((K1 * inject_Q (qpow q k)) * (K2 * inject_Q (qpow q (m - k) * r)%Q))
-        with (K1 * K2 * (inject_Q (qpow q k) * inject_Q (qpow q (m - k) * r)%Q)) by ring.
-      rewrite <- archimedean.Qmult. apply scale_le; auto.
-      rewrite Qmult_assoc, <- qpow_add. replace (k + (m - k))%nat with m by lia. lra. }
-  repeat split; try lra.
-  - apply mul_pos_pos; auto. apply inject_Q_nonneg'; auto.
-  - intros n. unfold cprod. apply (le_trans _ _ _ (abs_sum_le _ _)).
-    apply (le_trans _ (sum (fun _ => K1 * K2 * inject_Q (qpow q n * 1)%Q) (S n))).
-    { apply sum_le. intros k Hk. apply (P b 1%Q); [discriminate|lia|].
-      intros j. rewrite (iq_eq _ (qpow q j)) by ring. apply C2. }
-    rewrite sum_const.
-    setoid_replace (inject_Q (qnat (S n)) * (K1 * K2 * inject_Q (qpow q n * 1)%Q))
-      with (K1 * K2 * inject_Q (qnat (S n) * (qpow q n * 1))%Q)
-      by (rewrite (archimedean.Qmult (qnat (S n))); ring).
-    setoid_replace (K1 * K2 * inject_Q (dconst q) * inject_Q (qpow (qmid q) n))
-      with (K1 * K2 * inject_Q (dconst q * qpow (qmid q) n)%Q)
-      by (rewrite (archimedean.Qmult (dconst q)); ring).
-    apply scale_le; auto. rewrite qnat_S.
-    pose proof (conv_bound q n Q0 Q1'). pose proof (qpow_nonneg (qmid q) n ltac:(lra)).
-    unfold dconst. nra.
-  - intros M.
-    assert (Vb : abs vb <= K2 * inject_Q (qpow q 0 * cq q)%Q).
-    { pose proof (T2 0%nat) as T. unfold sum in T. simpl in T.
-      setoid_replace (vb - 0) with vb in T by ring. exact T. }
-    rewrite mertens.
-    setoid_replace (va * vb - sum (fun k => a k * sum b (M - k)%nat) M)
-      with (vb * (va - sum a M) + sum (fun k => a k * (vb - sum b (M - k)%nat)) M).
-    2: { rewrite (sum_ext (fun k => a k * (vb - sum b (M - k)%nat))
-                   (fun k => vb * a k + - (1) * (a k * sum b (M - k)%nat))) by (intros; ring).
-         rewrite <- sum_plus, <- !sum_mult. ring. }
-    apply (le_trans _ _ _ (abs_triangle _ _)).
-    apply (le_trans _ (K1 * K2 * inject_Q (cq q * (qpow q M * cq q))%Q +
-                       K1 * K2 * inject_Q (qnat M * (qpow q M * cq q))%Q)).
-    { apply le_le_plus_le.
-      - rewrite abs_mult.
-        apply (le_trans _ ((K2 * inject_Q (qpow q 0 * cq q)%Q) * (K1 * inject_Q (qpow q M * cq q)%Q))).
-        + apply mul_le_le_compat_pos; auto; apply abs_nonneg.
-        + setoid_replace ((K2 * inject_Q (qpow q 0 * cq q)%Q) * (K1 * inject_Q (qpow q M * cq q)%Q))
-            with (K1 * K2 * (inject_Q (qpow q 0 * cq q)%Q * inject_Q (qpow q M * cq q)%Q)) by ring.
-          rewrite <- archimedean.Qmult. apply scale_le; auto. simpl qpow. lra.
-      - apply (le_trans _ _ _ (abs_sum_le _ _)).
-        apply (le_trans _ (sum (fun _ => K1 * K2 * inject_Q (qpow q M * cq q)%Q) M)).
-        { apply sum_le. intros k Hk. apply (P (fun j => vb - sum b j) (cq q)); [lra|lia|].
-          intros j. apply T2. }
-        rewrite sum_const.
-        setoid_replace (K1 * K2 * inject_Q (qnat M * (qpow q M * cq q))%Q)
-          with (inject_Q (qnat M) * (K1 * K2 * inject_Q (qpow q M * cq q)%Q))
-          by (rewrite (archimedean.Qmult (qnat M)); ring).
-        apply le_refl. }
-    setoid_replace (K1 * K2 * inject_Q (cq q * (qpow q M * cq q))%Q +
-                    K1 * K2 * inject_Q (qnat M * (qpow q M * cq q))%Q)
-      with (K1 * K2 * inject_Q (cq q * (qpow q M * cq q) + qnat M * (qpow q M * cq q))%Q)
-      by (rewrite archimedean.Qplus; ring).
-    setoid_replace (K1 * K2 * inject_Q (dconst q) * inject_Q (qpow (qmid q) M * cq (qmid q))%Q)
-      with (K1 * K2 * inject_Q (dconst q * (qpow (qmid q) M * cq (qmid q)))%Q)
-      by (rewrite (archimedean.Qmult (dconst q)); ring).
-    apply scale_le; auto. pose proof (tail_bound q M Q0 Q1'). lra.
-Qed.
-(* a series with |a_n| <= K q^n that converges to v is a geometric series with limit v
-   (the tail bound needs <= to be closed) *)
-Section FromLimit.
-
-Lemma sum_split (a : nat -> R) M k : sum a (M + k) == sum a M + sum (fun j => a (M + j)%nat) k.
-Proof.
-  induction k.
-  - rewrite Nat.add_0_r. unfold sum at 3. simpl. ring.
-  - rewrite Nat.add_succ_r, !sum_S, IHk. ring.
 Qed.
 
 Lemma geo_sum_le K q M k : 0 <= K -> (0 <= q)%Q -> (q < 1)%Q ->
@@ -367,17 +198,198 @@ Proof.
   apply Qmult_le_0_compat; [apply qpow_nonneg; auto|lra].
 Qed.
 
+Lemma Qpower_qpow (x : Q) n : (x ^ Z.of_nat n == qpow x n)%Q.
+Proof. induction n as [|n IH]; [reflexivity|]. rewrite Qpow_S, IH. reflexivity. Qed.
+
+Lemma npow_inject_qpow (x : Q) n : npow (inject_Q x) n == (inject_Q (qpow x n) : R).
+Proof. rewrite npow_inject_Qpower. apply injectQ_proper, Qpower_qpow. Qed.
+
+Section Space.
+Context {E : Type} `{NormedSpace (CR := CR) E}.
+
+Definition geo_series (a : nat -> E) (K : R) (q : Q) (v : E) :=
+  (0 <= q)%Q /\ (q < 1)%Q /\ 0 <= K /\
+  (forall n, `|a n| <= K * inject_Q (qpow q n)) /\
+  (forall M, `|vsub v (vsum a M)| <= K * inject_Q (qpow q M * cq q)%Q).
+
+Lemma geo_ext a b K q v w : (forall n, a n == b n) -> v == w -> geo_series a K q v -> geo_series b K q w.
+Proof.
+  intros Hab Ev [Q0 [Q1' [K0 [C T]]]]. repeat split; auto.
+  - intros n. rewrite <- Hab. apply C.
+  - intros M. rewrite <- Ev, <- (vsum_ext a b M) by (intros; apply Hab). apply T.
+Qed.
+
+Lemma geo_weaken a K q q' v : (q <= q')%Q -> (q' < 1)%Q -> geo_series a K q v -> geo_series a K q' v.
+Proof.
+  intros Qq Q1' [Q0 [_ [K0 [C T]]]]. repeat split; auto; try lra.
+  - intros n. apply (le_trans _ _ _ (C n)). apply mul_le_compat_pos; [exact K0|].
+    apply archimedean.Qle, qpow_mono; lra.
+  - intros M. apply (le_trans _ _ _ (T M)). apply mul_le_compat_pos; [exact K0|].
+    apply archimedean.Qle. pose proof (qpow_mono q q' M Q0 Qq). pose proof (qpow_nonneg q M Q0).
+    pose proof (cq_mono q q' Q0 Qq Q1'). destruct (cq_spec q ltac:(lra)) as [_ P].
+    set (a1 := qpow q M) in *. set (a2 := qpow q' M) in *. set (c1 := cq q) in *. set (c2 := cq q') in *.
+    clearbody a1 a2 c1 c2. nra.
+Qed.
+
+Lemma geo_converges a K q v : geo_series a K q v -> vconverges_to (vsum a) v.
+Proof.
+  intros [Q0 [Q1' [K0 [C T]]]] eps He.
+  destruct (geo_small (qupper K) q eps (nat_Q_nonneg _) Q0 Q1' He) as [N HN].
+  exists N. intros M HM. apply (le_trans _ _ _ (T M)).
+  apply (le_trans _ (inject_Q (qupper K) * inject_Q (qpow q M * cq q)%Q)).
+  - rewrite (mulC K), (mulC (inject_Q (qupper K))). apply mul_le_compat_pos; [|apply qupper_spec].
+    apply inject_Q_nonneg'. pose proof (qpow_nonneg q M Q0). destruct (cq_spec q Q1') as [_ P].
+    apply Qmult_le_0_compat; lra.
+  - rewrite <- archimedean.Qmult. apply iq_le. apply HN. auto.
+Qed.
+
+Lemma geo_const c q : (0 <= q)%Q -> (q < 1)%Q ->
+  geo_series (fun n => match n with O => c | S _ => vzero end) (`|c|) q c.
+Proof.
+  intros Q0 Q1'. pose proof (cq_ge1 q Q0 Q1'). repeat split; auto; [apply norm_nonneg| |].
+  - intros [|n].
+    + simpl. rewrite Q1, mul1. apply le_refl.
+    + rewrite norm_vzero. apply mul_pos_pos; [apply norm_nonneg|].
+      apply inject_Q_nonneg', qpow_nonneg; auto.
+  - intros [|M].
+    + simpl. unfold vsub. rewrite vopp_vzero, vadd0.
+      apply (le_trans _ (`|c| * inject_Q 1)); [rewrite Q1, mul1; apply le_refl|].
+      apply scale_le; [apply norm_nonneg|]. simpl qpow. lra.
+    + rewrite vsum_S_fun. cbn beta iota.
+      rewrite vsum_vzero, vadd0, vsub_diag, norm_vzero.
+      apply mul_pos_pos; [apply norm_nonneg|].
+      apply inject_Q_nonneg'. apply Qmult_le_0_compat; [apply qpow_nonneg; auto|lra].
+Qed.
+
+Lemma geo_add a b K1 K2 q va vb : geo_series a K1 q va -> geo_series b K2 q vb ->
+  geo_series (fun n => vadd (a n) (b n)) (K1 + K2) q (vadd va vb).
+Proof.
+  intros [Q0 [Q1' [K10 [C1 T1]]]] [_ [_ [K20 [C2 T2]]]].
+  repeat split; auto.
+  - setoid_replace (0 : R) with (0 + 0 : R) by ring. apply le_le_plus_le; auto.
+  - intros n. apply (le_trans _ _ _ (norm_triangle _ _)).
+    setoid_replace ((K1 + K2) * inject_Q (qpow q n))
+      with (K1 * inject_Q (qpow q n) + K2 * inject_Q (qpow q n)) by ring.
+    apply le_le_plus_le; auto.
+  - intros M. rewrite vsum_vadd, vsub_vadd.
+    apply (le_trans _ _ _ (norm_triangle _ _)).
+    setoid_replace ((K1 + K2) * inject_Q (qpow q M * cq q)%Q)
+      with (K1 * inject_Q (qpow q M * cq q)%Q + K2 * inject_Q (qpow q M * cq q)%Q) by ring.
+    apply le_le_plus_le; auto.
+Qed.
+
+(* a series with |a_n| <= K q^n converging to v is a geometric series with limit v *)
 Lemma geo_of_limit a K q v : (0 <= q)%Q -> (q < 1)%Q -> 0 <= K ->
-  (forall n, abs (a n) <= K * inject_Q (qpow q n)) -> converges_to (sum a) v -> geo_series a K q v.
+  (forall n, `|a n| <= K * inject_Q (qpow q n)) -> vconverges_to (vsum a) v -> geo_series a K q v.
 Proof.
   intros Q0 Q1' K0 C L. repeat split; auto. intros M. apply le_closed. intros eps He.
   destruct (L eps He) as [N0 HN]. specialize (HN (M + N0)%nat ltac:(lia)).
-  rewrite sum_split in HN.
-  setoid_replace (v - sum a M) with ((v - (sum a M + sum (fun j => a (M + j)%nat) N0)) + sum (fun j => a (M + j)%nat) N0) by ring.
-  apply (le_trans _ _ _ (abs_triangle _ _)). rewrite addC. apply le_le_plus_le; auto.
-  apply (le_trans _ _ _ (abs_sum_le _ _)).
+  rewrite vsum_split in HN.
+  rewrite (vsub_split v (vadd (vsum a M) (vsum (fun j => a (M + j)%nat) N0)) (vsum a M)), vsub_vadd_l.
+  apply (le_trans _ _ _ (norm_triangle _ _)). rewrite addC. apply le_le_plus_le; auto.
+  apply (le_trans _ _ _ (norm_vsum _ _)).
   apply (le_trans _ (sum (fun j => K * inject_Q (qpow q (M + j))) N0)); [apply sum_le; intros; apply C|].
   apply geo_sum_le; auto.
 Qed.
-End FromLimit.
+End Space.
+
+Section Algebra.
+Context {E : Type} `{NormedAlgebra (CR := CR) E}.
+Add Ring ERing : (ComSemiRingTheory (A := E)).
+
+(* the Cauchy product *)
+Definition cprod (a b : nat -> E) n := vsum (fun k => mul (a k) (b (n - k)%nat)) (S n).
+
+Lemma mertens a b M : vsum (cprod a b) M == vsum (fun k => mul (a k) (vsum b (M - k)%nat)) M.
+Proof.
+  induction M as [|M IH]; [reflexivity|].
+  rewrite vsum_S, IH. unfold cprod.
+  rewrite (vsum_S (fun k => mul (a k) (vsum b (S M - k)%nat))).
+  rewrite (vsum_ext (fun k => mul (a k) (vsum b (S M - k)%nat))
+             (fun k => vadd (mul (a k) (vsum b (M - k)%nat)) (mul (a k) (b (M - k)%nat)))).
+  2: { intros k Hk. replace (S M - k)%nat with (S (M - k)) by lia. rewrite vsum_S, mul_vadd_r. reflexivity. }
+  rewrite vsum_vadd. replace (S M - M)%nat with 1%nat by lia.
+  rewrite (vsum_S (fun k => mul (a k) (b (M - k)%nat))). replace (M - M)%nat with 0%nat by lia.
+  rewrite !vaddA. apply vadd_proper; [reflexivity|]. apply vadd_proper; [reflexivity|].
+  rewrite vsum_S_fun. simpl vsum. rewrite vadd0. reflexivity.
+Qed.
+
+Lemma geo_mul a b K1 K2 q va vb : geo_series a K1 q va -> geo_series b K2 q vb ->
+  geo_series (cprod a b) (K1 * K2 * inject_Q (dconst q)) (qmid q) (mul va vb).
+Proof.
+  intros [Q0 [Q1' [K10 [C1 T1]]]] [_ [_ [K20 [C2 T2]]]].
+  destruct (qmid_facts q Q0 Q1') as [M0 [M1 [M2 Ec]]].
+  destruct (cq_spec q Q1') as [Ecq Pc]. pose proof (cq_ge1 q Q0 Q1') as Cge.
+  assert (E0 : (0 <= econst q)%Q) by (unfold econst; apply Qmult_le_0_compat; lra).
+  assert (D0 : (0 <= dconst q)%Q) by (unfold dconst; lra).
+  assert (KK : 0 <= K1 * K2) by (apply mul_pos_pos; auto).
+  assert (P : forall (x : nat -> E) (r : Q) k m, (0 <= r)%Q -> (k <= m)%nat ->
+                (forall j, `|x j| <= K2 * inject_Q (qpow q j * r)%Q) ->
+                `|mul (a k) (x (m - k)%nat)| <= K1 * K2 * inject_Q (qpow q m * r)%Q).
+  { intros x r k m R0 Hk Hx. apply (le_trans _ _ _ (norm_mul _ _)).
+    apply (le_trans _ ((K1 * inject_Q (qpow q k)) * (K2 * inject_Q (qpow q (m - k) * r)%Q))).
+    - apply mul_le_le_compat_pos; auto; apply norm_nonneg.
+    - setoid_replace ((K1 * inject_Q (qpow q k)) * (K2 * inject_Q (qpow q (m - k) * r)%Q))
+        with (K1 * K2 * (inject_Q (qpow q k) * inject_Q (qpow q (m - k) * r)%Q)) by ring.
+      rewrite <- archimedean.Qmult. apply scale_le; auto.
+      rewrite Qmult_assoc, <- qpow_add. replace (k + (m - k))%nat with m by lia. lra. }
+  repeat split; try lra.
+  - apply mul_pos_pos; auto. apply inject_Q_nonneg'; auto.
+  - intros n. unfold cprod. apply (le_trans _ _ _ (norm_vsum _ _)).
+    apply (le_trans _ (sum (fun _ => K1 * K2 * inject_Q (qpow q n * 1)%Q) (S n))).
+    { apply sum_le. intros k Hk. apply (P b 1%Q); [discriminate|lia|].
+      intros j. rewrite (iq_eq _ (qpow q j)) by ring. apply C2. }
+    rewrite sum_const.
+    setoid_replace (inject_Q (qnat (S n)) * (K1 * K2 * inject_Q (qpow q n * 1)%Q))
+      with (K1 * K2 * inject_Q (qnat (S n) * (qpow q n * 1))%Q)
+      by (rewrite (archimedean.Qmult (qnat (S n))); ring).
+    setoid_replace (K1 * K2 * inject_Q (dconst q) * inject_Q (qpow (qmid q) n))
+      with (K1 * K2 * inject_Q (dconst q * qpow (qmid q) n)%Q)
+      by (rewrite (archimedean.Qmult (dconst q)); ring).
+    apply scale_le; auto. rewrite qnat_S.
+    pose proof (conv_bound q n Q0 Q1'). pose proof (qpow_nonneg (qmid q) n ltac:(lra)).
+    unfold dconst. nra.
+  - intros M.
+    assert (Vb : `|vb| <= K2 * inject_Q (qpow q 0 * cq q)%Q).
+    { pose proof (T2 0%nat) as T. simpl vsum in T. unfold vsub in T.
+      rewrite vopp_vzero, vadd0 in T. exact T. }
+    rewrite mertens.
+    assert (D : vsub (mul va vb) (vsum (fun k => mul (a k) (vsum b (M - k)%nat)) M)
+                == vadd (mul vb (vsub va (vsum a M)))
+                        (vsum (fun k => mul (a k) (vsub vb (vsum b (M - k)%nat))) M)).
+    { rewrite (vsum_ext (fun k => mul (a k) (vsub vb (vsum b (M - k)%nat)))
+                 (fun k => vsub (mul vb (a k)) (mul (a k) (vsum b (M - k)%nat))))
+        by (intros k _; rewrite mul_vsub_r, mulC; reflexivity).
+      rewrite vsum_vsub, <- mul_vsum_r, mul_vsub_r, mulC.
+      apply vsub_split. }
+    rewrite D.
+    apply (le_trans _ _ _ (norm_triangle _ _)).
+    apply (le_trans _ (K1 * K2 * inject_Q (cq q * (qpow q M * cq q))%Q +
+                       K1 * K2 * inject_Q (qnat M * (qpow q M * cq q))%Q)).
+    { apply le_le_plus_le.
+      - apply (le_trans _ _ _ (norm_mul _ _)).
+        apply (le_trans _ ((K2 * inject_Q (qpow q 0 * cq q)%Q) * (K1 * inject_Q (qpow q M * cq q)%Q))).
+        + apply mul_le_le_compat_pos; auto; apply norm_nonneg.
+        + setoid_replace ((K2 * inject_Q (qpow q 0 * cq q)%Q) * (K1 * inject_Q (qpow q M * cq q)%Q))
+            with (K1 * K2 * (inject_Q (qpow q 0 * cq q)%Q * inject_Q (qpow q M * cq q)%Q)) by ring.
+          rewrite <- archimedean.Qmult. apply scale_le; auto. simpl qpow. lra.
+      - apply (le_trans _ _ _ (norm_vsum _ _)).
+        apply (le_trans _ (sum (fun _ => K1 * K2 * inject_Q (qpow q M * cq q)%Q) M)).
+        { apply sum_le. intros k Hk. apply (P (fun j => vsub vb (vsum b j)) (cq q)); [lra|lia|].
+          intros j. apply T2. }
+        rewrite sum_const.
+        setoid_replace (K1 * K2 * inject_Q (qnat M * (qpow q M * cq q))%Q)
+          with (inject_Q (qnat M) * (K1 * K2 * inject_Q (qpow q M * cq q)%Q))
+          by (rewrite (archimedean.Qmult (qnat M)); ring).
+        apply le_refl. }
+    setoid_replace (K1 * K2 * inject_Q (cq q * (qpow q M * cq q))%Q +
+                    K1 * K2 * inject_Q (qnat M * (qpow q M * cq q))%Q)
+      with (K1 * K2 * inject_Q (cq q * (qpow q M * cq q) + qnat M * (qpow q M * cq q))%Q)
+      by (rewrite archimedean.Qplus; ring).
+    setoid_replace (K1 * K2 * inject_Q (dconst q) * inject_Q (qpow (qmid q) M * cq (qmid q))%Q)
+      with (K1 * K2 * inject_Q (dconst q * (qpow (qmid q) M * cq (qmid q)))%Q)
+      by (rewrite (archimedean.Qmult (dconst q)); ring).
+    apply scale_le; auto. pose proof (tail_bound q M Q0 Q1'). lra.
+Qed.
+End Algebra.
 End GeoSeries.

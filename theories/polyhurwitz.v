@@ -81,8 +81,8 @@ Qed.
 
 Section Derivatives.
 Context {P : Type} `{P_pdiff : PartialDifferentialRing (A := P)}.
-Context {K : Type} `{K_ring : Ring (A := K)}.
-Add Ring KRing : (ComRingTheory (A := K)).
+Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
+Add Ring KRing : (ComSemiRingTheory (A := K)).
 Context (ev : P -> K) `{ev_hom : !SemiRingHom ev} (d : nat).
 
 Definition derivatives (f : P) : H[multi_index d, K] := fun a => ev (Dx[to_tuple d a] f).
@@ -93,12 +93,15 @@ Proof. intros f g E a; unfold derivatives; apply hom_proper; rewrite E; reflexiv
 Lemma derivatives_add f g : derivatives (f + g) == derivatives f + derivatives g.
 Proof. intros a; unfold derivatives; simpl; rewrite derive_rec_plus; apply hom_add. Qed.
 
+Lemma nth_derivative_zero i k : nth_derivative i (0 : P) k == 0.
+Proof. induction k as [|k IH]; simpl; [reflexivity|]. rewrite IH. apply (derivation_zero (pdiff i)). Qed.
+
 Lemma derivatives_zero : derivatives 0 == 0.
 Proof.
-  intros a; pose proof (derivatives_add 0 0 a) as E; simpl in E |- *.
-  rewrite (derivatives_proper (0 + 0) 0 (add0 0) a) in E.
-  setoid_replace (derivatives 0 a) with (derivatives 0 a + derivatives 0 a - derivatives 0 a) by ring.
-  rewrite <- E; ring.
+  intros a; unfold derivatives, derive_rec. transitivity (ev 0); [|apply hom_zero].
+  apply hom_proper; generalize 0%nat; induction d as [|e IH]; intros i; [reflexivity|].
+  destruct a as [n b]. change (to_tuple (S e) (n, b)) with (tuple_cons n (to_tuple e b)).
+  rewrite derive_rec_helper_next, (nth_derivative_proper i n _ _ (IH b (S i))). apply nth_derivative_zero.
 Qed.
 
 Lemma derivatives_idx0 f : derivatives f idx0 == ev f.
@@ -267,13 +270,6 @@ Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring RRing : (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
-
-Lemma factorial_fact n : factorial n == (embNat (fact n) : R).
-Proof.
-  induction n as [|n IH]; [change (factorial 0) with (1 : R); rewrite embNatQ, <- Q1; reflexivity|].
-  change (factorial (S n)) with ((embNat (S n) : R) * factorial n).
-  change (fact (S n)) with (S n * fact n)%nat; rewrite IH, nat_mult_compat; reflexivity.
-Qed.
 
 Lemma factorialt_to_tuple e (a : multi_index e) : factorialt (to_tuple e a) == (embNat (idx_fact a) : R).
 Proof.

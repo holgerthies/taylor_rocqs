@@ -167,6 +167,13 @@ Proof.
   rewrite hom_add, hom_ntimes, IH; reflexivity.
 Qed.
 
+(* a constant (D c = 0) has the formal solution eps(c), 0, 0, ... *)
+Lemma taylor_map_const c n : D c == 0 -> taylor_map c n == match n with O => eps c | S _ => 0 end.
+Proof.
+  intros Dc. destruct n; [reflexivity|]. unfold taylor_map.
+  rewrite Nat.iter_succ_r, Dc, iter_zero; [apply hom_zero|exact D_derivation].
+Qed.
+
 #[global] Instance taylor_map_hom : SemiRingHom taylor_map.
 Proof.
   unfold taylor_map; constructor.

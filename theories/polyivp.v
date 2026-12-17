@@ -64,6 +64,20 @@ Proof.
   split; [apply taylor_map_formal_solution | apply formal_solution_unique].
   all: typeclasses eauto.
 Qed.
+
+(* the i-th component y_i = tau(x_i) of the formal solution satisfies
+   y_i' = tau(F_i) and y_i(0) = y0_i *)
+Theorem polynomial_solution_component (F : P^d) (y0 : K^d) i : (i < d)%nat ->
+  pdiff 0 (taylor_map (lie_deriv F) (eval_at y0) (poly_comp1 i))
+    == taylor_map (lie_deriv F) (eval_at y0) (F\_i)
+  /\ hhead (taylor_map (lie_deriv F) (eval_at y0) (poly_comp1 i)) == y0\_i.
+Proof.
+  intros Hi. destruct (proj1 (polynomial_ode_formal_solution F y0)) as [Hhom Hd Hh]. split.
+  - rewrite <- Hd. rewrite (lie_deriv_variable F (poly_comp1 i) i Hi); [reflexivity|..].
+    + apply poly_comp_diff1; exact Hi.
+    + intros j _ N; apply poly_comp_diff0; exact N.
+  - rewrite Hh. unfold eval_at. apply poly_comp1_eval.
+Qed.
 End PolynomialODE.
 
 Section Definitions.

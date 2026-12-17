@@ -32,6 +32,24 @@ Proof.
   - rewrite alg_zero. symmetry. apply vscale_zero.
   - rewrite alg_add, IH, vscale_addl, vscale1. reflexivity.
 Qed.
+Add Ring ERing : (ComSemiRingTheory (A := E)).
+
+Lemma mul_vadd_r (x y z : E) : mul x (vadd y z) == vadd (mul x y) (mul x z).
+Proof. rewrite <- !alg_add. ring. Qed.
+
+Lemma mul_vscale_r a (x y : E) : mul x (vscale a y) == vscale a (mul x y).
+Proof. rewrite mulC, alg_scale_mul, mulC. reflexivity. Qed.
+
+Lemma mul_vzero_r (x : E) : mul x vzero == vzero.
+Proof. rewrite <- alg_zero. ring. Qed.
+
+Lemma mul_vsub_r (x y z : E) : mul x (vsub y z) == vsub (mul x y) (mul x z).
+Proof. unfold vsub. rewrite mul_vadd_r, !vopp_scale, mul_vscale_r. reflexivity. Qed.
+
+Lemma mul_vsum_r (x : E) (f : nat -> E) N : mul x (vsum f N) == vsum (fun n => mul x (f n)) N.
+Proof.
+  induction N as [|N IH]; [apply mul_vzero_r|]. rewrite !vsum_S, mul_vadd_r, IH. reflexivity.
+Qed.
 End AlgebraFacts.
 
 (* R with the absolute value *)

@@ -42,12 +42,24 @@ Proof.
     apply mul_le_le_compat_pos; [apply norm_nonneg|apply norm_nonneg|exact Hx|exact IH].
 Qed.
 
+Lemma act_pow_proper x k y y' : y == y' -> act_pow x k y == act_pow x k y'.
+Proof. intros Ey. induction k as [|k IH]; simpl; [exact Ey|]. rewrite IH. reflexivity. Qed.
+
 (* x^a y = x_0^(a_0) (... (x_(d-1)^(a_(d-1)) y)) for the coordinates x_i = f i *)
 Fixpoint act_mono (d : nat) (f : nat -> K) : multi_index d -> E -> E :=
   match d return multi_index d -> E -> E with
   | O => fun _ y => y
   | S d' => fun a y => act_pow (f 0%nat) (fst a) (act_mono d' (fun i => f (S i)) (snd a) y)
   end.
+
+Lemma act_mono_proper d (f : nat -> K) (b : multi_index d) y y' : y == y' -> act_mono d f b y == act_mono d f b y'.
+Proof.
+  revert f; induction d as [|d IH]; intros f Ey; simpl; [exact Ey|].
+  apply act_pow_proper, IH, Ey.
+Qed.
+
+Lemma act_mono_zero d (f : nat -> K) y : act_mono d f (mi0 d) y == y.
+Proof. revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|]. apply IH. Qed.
 
 Lemma act_mono_bound d f a y s : 0 <= s -> (forall i, (i < d)%nat -> `|f i| <= s) ->
   `|act_mono d f a y| <= npow s (mi_degree d a) * `|y|.

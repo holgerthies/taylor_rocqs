@@ -23,4 +23,14 @@ Proof.
     rewrite pdiff_mult; ring.
   - apply sum_zero; intros i _; rewrite pdiff_one; apply mul0.
 Qed.
+
+(* the Lie derivative of the i-th variable v, i.e. pdiff i v = 1 and pdiff j v = 0 for
+   j <> i, is the i-th component of F *)
+Lemma lie_deriv_variable (F : P^d) v i : (i < d)%nat -> pdiff i v == 1 ->
+  (forall j, (j < d)%nat -> j <> i -> pdiff j v == 0) -> lie_deriv F v == F\_i.
+Proof.
+  intros Hi H1 H0. unfold lie_deriv. rewrite (sum_single _ i); auto.
+  - rewrite H1; ring.
+  - intros j Hj N. rewrite H0; auto; ring.
+Qed.
 End LieDerivative.

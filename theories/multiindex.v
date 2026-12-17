@@ -620,6 +620,20 @@ Proof.
   rewrite mi_add_unit; destruct a as [n a], i as [|i]; simpl; [reflexivity|apply IH; lia].
 Qed.
 
+Lemma mi_coord0 d j : mi_coord d j (mi0 d) = 0%nat.
+Proof. revert j; induction d as [|d IH]; intros [|j]; simpl; auto. Qed.
+
+Lemma mi_coord_unit_same d i : (i < d)%nat -> mi_coord d i (mi_unit d i) = 1%nat.
+Proof.
+  revert i; induction d as [|d IH]; intros [|i] Hi; simpl; [lia|lia|reflexivity|apply IH; lia].
+Qed.
+
+Lemma mi_coord_unit_other d i j : j <> i -> mi_coord d j (mi_unit d i) = 0%nat.
+Proof.
+  revert i j; induction d as [|d IH]; intros i j N; [reflexivity|].
+  destruct i as [|i], j as [|j]; simpl; [lia|apply mi_coord0|reflexivity|apply IH; lia].
+Qed.
+
 Lemma mi_fact_add_unit d i a : (i < d)%nat ->
   mi_fact d (mi_add d a (mi_unit d i)) = (mi_fact d a * S (mi_coord d i a))%nat.
 Proof.
