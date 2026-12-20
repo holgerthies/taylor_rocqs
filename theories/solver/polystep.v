@@ -1,0 +1,360 @@
+(* The solver's step for a polynomial IVP  y' = p(y), y(0) = y0  over a complete normed
+   algebra E, for any rational radius rho > 0.  The field shifted to y0, fs(x) = p(x + y0),
+   is a germ of radius rho with bound qM >= M = max(rho, ||fs||_rho), and the step solution
+   is the germ solution of  y' = fs(y), y(0) = 0  (germode.v), valid for
+   |t| <= 2 rho / (27 qM).  The step radius rad = rho / (16 M) lies in this interval, since
+   qM <= 32/27 M.  The Taylor coefficients coeff j n of this solution are bounded by
+   rho Rc^n (poly_coeff_rate), which gives the truncation error.  Over the reals,
+   y0 + sol solves the IVP (solution_is_ode) and M is the solver's poly_M (Mw_poly_M). *)
+From Stdlib Require Import QArith Qpower Qround ZArith Psatz List Arith.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+From Stdlib Require Import Reals.Abstract.ConstructiveReals.
+Require Import algebra archimedean realpowers tuple polynomial combinatorics polyivp.
+Require Import derivative psderivative seriesproduct formalsolution liederiv indexset maxnorm normedspace normedalgebra germ germeval formalbound polyhurwitz listsum.
+Require Import hurwitz hurwitzivp taylorseries odesolution polygerm qpower realpowers seriesproduct clamp germode germops.
+
+Section Solver.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing: (ComRingTheory (A := R)).
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+Add Ring ERing : (ComSemiRingTheory (A := E)).
+Local Open Scope algebra_scope.
+
+Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (y0 : E^(S d)).
+(* the radius of the weighted norm *)
+Variable rho : Q.
+Context `{rho_pos : !QPos rho}.
+
+Definition fs := shift_mpoly p y0.
+(* M = max(rho, weighted l1 norm of fs with weight rho) *)
+Definition Mw := max (inject_Q rho) (mpoly_vec_norm (inject_Q rho) fs).
+(* the rate Rb = 4 M / rho and the step radius rad = 1/(4 Rb) *)
+Definition Rb := inject_Q 4 * Mw * inject_Q (/ rho).
+Definition rad := inv_approx (inject_Q 4 * Rb).
+
+Lemma rho_nonneg : 0 <= (inject_Q rho : R).
+Proof. apply inject_Q_nonneg, Qlt_le_weak, rho_pos. Qed.
+
+Lemma rho_inv : inject_Q rho * inject_Q (/ rho) == (1 : R).
+Proof. rewrite mulC. apply injectQ_inv. apply Qnot_eq_sym, Qlt_not_eq, rho_pos. Qed.
+
+Lemma rho_le_Mw : inject_Q rho <= Mw.
+Proof. apply max_le_left. Qed.
+
+Lemma Rb_ge : inject_Q 4 <= Rb.
+Proof.
+  unfold Rb. rewrite <- (mul1 (inject_Q 4)) at 1. rewrite mulA. apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|].
+  rewrite <- rho_inv. rewrite !(mulC _ (inject_Q (/ rho))).
+  apply mul_le_compat_pos; [apply inject_Q_nonneg, Qinv_le_0_compat, Qlt_le_weak, rho_pos|apply rho_le_Mw].
+Qed.
+
+Lemma four_Rb_ge1 : 1 <= inject_Q 4 * Rb.
+Proof.
+  apply (le_trans _ (inject_Q 4 * inject_Q 4)).
+  - rewrite <- archimedean.Qmult, <- Q1. apply Qle. discriminate.
+  - apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|apply Rb_ge].
+Qed.
+
+Lemma rad_spec : inject_Q 4 * Rb * rad == 1.
+Proof. apply inv_approx_spec, four_Rb_ge1. Qed.
+
+Lemma rad_nonneg : 0 <= rad.
+Proof. apply inv_approx_pos, four_Rb_ge1. Qed.
+
+(* the Hurwitz coefficients (L^n x_j)(0) and Taylor coefficients c_n = (L^n x_j)(0) / n!
+   of component j of the solution *)
+Definition gcoeff j n : E := (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0].
+Definition coeff j n : E := vscale (![n]) (gcoeff j n).
+
+(* |c_n| <= rho Rc^n with Rc = 27/8 q / rho for a rational q, M <= q <= 32/27 M *)
+Lemma M_lt : CRlt CR Mw (inject_Q (Qmake 32 27) * Mw).
+Proof.
+  pose proof rho_le_Mw as M1.
+  apply (CRlt_le_trans _ (Mw + inject_Q (Qmake 5 27 * rho))).
+  - apply (CRle_lt_trans _ (Mw + inject_Q 0)); [rewrite Q0, add0; apply le_refl|].
+    apply CRplus_lt_compat_l, CR_of_Q_lt. apply Qmult_lt_0_compat; [reflexivity|apply rho_pos].
+  - assert (Ec : inject_Q (Qmake 32 27) == (1 + inject_Q (Qmake 5 27) : R)).
+    { rewrite <- Q1, <- archimedean.Qplus. apply injectQ_proper. reflexivity. }
+    rewrite Ec, archimedean.Qmult. setoid_replace ((1 + inject_Q (Qmake 5 27)) * Mw) with (Mw + inject_Q (Qmake 5 27) * Mw) by ring.
+    apply le_le_plus_le; [apply le_refl|]. apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|exact M1].
+Qed.
+
+Definition qM : Q := projT1 (CR_Q_dense CR _ _ M_lt).
+Definition RcQ : Q := (Qmake 27 8 * qM / rho)%Q.
+Definition Rc := inject_Q RcQ.
+
+Lemma qM_spec : Mw <= inject_Q qM /\ inject_Q qM <= inject_Q (Qmake 32 27) * Mw.
+Proof. unfold qM; destruct (CR_Q_dense CR _ _ M_lt) as [q [H1 H2]]; split; apply CRlt_asym; assumption. Qed.
+
+Lemma rho_le_qM : (rho <= qM)%Q.
+Proof. apply (Qle_of (R := CR)). apply (le_trans _ _ _ rho_le_Mw), qM_spec. Qed.
+
+Lemma qM_pos : (0 < qM)%Q.
+Proof. apply (Qlt_le_trans _ rho); [apply rho_pos|apply rho_le_qM]. Qed.
+
+Lemma RcQ_pos : (0 < RcQ)%Q.
+Proof.
+  unfold RcQ. apply Qlt_shift_div_l; [apply rho_pos|]. rewrite Qmult_0_l.
+  apply Qmult_lt_0_compat; [reflexivity|apply qM_pos].
+Qed.
+
+Lemma Rc_nonneg : 0 <= Rc.
+Proof. apply inject_Q_nonneg, Qlt_le_weak, RcQ_pos. Qed.
+
+Lemma coeff_bound j n : (j < S d)%nat -> `|coeff j n| <= inject_Q rho * npow Rc n.
+Proof.
+  intros Hj. apply (poly_coeff_rate _ _ _ (inject_Q rho)); [exact Hj|apply rho_pos|apply rho_nonneg|intros m; apply npow_inject_Qpower|apply Qlt_le_weak, qM_pos|].
+  apply (le_trans _ Mw); [apply max_le_right|apply qM_spec].
+Qed.
+
+Lemma Rc_le_Rb : Rc <= Rb.
+Proof.
+  unfold Rc, RcQ, Rb. unfold Qdiv. rewrite !archimedean.Qmult.
+  rewrite !(mulC _ (inject_Q (/ rho))).
+  apply mul_le_compat_pos; [apply inject_Q_nonneg, Qinv_le_0_compat, Qlt_le_weak, rho_pos|].
+  apply (le_trans _ (inject_Q (Qmake 27 8) * (inject_Q (Qmake 32 27) * Mw))).
+  { apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|apply qM_spec]. }
+  assert (F : inject_Q (Qmake 27 8) * inject_Q (Qmake 32 27) == (inject_Q 4 : R))
+    by (rewrite <- archimedean.Qmult; apply injectQ_proper; reflexivity).
+  rewrite <- mulA, F. apply le_refl.
+Qed.
+
+Lemma rad_Rc : (1 + 1) * (rad * Rc) <= 1.
+Proof.
+  pose proof rad_spec as Es. pose proof rad_nonneg as R0.
+  assert (T0 : 0 <= (1 + 1 : R)) by (rewrite <- Q1, <- archimedean.Qplus; apply inject_Q_nonneg; discriminate).
+  apply (le_trans _ ((1 + 1) * (rad * Rb))).
+  { apply mul_le_compat_pos; [exact T0|]. apply mul_le_compat_pos; [exact R0|apply Rc_le_Rb]. }
+  assert (F : inject_Q 4 == (1 + 1) * (1 + 1 : R)) by (rewrite <- Q1, <- !archimedean.Qplus, <- archimedean.Qmult; apply injectQ_proper; reflexivity).
+  rewrite F in Es. apply le_iff_le0.
+  setoid_replace (1 - (1 + 1) * (rad * Rb)) with ((1 + 1) * (rad * Rb)) by (rewrite <- Es at 1; ring).
+  apply mul_pos_pos; [exact T0|]. apply mul_pos_pos; [exact R0|]. apply (le_trans _ _ _ Rc_nonneg Rc_le_Rb).
+Qed.
+
+(* the solution germ: radius 1/(2 Rc) *)
+Definition rhoG : Q := (/ (2 * RcQ))%Q.
+
+Lemma rhoG_pos : (0 < rhoG)%Q.
+Proof. apply Qinv_lt_0_compat. apply Qmult_lt_0_compat; [reflexivity|apply RcQ_pos]. Qed.
+
+Lemma rhoG_RcQ : Qeq (rhoG / 2 * (4 * RcQ))%Q 1%Q.
+Proof. unfold rhoG. field. apply Qnot_eq_sym, Qlt_not_eq, RcQ_pos. Qed.
+
+(* the shifted field as Hurwitz series at 0, a germ of radius rho and bound qM *)
+Local Abbreviation T := (derivatives (eval_at (0 : E^(S d))) (S d)).
+Definition Fh : H[multi_index (S d), E]^(S d) := tuple_map T fs.
+
+Lemma Fh_l1 i : (i < S d)%nat -> l1_bounded (Fh\_i) rho qM.
+Proof.
+  intros Hi L HL. unfold Fh. rewrite (tuple_map_nth T fs i 0 0 Hi).
+  apply (le_trans _ _ _ (derivatives_l1 d (inject_Q rho) rho (fs\_i) L rho_nonneg (npow_inject_Qpower rho) HL)).
+  apply (le_trans _ _ _ (mpoly_vec_norm_nth _ fs i Hi)).
+  apply (le_trans _ Mw); [apply max_le_right|apply qM_spec].
+Qed.
+
+(* the solution without the initial value, from the germ solution of y' = Fh(y), y(0) = 0 *)
+Definition sol (t : R) : E^(S d) := Ypt Fh rho qM rho_pos qM_pos Fh_l1 t.
+
+Local Abbreviation Tm := (inject_Q (tmax rho qM) : R).
+
+Lemma tmax_rhoG : (tmax rho qM == rhoG / 2)%Q.
+Proof.
+  assert (R0 : (0 < rho)%Q) by apply rho_pos. pose proof qM_pos as M0.
+  assert (N1 : ~ (rho == 0)%Q) by (intro Ez; rewrite Ez in R0; discriminate).
+  assert (N2 : ~ (qM == 0)%Q) by (intro Ez; rewrite Ez in M0; discriminate).
+  unfold tmax, rad_t, rhoG, RcQ. field. auto.
+Qed.
+
+(* rad <= rhoG/2: the step radius is in the domain of evaluation *)
+Lemma rad_half : rad <= inject_Q (rhoG / 2).
+Proof.
+  assert (Ef : inject_Q (rhoG / 2) * (inject_Q 4 * Rc) == 1).
+  { unfold Rc. rewrite <- !archimedean.Qmult, <- Q1. apply injectQ_proper. apply rhoG_RcQ. }
+  assert (H0 : 0 <= inject_Q (rhoG / 2) : Prop) by (apply inject_Q_nonneg, Qle_shift_div_l; [reflexivity|rewrite Qmult_0_l; apply Qlt_le_weak, rhoG_pos]).
+  setoid_replace rad with (rad * (inject_Q (rhoG / 2) * (inject_Q 4 * Rc))) by (rewrite Ef; ring).
+  apply (le_trans _ (rad * (inject_Q (rhoG / 2) * (inject_Q 4 * Rb)))).
+  - apply mul_le_compat_pos; [apply rad_nonneg|]. apply mul_le_compat_pos; [exact H0|].
+    apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|apply Rc_le_Rb].
+  - setoid_replace (rad * (inject_Q (rhoG / 2) * (inject_Q 4 * Rb))) with (inject_Q (rhoG / 2) * (inject_Q 4 * Rb * rad)) by ring.
+    rewrite rad_spec, mul1. apply le_refl.
+Qed.
+
+Lemma rad_tmax : rad <= Tm.
+Proof. rewrite (iq_eq _ _ tmax_rhoG). apply rad_half. Qed.
+
+Lemma rad_interval t : in_interval (- rad) rad t -> in_interval (- Tm) Tm t.
+Proof.
+  intros [A B]. split; [|exact (le_trans _ _ _ B rad_tmax)].
+  apply (le_trans _ (- rad)); [apply le_opp, rad_tmax|exact A].
+Qed.
+
+(* the Hurwitz coefficients of the solution component j are the solver's gcoeff j *)
+Lemma tau_var j n : (j < S d)%nat ->
+  taylor_map (lie_deriv Fh) hurwitz_const (hurwitz_var j) n == gcoeff j n.
+Proof.
+  intros Hj. pose proof (eval_at_hom (K := E) (0 : E^(S d))) as Hev. unfold taylor_map, hurwitz_const.
+  assert (Ei : Nat.iter n (lie_deriv Fh) (hurwitz_var j) == Nat.iter n (lie_deriv Fh) (T (poly_comp1 j)))
+    by (apply (iter_proper (lie_deriv Fh) (D_derivation := lie_deriv_derivation Fh)); symmetry; apply derivatives_var, Hj).
+  rewrite (Ei idx0). unfold Fh. rewrite <- (derivatives_iter (eval_at 0) (S d) fs (poly_comp1 j) n idx0).
+  rewrite (derivatives_idx0 (eval_at 0) (ev_hom := Hev) (S d)). reflexivity.
+Qed.
+
+Lemma sol_nth j t : (j < S d)%nat -> tuple_nth j (sol t) vzero = Yv Fh rho qM rho_pos qM_pos Fh_l1 j t.
+Proof. intros Hj. exact (Ypt_nth Fh rho qM rho_pos qM_pos Fh_l1 j t Hj). Qed.
+
+(* the terms c_n t^n of the Taylor series of component j *)
+Lemma tterm_gcoeff j t n : tterm (K_act := scalar_action) (gcoeff j) t n == vscale (npow t n) (coeff j n).
+Proof. rewrite tterm_real. unfold coeff. apply vscale_mul. Qed.
+
+(* the Taylor series of component j converges to the solution on [-T, T] *)
+Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
+  vconverges_to (vsum (tterm (K_act := scalar_action) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
+Proof.
+  intros Hj It eps He.
+  destruct (geo_converges _ _ _ _ (y_geo Fh rho qM rho_pos qM_pos Fh_l1 j t Hj It) eps He) as [N0 HN].
+  exists N0. intros N HN'. specialize (HN N HN'). rewrite sol_nth by exact Hj.
+  assert (Es : vsum (tterm (K_act := scalar_action) (taylor_map (lie_deriv Fh) hurwitz_const (hurwitz_var j)) t) N == vsum (tterm (K_act := scalar_action) (gcoeff j) t) N).
+  { apply vsum_ext. intros n _. apply tterm_proper. intros m. apply tau_var, Hj. }
+  rewrite Es in HN. exact HN.
+Qed.
+
+Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- rad) rad t ->
+  vconverges_to (vsum (tterm (K_act := scalar_action) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
+Proof. intros Hj It. apply sol_series, rad_interval, It; exact Hj. Qed.
+
+(* truncation error: with |t| Rc <= th and 2 th <= 1 the first N terms are within 2 rho th^N *)
+Lemma solution_tail_nth t (Ht : abs t <= rad) (th : R) N j : (j < S d)%nat -> 0 <= th -> (1 + 1) * th <= 1 ->
+  abs t * Rc <= th -> `|vsub (tuple_nth j (sol t) vzero) (vsum (tterm (K_act := scalar_action) (gcoeff j) t) N)| <= (1 + 1) * inject_Q rho * npow th N.
+Proof.
+  intros Hj T0 T1 Tt. apply (series_geometric_tail _ _ (inject_Q rho) th N T0 T1); [|apply sol_converges_nth, abs_interval, Ht; exact Hj].
+  intros n. rewrite tterm_gcoeff, norm_scale, abs_of_npow.
+  apply (le_trans _ (npow (abs t) n * (inject_Q rho * npow Rc n))).
+  { apply mul_le_compat_pos; [apply npow_pos, abs_nonneg|apply coeff_bound, Hj]. }
+  setoid_replace (npow (abs t) n * (inject_Q rho * npow Rc n)) with (inject_Q rho * npow (abs t * Rc) n) by (rewrite npow_mult; ring).
+  apply mul_le_compat_pos; [apply rho_nonneg|].
+  apply npow_monotone; [apply mul_pos_pos; [apply abs_nonneg|apply Rc_nonneg]|exact Tt].
+Qed.
+
+Lemma sol_proper t1 t2 : t1 == t2 -> sol t1 == sol t2.
+Proof.
+  intros Et. apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj. rewrite !sol_nth by exact Hj.
+  unfold Yv. destruct (lt_dec j (S d)) as [Hj'|]; [|reflexivity].
+  apply germ_eval_time_proper, sclamp_proper, Et.
+Qed.
+
+(* the germ F_i at sol(t) is fs_i(sol(t)) *)
+Lemma F_germ_eval i Hi t Hx :
+  germ_eval (F_germ Fh rho qM rho_pos Fh_l1 i Hi) (sol t) Hx == (tuple_nth i fs 0).[sol t].
+Proof.
+  apply (poly_germ_eval d). intros a. cbn [F_germ germ_coeffs]. unfold Fh.
+  rewrite (tuple_map_nth T fs i 0 0 Hi). reflexivity.
+Qed.
+
+Lemma gcoeff_zero j : (j < S d)%nat -> gcoeff j 0 == 0.
+Proof. intros Hj. unfold gcoeff. simpl Nat.iter. rewrite poly_comp1_eval, vec0_nth. reflexivity. Qed.
+
+Lemma sol_zero : sol 0 == 0.
+Proof.
+  apply (tuple_nth_ext' _ _ vzero 0). intros j Hj. rewrite vec0_nth. transitivity (vzero : E); [|symmetry; apply alg_zero].
+  assert (I0 : in_interval (- rad) rad 0) by (apply abs_interval; rewrite (proj2 (abs_zero 0)) by reflexivity; apply rad_nonneg).
+  apply (vconverges_unique (vsum (tterm (K_act := scalar_action) (gcoeff j) 0))); [apply sol_converges_nth; auto|].
+  intros eps He. exists 0%nat. intros N _.
+  assert (Z : vsum (tterm (K_act := scalar_action) (gcoeff j) 0) N == vzero).
+  { rewrite <- (vsum_vzero N). apply vsum_ext. intros [|m] _; rewrite tterm_gcoeff; cbn [npow].
+    - rewrite vscale1. unfold coeff. rewrite gcoeff_zero, alg_zero by exact Hj. apply vscale_vzero.
+    - setoid_replace (0 * npow (0 : R) m) with (0 : R) by ring. apply vscale_zero. }
+  rewrite Z, vsub_diag, norm_vzero. apply inject_Q_nonneg, Qlt_le_weak, He.
+Qed.
+End Solver.
+
+(* the value does not depend on the radius of the weighted norm *)
+Lemma sol_weight `{CR : ConstructiveReals} {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}
+  d p y0 rho1 rho2 `{!QPos rho1} `{!QPos rho2} t :
+  abs t <= rad d p y0 rho1 -> abs t <= rad d p y0 rho2 -> sol d p y0 rho1 t == sol d p y0 rho2 t.
+Proof.
+  intros H1 H2. apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj.
+  apply (vconverges_unique (vsum (tterm (K_act := scalar_action) (gcoeff d p y0 j) t)));
+    apply sol_converges_nth; auto; apply abs_interval; assumption.
+Qed.
+
+Lemma eval_tuple_rec_nth `{A_semiRing : SemiRing} {n m} (qs : @tuple n (@mpoly A m)) xs j : (j < n)%nat ->
+  tuple_nth j (eval_tuple_rec qs xs) 0 == (tuple_nth j qs 0).[xs].
+Proof.
+  revert j. induction n; intros j J; [lia|].
+  destruct (destruct_tuple_cons qs) as [q0 [qs' ->]]. rewrite eval_tuple_rec_cons.
+  destruct j.
+  - rewrite !tuple_nth_cons_hd. reflexivity.
+  - rewrite !tuple_nth_cons_tl. apply IHn. lia.
+Qed.
+
+Section RealSolver.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRingR: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+
+Variables (d : nat) (p : (@mpoly R (S d))^(S d)) (y0 : R^(S d)) (rho : Q).
+Context `{rho_pos : !QPos rho}.
+
+(* the solution y = y0 + sol of  y' = p(y), y(0) = y0 *)
+Definition Ysol t : R^(S d) := vadd y0 (sol d p y0 rho t).
+
+Lemma Ysol_nth t i : (i < S d)%nat -> (Ysol t) \_ i == y0 \_ i + (sol d p y0 rho t) \_ i.
+Proof. intros Hi. unfold Ysol. change (vadd y0 (sol d p y0 rho t)) with (y0 + sol d p y0 rho t). apply vec_plus_spec, Hi. Qed.
+
+Lemma fs_eval i t : (i <= d)%nat -> (tuple_nth i (fs d p y0) 0).[sol d p y0 rho t] == (tuple_nth i p 0).[Ysol t].
+Proof.
+  intros Hi. unfold fs, shift_mpoly. destruct seq_to_tuple as [x Hx].
+  rewrite (tuple_map_nth _ _ _ _ 0) by lia. rewrite mpoly_composition_spec.
+  apply (pmeval_proper2 _ _ _ (reflexivity _)). apply (tuple_nth_ext' _ _ 0 0). intros m Hm.
+  rewrite eval_tuple_rec_nth, Hx by auto. rewrite mpoly_add_spec, poly_comp1_eval, const_to_mpoly_eval.
+  rewrite Ysol_nth by auto. ring.
+Qed.
+
+Local Abbreviation T := (derivatives (eval_at (0 : R^(S d))) (S d)).
+Local Abbreviation qMr := (qM d p y0 rho).
+Local Abbreviation Fhr := (Fh d p y0).
+
+
+(* the step solution solves the IVP on [-rad, rad] *)
+Theorem solution_is_ode : ode_solution (poly_field p) (- rad d p y0 rho) (rad d p y0 rho) Ysol.
+Proof.
+  apply (snd (is_derivative_components Ysol (fun t => poly_field p (Ysol t)) (- rad d p y0 rho) (rad d p y0 rho))). intros i Hi.
+  pose proof (germ_ode_solution Fhr rho qMr rho_pos (qM_pos d p y0 rho) (Fh_l1 d p y0 rho) i Hi) as D.
+  apply (is_derivative_restrict _ _ _ _ (- rad d p y0 rho) (rad d p y0 rho) (le_opp _ _ (rad_tmax d p y0 rho)) (rad_tmax d p y0 rho)) in D.
+  apply (is_derivative_vadd_const (y0\_i)) in D.
+  refine (is_derivative_ext _ _ (fun t => (Ysol t) \_ i) (fun t => (poly_field p (Ysol t)) \_ i) _ _ _ _ D).
+  - intros t. rewrite Ysol_nth by exact Hi. change ((sol d p y0 rho t) \_ i) with (tuple_nth i (sol d p y0 rho t) vzero). rewrite (sol_nth d p y0 rho) by exact Hi. reflexivity.
+  - intros t. rewrite poly_field_nth by exact Hi.
+    etransitivity; [apply (F_germ_eval d p y0 rho i Hi t)|apply fs_eval; lia].
+Defined.
+
+(* over the reals the Taylor terms are c_n t^n *)
+Lemma vsum_ps_sum j t N : vsum (tterm (K_act := scalar_action) (gcoeff d p y0 j) t) N == ps_sum (coeff d p y0 j) t N.
+Proof.
+  rewrite <- sum_vsum. unfold ps_sum. apply sum_ext. intros n _.
+  rewrite tterm_gcoeff. apply mulC.
+Qed.
+
+(* the weighted norm is the solver's computed norm poly_M *)
+Lemma mpoly_norm_w e w (q : @mpoly R e) : mpoly_norm e w q == poly_norm_w w q.
+Proof.
+  revert q; induction e as [|e IH]; intros q; [reflexivity|].
+  induction q as [|c q IHq]; [reflexivity|].
+  change (mpoly_norm e w c + w * mpoly_norm (S e) w q == poly_norm_w w c + w * poly_norm_w (d := S e) w q).
+  rewrite IH, IHq. reflexivity.
+Qed.
+
+Lemma mpoly_vec_norm_w {e} w (q : (@mpoly R (S d))^e) : mpoly_vec_norm w q == poly_vec_bound_w w q.
+Proof.
+  induction e as [|e IH]; [reflexivity|].
+  destruct (destruct_tuple_cons q) as [q0 [qs ->]].
+  rewrite mpoly_vec_norm_cons, poly_vec_bound_w_cons, mpoly_norm_w, IH. reflexivity.
+Qed.
+
+Lemma Mw_poly_M : Mw d p y0 rho == poly_M (inject_Q rho) p y0.
+Proof. unfold Mw, poly_M. rewrite mpoly_vec_norm_w. reflexivity. Qed.
+End RealSolver.

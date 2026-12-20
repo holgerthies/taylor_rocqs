@@ -90,6 +90,12 @@ SetPlotScript "/path/to/iplot3.py".
 - `_CoqProject` — lists the core library files (example files are not included here).
 - `rocq-taylor-rocqs.opam` — the opam package description.
 - `theories/` — the library; it is installed under the logical directory `TR`.
+  - `basics/` — tuples, the algebra classes, constructive reals, rational and real powers, finite sums.
+  - `formal/` — multi-indices, polynomials, Hurwitz series and their composition, the Lie derivative, formal solutions of IVPs.
+  - `analysis/` — normed spaces and algebras, derivatives, series bounds, ODE solutions, uniqueness, gluing of steps.
+  - `germs/` — analytic germs, their evaluation, bounds on the formal solution and its analytic correctness.
+  - `solver/` — the step of the solver for polynomial IVPs, trajectories and their correctness.
+  - `balls/` — ball arithmetic, the reals as sequences of balls, the ball solver and its soundness.
 - `examples/cauchyreal_examples.v` — additional runs and timing measures over exact reals.
 - `legacy/` — the coq-interval backend, which is not verified (it works over the axiomatic Stdlib reals), with its own `_CoqProject` built on top of `theories/`:
   `theories/` (`interval.v`, `interval_string.v`, `iode.v`), `src/` (the plotting plugin), `plot/` (the Python scripts the plugin drives),

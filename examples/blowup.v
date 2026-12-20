@@ -9,7 +9,7 @@ From Stdlib Require Import ZArith QArith List Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import brealcr algebra archimedean tuple polynomial polyivp coqreals ball breal ballreal.
-Require Import derivative polyderivative odesolution odecorrect.
+Require Import derivative odesolution odecorrect.
 Import ListNotations.
 
 Open Scope poly_scope.
@@ -71,7 +71,7 @@ Proof.
   2: { apply archimedean.Qle, T. }
   exists (fun t => (x t)\_0). destruct X as [X0 DX]. split.
   - exact (tuple_nth_ext2 _ _ 0 0 X0 0 ltac:(lia)).
-  - apply is_derivative_iff_real. apply is_derivative_components with (i := 0%nat) in DX; [|lia]. exact DX.
+  - exact (fst (is_derivative_components _ _ _ _) DX 0%nat ltac:(lia)).
 Qed.
 
 (* x0' = 1, x1' = x0^2 + x1^2, x(0) = (0, 0) has a solution on [0, 2]; x0(t) = t and x1 is
