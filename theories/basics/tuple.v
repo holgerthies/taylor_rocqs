@@ -261,6 +261,26 @@ Proof.
   apply IHn;lia.
 Qed.
 
+(* componentwise application of a binary function *)
+Definition tuple_map2 {n A B C} (f : A -> B -> C) (x : @tuple n A) (y : @tuple n B) : @tuple n C.
+Proof.
+  revert x y. induction n; intros x y; [apply nil_tuple|].
+  destruct (destruct_tuple_cons x) as [hx [tx _]]. destruct (destruct_tuple_cons y) as [hy [ty _]].
+  apply (tuple_cons (f hx hy) (IHn tx ty)).
+Defined.
+
+Lemma tuple_map2_nth {n A B C} (f : A -> B -> C) (x : @tuple n A) (y : @tuple n B) i d d1 d2 : i < n ->
+  tuple_nth i (tuple_map2 f x y) d = f (tuple_nth i x d1) (tuple_nth i y d2).
+Proof.
+  revert i x y. induction n; intros i x y Hi; try lia. simpl.
+  destruct (destruct_tuple_cons x) as [hx [tx ->]]. destruct (destruct_tuple_cons y) as [hy [ty ->]].
+  destruct i; [rewrite !tuple_nth_cons_hd; auto|]. rewrite !tuple_nth_cons_tl. apply IHn. lia.
+Qed.
+
+(* the default value does not matter below the length *)
+Lemma tuple_nth_default {n A} (x : @tuple n A) i d d' : i < n -> tuple_nth i x d = tuple_nth i x d'.
+Proof. intros Hi. destruct x as [l L]. unfold tuple_nth. simpl. apply nth_indep. lia. Qed.
+
 Notation "A ^ d" := (tuple d A).
 Notation "t( x ; y ; .. ; z )" := (tuple_cons x (tuple_cons y .. (tuple_cons z nil_tuple) ..)).
 

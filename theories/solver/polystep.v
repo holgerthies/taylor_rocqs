@@ -13,6 +13,16 @@ Require Import algebra archimedean realpowers tuple polynomial combinatorics pol
 Require Import derivative psderivative seriesproduct formalsolution liederiv indexset maxnorm normedspace normedalgebra germ germeval formalbound polyhurwitz listsum.
 Require Import hurwitz hurwitzivp taylorseries odesolution polygerm qpower realpowers seriesproduct clamp germode germops.
 
+Lemma eval_tuple_rec_nth `{A_semiRing : SemiRing} {n m} (qs : @tuple n (@mpoly A m)) xs j : (j < n)%nat ->
+  tuple_nth j (eval_tuple_rec qs xs) 0 == (tuple_nth j qs 0).[xs].
+Proof.
+  revert j. induction n; intros j J; [lia|].
+  destruct (destruct_tuple_cons qs) as [q0 [qs' ->]]. rewrite eval_tuple_rec_cons.
+  destruct j.
+  - rewrite !tuple_nth_cons_hd. reflexivity.
+  - rewrite !tuple_nth_cons_tl. apply IHn. lia.
+Qed.
+
 Section Solver.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -205,37 +215,8 @@ Lemma sol_nth j t : (j < S d)%nat -> tuple_nth j (sol t) vzero = Yv Fh rho qM rh
 Proof. intros Hj. exact (Ypt_nth Fh rho qM rho_pos qM_pos Fh_l1 j t Hj). Qed.
 
 (* the terms c_n t^n of the Taylor series of component j *)
-Lemma tterm_gcoeff j t n : tterm (K_act := scalar_action) (gcoeff j) t n == vscale (npow t n) (coeff j n).
+Lemma tterm_gcoeff j t n : tterm (K_act := scalar_module) (gcoeff j) t n == vscale (npow t n) (coeff j n).
 Proof. rewrite tterm_real. unfold coeff. apply vscale_mul. Qed.
-
-(* the Taylor series of component j converges to the solution on [-T, T] *)
-Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
-  vconverges_to (vsum (tterm (K_act := scalar_action) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
-Proof.
-  intros Hj It eps He.
-  destruct (geo_converges _ _ _ _ (y_geo Fh rho qM rho_pos qM_pos Fh_l1 j t Hj It) eps He) as [N0 HN].
-  exists N0. intros N HN'. specialize (HN N HN'). rewrite sol_nth by exact Hj.
-  assert (Es : vsum (tterm (K_act := scalar_action) (taylor_map (lie_deriv Fh) hurwitz_const (hurwitz_var j)) t) N == vsum (tterm (K_act := scalar_action) (gcoeff j) t) N).
-  { apply vsum_ext. intros n _. apply tterm_proper. intros m. apply tau_var, Hj. }
-  rewrite Es in HN. exact HN.
-Qed.
-
-Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- rad) rad t ->
-  vconverges_to (vsum (tterm (K_act := scalar_action) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
-Proof. intros Hj It. apply sol_series, rad_interval, It; exact Hj. Qed.
-
-(* truncation error: with |t| Rc <= th and 2 th <= 1 the first N terms are within 2 rho th^N *)
-Lemma solution_tail_nth t (Ht : abs t <= rad) (th : R) N j : (j < S d)%nat -> 0 <= th -> (1 + 1) * th <= 1 ->
-  abs t * Rc <= th -> `|vsub (tuple_nth j (sol t) vzero) (vsum (tterm (K_act := scalar_action) (gcoeff j) t) N)| <= (1 + 1) * inject_Q rho * npow th N.
-Proof.
-  intros Hj T0 T1 Tt. apply (series_geometric_tail _ _ (inject_Q rho) th N T0 T1); [|apply sol_converges_nth, abs_interval, Ht; exact Hj].
-  intros n. rewrite tterm_gcoeff, norm_scale, abs_of_npow.
-  apply (le_trans _ (npow (abs t) n * (inject_Q rho * npow Rc n))).
-  { apply mul_le_compat_pos; [apply npow_pos, abs_nonneg|apply coeff_bound, Hj]. }
-  setoid_replace (npow (abs t) n * (inject_Q rho * npow Rc n)) with (inject_Q rho * npow (abs t * Rc) n) by (rewrite npow_mult; ring).
-  apply mul_le_compat_pos; [apply rho_nonneg|].
-  apply npow_monotone; [apply mul_pos_pos; [apply abs_nonneg|apply Rc_nonneg]|exact Tt].
-Qed.
 
 Lemma sol_proper t1 t2 : t1 == t2 -> sol t1 == sol t2.
 Proof.
@@ -244,13 +225,98 @@ Proof.
   apply germ_eval_time_proper, sclamp_proper, Et.
 Qed.
 
-(* the germ F_i at sol(t) is fs_i(sol(t)) *)
-Lemma F_germ_eval i Hi t Hx :
-  germ_eval (F_germ Fh rho qM rho_pos Fh_l1 i Hi) (sol t) Hx == (tuple_nth i fs 0).[sol t].
+(* the germ F_i at x is fs_i(x) *)
+Lemma F_germ_eval i Hi (x : E^(S d)) Hx :
+  germ_eval (F_germ Fh rho qM rho_pos Fh_l1 i Hi) x Hx == (tuple_nth i fs 0).[x].
 Proof.
   apply (poly_germ_eval d). intros a. cbn [F_germ germ_coeffs]. unfold Fh.
   rewrite (tuple_map_nth T fs i 0 0 Hi). reflexivity.
 Qed.
+
+(* the solution y = y0 + sol of  y' = p(y), y(0) = y0 *)
+Definition Ysol t : E^(S d) := y0 + sol t.
+
+Lemma Ysol_nth t i : (i < S d)%nat -> (Ysol t) \_ i == y0 \_ i + (sol t) \_ i.
+Proof. intros Hi. apply vec_plus_spec, Hi. Qed.
+
+Lemma fs_eval i (x : E^(S d)) : (i <= d)%nat -> (tuple_nth i fs 0).[x] == (tuple_nth i p 0).[y0 + x].
+Proof.
+  intros Hi. unfold fs, shift_mpoly. destruct seq_to_tuple as [z Hz].
+  rewrite (tuple_map_nth _ _ _ _ 0) by lia. rewrite mpoly_composition_spec.
+  apply (pmeval_proper2 _ _ _ (reflexivity _)). apply (tuple_nth_ext' _ _ 0 0). intros m Hm.
+  rewrite eval_tuple_rec_nth, Hz by auto. rewrite mpoly_add_spec, poly_comp1_eval, const_to_mpoly_eval.
+  rewrite vec_plus_spec by auto. ring.
+Qed.
+
+(* Time in a normed algebra K acting on E: on the ball |t| <= T, any Y agreeing with the
+   germ solution gives the Taylor series, the truncation error and the IVP for y0 + Y. *)
+Section Ball.
+Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
+Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
+
+Variable Y : Time -> E^(S d).
+Hypothesis HY : forall t, `|t| <= inject_Q (tmax rho qM) -> forall j (Hj : (j < S d)%nat) Hx,
+  tuple_nth j (Y t) vzero == germ_eval (ygerm Fh rho qM rho_pos qM_pos Fh_l1 j Hj) (time_point t) Hx.
+
+(* the Taylor series of component j converges to Y_j(t) *)
+Lemma step_series j t : (j < S d)%nat -> `|t| <= inject_Q (tmax rho qM) ->
+  vconverges_to (vsum (tterm (gcoeff j) t)) (tuple_nth j (Y t) vzero).
+Proof.
+  intros Hj Ht eps He.
+  destruct (geo_converges _ _ _ _ (ball_geo Fh rho qM rho_pos qM_pos Fh_l1 Y HY j Hj t Ht) eps He) as [N0 HN].
+  exists N0. intros N HN'. specialize (HN N HN').
+  rewrite (vsum_ext _ (tterm (gcoeff j) t)) in HN; [exact HN|].
+  intros n _. apply tterm_proper. intros m. apply tau_var, Hj.
+Qed.
+
+(* truncation error: with |t| Rc <= th and 2 th <= 1 the first N terms are within 2 rho th^N *)
+Lemma step_tail t (th : R) N j : (j < S d)%nat -> `|t| <= inject_Q (tmax rho qM) -> 0 <= th -> (1 + 1) * th <= 1 ->
+  `|t| * Rc <= th -> `|vsub (tuple_nth j (Y t) vzero) (vsum (tterm (gcoeff j) t) N)| <= (1 + 1) * inject_Q rho * npow th N.
+Proof.
+  intros Hj Ht T0 T1 Tt. apply (series_geometric_tail _ _ (inject_Q rho) th N T0 T1); [|apply step_series; assumption].
+  intros n. apply (le_trans _ _ _ (tterm_norm _ _ _)).
+  apply (le_trans _ (npow (`|t|) n * (inject_Q rho * npow Rc n))).
+  { setoid_replace (npow (`|t|) n * ![n] * `|gcoeff j n|) with (npow (`|t|) n * (![n] * `|gcoeff j n|)) by ring.
+    apply mul_le_compat_pos; [apply npow_pos, norm_nonneg|].
+    pose proof (coeff_bound j n Hj) as B. unfold coeff in B. rewrite norm_scale, (abs_pos (![n])) in B by apply invfact_pos.
+    exact B. }
+  setoid_replace (npow (`|t|) n * (inject_Q rho * npow Rc n)) with (inject_Q rho * npow (`|t| * Rc) n) by (rewrite npow_mult; ring).
+  apply mul_le_compat_pos; [apply rho_nonneg|].
+  apply npow_monotone; [apply mul_pos_pos; [apply norm_nonneg|apply Rc_nonneg]|exact Tt].
+Qed.
+
+(* y0 + Y solves y' = p(y) on the ball *)
+Theorem step_solution_on : ode_solution_on (fun t => `|t| <= inject_Q (tmax rho qM)) (poly_field p) (fun t => y0 + Y t).
+Proof.
+  apply (snd (poly_solution_on p _ _)). intros i Hi.
+  pose proof (germ_ode_solution_on Fh rho qM rho_pos qM_pos Fh_l1 Y HY i ltac:(lia)
+    (fun t => (tuple_nth i fs 0).[Y t]) (fun t Hx _ => symmetry (F_germ_eval i _ (Y t) Hx))) as D.
+  apply (is_derivative_on_vadd_const _ (y0\_i)) in D.
+  refine (is_derivative_on_ext _ _ _ _ _ _ _ D).
+  - intros t _. rewrite vec_plus_spec, alg_add by lia. apply vadd_proper; [reflexivity|].
+    apply (tuple_nth_ext2 (Y t) (Y t) vzero 0 (reflexivity _) i). lia.
+  - intros t _. apply fs_eval. lia.
+Defined.
+End Ball.
+
+(* real time: sol agrees with the germ solution on [-T, T] *)
+Lemma sol_ball t : `|t| <= inject_Q (tmax rho qM) -> forall j (Hj : (j < S d)%nat) Hx,
+  tuple_nth j (sol t) vzero == germ_eval (ygerm Fh rho qM rho_pos qM_pos Fh_l1 j Hj) (time_point t) Hx.
+Proof. exact (Ypt_ball Fh rho qM rho_pos qM_pos Fh_l1 t). Qed.
+
+(* the Taylor series of component j converges to the solution on [-T, T] *)
+Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
+  vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
+Proof. intros Hj [T0 T1]. apply (step_series (Time := R) sol sol_ball j t Hj). apply abs_between; assumption. Qed.
+
+Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- rad) rad t ->
+  vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
+Proof. intros Hj It. apply sol_series, rad_interval, It; exact Hj. Qed.
+
+(* truncation error: with |t| Rc <= th and 2 th <= 1 the first N terms are within 2 rho th^N *)
+Lemma solution_tail_nth t (Ht : abs t <= rad) (th : R) N j : (j < S d)%nat -> 0 <= th -> (1 + 1) * th <= 1 ->
+  abs t * Rc <= th -> `|vsub (tuple_nth j (sol t) vzero) (vsum (tterm (K_act := scalar_module) (gcoeff j) t) N)| <= (1 + 1) * inject_Q rho * npow th N.
+Proof. intros Hj. apply (step_tail (Time := R) sol sol_ball t th N j Hj). exact (le_trans _ _ _ Ht rad_tmax). Qed.
 
 Lemma gcoeff_zero j : (j < S d)%nat -> gcoeff j 0 == 0.
 Proof. intros Hj. unfold gcoeff. simpl Nat.iter. rewrite poly_comp1_eval, vec0_nth. reflexivity. Qed.
@@ -259,14 +325,30 @@ Lemma sol_zero : sol 0 == 0.
 Proof.
   apply (tuple_nth_ext' _ _ vzero 0). intros j Hj. rewrite vec0_nth. transitivity (vzero : E); [|symmetry; apply alg_zero].
   assert (I0 : in_interval (- rad) rad 0) by (apply abs_interval; rewrite (proj2 (abs_zero 0)) by reflexivity; apply rad_nonneg).
-  apply (vconverges_unique (vsum (tterm (K_act := scalar_action) (gcoeff j) 0))); [apply sol_converges_nth; auto|].
+  apply (vconverges_unique (vsum (tterm (K_act := scalar_module) (gcoeff j) 0))); [apply sol_converges_nth; auto|].
   intros eps He. exists 0%nat. intros N _.
-  assert (Z : vsum (tterm (K_act := scalar_action) (gcoeff j) 0) N == vzero).
+  assert (Z : vsum (tterm (K_act := scalar_module) (gcoeff j) 0) N == vzero).
   { rewrite <- (vsum_vzero N). apply vsum_ext. intros [|m] _; rewrite tterm_gcoeff; cbn [npow].
     - rewrite vscale1. unfold coeff. rewrite gcoeff_zero, alg_zero by exact Hj. apply vscale_vzero.
     - setoid_replace (0 * npow (0 : R) m) with (0 : R) by ring. apply vscale_zero. }
   rewrite Z, vsub_diag, norm_vzero. apply inject_Q_nonneg, Qlt_le_weak, He.
 Qed.
+
+
+(* the step solution solves the IVP on [-rad, rad]: y_i' = p_i(y) for every component *)
+Theorem solution_components i (Hi : (i < S d)%nat) :
+  is_derivative (fun t => (Ysol t) \_ i) (fun t => (tuple_nth i p 0).[Ysol t]) (- rad) rad.
+Proof.
+  pose proof (fst (poly_solution_on p _ _) (step_solution_on (Time := R) sol sol_ball) i ltac:(lia)) as D.
+  refine (is_derivative_on_mono _ _ _ _ _ D). intros t It.
+  apply (le_trans _ rad); [|exact rad_tmax]. destruct It as [T0 T1]. apply abs_between; assumption.
+Defined.
+(* the components give the IVP on E^(S d) *)
+Theorem solution_is_ode : ode_solution (poly_field p) (- rad) rad Ysol.
+Proof.
+  apply (snd (poly_solution p _ _ _)). intros i Hi.
+  refine (is_derivative_ext _ _ _ _ _ _ _ _ (solution_components i ltac:(lia))); intros t; reflexivity.
+Defined.
 End Solver.
 
 (* the value does not depend on the radius of the weighted norm *)
@@ -275,19 +357,11 @@ Lemma sol_weight `{CR : ConstructiveReals} {E : Type} `{NormedAlgebra (CR := CR)
   abs t <= rad d p y0 rho1 -> abs t <= rad d p y0 rho2 -> sol d p y0 rho1 t == sol d p y0 rho2 t.
 Proof.
   intros H1 H2. apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj.
-  apply (vconverges_unique (vsum (tterm (K_act := scalar_action) (gcoeff d p y0 j) t)));
+  apply (vconverges_unique (vsum (tterm (K_act := scalar_module) (gcoeff d p y0 j) t)));
     apply sol_converges_nth; auto; apply abs_interval; assumption.
 Qed.
 
-Lemma eval_tuple_rec_nth `{A_semiRing : SemiRing} {n m} (qs : @tuple n (@mpoly A m)) xs j : (j < n)%nat ->
-  tuple_nth j (eval_tuple_rec qs xs) 0 == (tuple_nth j qs 0).[xs].
-Proof.
-  revert j. induction n; intros j J; [lia|].
-  destruct (destruct_tuple_cons qs) as [q0 [qs' ->]]. rewrite eval_tuple_rec_cons.
-  destruct j.
-  - rewrite !tuple_nth_cons_hd. reflexivity.
-  - rewrite !tuple_nth_cons_tl. apply IHn. lia.
-Qed.
+
 
 Section RealSolver.
 Context `{CR : ConstructiveReals}.
@@ -299,44 +373,12 @@ Local Open Scope algebra_scope.
 Variables (d : nat) (p : (@mpoly R (S d))^(S d)) (y0 : R^(S d)) (rho : Q).
 Context `{rho_pos : !QPos rho}.
 
-(* the solution y = y0 + sol of  y' = p(y), y(0) = y0 *)
-Definition Ysol t : R^(S d) := vadd y0 (sol d p y0 rho t).
 
-Lemma Ysol_nth t i : (i < S d)%nat -> (Ysol t) \_ i == y0 \_ i + (sol d p y0 rho t) \_ i.
-Proof. intros Hi. unfold Ysol. change (vadd y0 (sol d p y0 rho t)) with (y0 + sol d p y0 rho t). apply vec_plus_spec, Hi. Qed.
-
-Lemma fs_eval i t : (i <= d)%nat -> (tuple_nth i (fs d p y0) 0).[sol d p y0 rho t] == (tuple_nth i p 0).[Ysol t].
-Proof.
-  intros Hi. unfold fs, shift_mpoly. destruct seq_to_tuple as [x Hx].
-  rewrite (tuple_map_nth _ _ _ _ 0) by lia. rewrite mpoly_composition_spec.
-  apply (pmeval_proper2 _ _ _ (reflexivity _)). apply (tuple_nth_ext' _ _ 0 0). intros m Hm.
-  rewrite eval_tuple_rec_nth, Hx by auto. rewrite mpoly_add_spec, poly_comp1_eval, const_to_mpoly_eval.
-  rewrite Ysol_nth by auto. ring.
-Qed.
-
-Local Abbreviation T := (derivatives (eval_at (0 : R^(S d))) (S d)).
-Local Abbreviation qMr := (qM d p y0 rho).
-Local Abbreviation Fhr := (Fh d p y0).
-
-
-(* the step solution solves the IVP on [-rad, rad] *)
-Theorem solution_is_ode : ode_solution (poly_field p) (- rad d p y0 rho) (rad d p y0 rho) Ysol.
-Proof.
-  apply (snd (is_derivative_components Ysol (fun t => poly_field p (Ysol t)) (- rad d p y0 rho) (rad d p y0 rho))). intros i Hi.
-  pose proof (germ_ode_solution Fhr rho qMr rho_pos (qM_pos d p y0 rho) (Fh_l1 d p y0 rho) i Hi) as D.
-  apply (is_derivative_restrict _ _ _ _ (- rad d p y0 rho) (rad d p y0 rho) (le_opp _ _ (rad_tmax d p y0 rho)) (rad_tmax d p y0 rho)) in D.
-  apply (is_derivative_vadd_const (y0\_i)) in D.
-  refine (is_derivative_ext _ _ (fun t => (Ysol t) \_ i) (fun t => (poly_field p (Ysol t)) \_ i) _ _ _ _ D).
-  - intros t. rewrite Ysol_nth by exact Hi. change ((sol d p y0 rho t) \_ i) with (tuple_nth i (sol d p y0 rho t) vzero). rewrite (sol_nth d p y0 rho) by exact Hi. reflexivity.
-  - intros t. rewrite poly_field_nth by exact Hi.
-    etransitivity; [apply (F_germ_eval d p y0 rho i Hi t)|apply fs_eval; lia].
-Defined.
 
 (* over the reals the Taylor terms are c_n t^n *)
-Lemma vsum_ps_sum j t N : vsum (tterm (K_act := scalar_action) (gcoeff d p y0 j) t) N == ps_sum (coeff d p y0 j) t N.
+Lemma vsum_ps_sum j t N : vsum (tterm (K_act := scalar_module) (gcoeff d p y0 j) t) N == vps_sum (NormedModule0 := scalar_module) (coeff d p y0 j) t N.
 Proof.
-  rewrite <- sum_vsum. unfold ps_sum. apply sum_ext. intros n _.
-  rewrite tterm_gcoeff. apply mulC.
+  unfold vps_sum. apply vsum_ext. intros n _. unfold tterm, coeff. symmetry. apply act_pow_vscale.
 Qed.
 
 (* the weighted norm is the solver's computed norm poly_M *)

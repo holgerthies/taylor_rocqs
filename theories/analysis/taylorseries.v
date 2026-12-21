@@ -1,6 +1,7 @@
 (* The series of a Taylor homomorphism at a time t.
-   The time t is an element of a normed space K acting on the normed algebra E compatibly
-   with the multiplication (AlgebraAction), e.g. K = R by scalar multiplication or K = E.
+   The time t is an element of a normed algebra K over which the normed algebra E is a
+   module with k (x y) = (k x) y (AlgebraModule), e.g. K = R by scalar multiplication or
+   K = E by multiplication.
    For a univariate Hurwitz series f over E, tterm f t n = t^n f_n / n! are the terms of
    f at t.  Sums of Hurwitz series give sums of terms, and the Hurwitz
    product gives the Cauchy product of the terms (the Leibniz rule).  Hence for every
@@ -36,8 +37,8 @@ Qed.
 
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 Add Ring ERing : (ComSemiRingTheory (A := E)).
-Context {K : Type} `{K_normed : NormedSpace (CR := CR) K} `{K_act : !BoundedAction (CR := CR) K E}
-  `{!AlgebraAction K E}.
+Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K} `{K_act : !NormedModule (CR := CR) K E}
+  `{!AlgebraModule K E}.
 
 (* the terms t^n f_n / n! of a univariate series f at t *)
 Definition tterm (f : H[nat, E]) (t : K) n : E := vscale ![n] (act_pow t n (f n)).
@@ -101,7 +102,7 @@ Local Open Scope algebra_scope.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
 Lemma tterm_real (f : H[nat, E]) (t : R) n :
-  tterm (K_act := scalar_action) f t n == vscale (npow t n * ![n]) (f n).
+  tterm (K_act := scalar_module) f t n == vscale (npow t n * ![n]) (f n).
 Proof. unfold tterm. rewrite act_pow_real, <- vscale_mul. apply vscale_proper; [ring|reflexivity]. Qed.
 End RealTime.
 
@@ -110,9 +111,9 @@ Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Local Open Scope algebra_scope.
-Context {Time : Type} `{K_normed : NormedSpace (CR := CR) Time}.
+Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
-Context `{K_act : !BoundedAction (CR := CR) Time E} `{!AlgebraAction Time E}.
+Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
 (* the terms of tau(g) at t form a geometric series with limit v *)
 Section Conv.

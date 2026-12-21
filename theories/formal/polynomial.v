@@ -28,11 +28,22 @@ Definition poly := list A.
 
 #[global] Instance poly_A_setoid  : (Setoid poly) := (list_A_setoid 0).
 
-Fixpoint eval_poly (a : poly) (x : A) :=
+(* Horner evaluation with an action of x on the coefficients:
+   eval_poly_act act a x = a_0 + act x (a_1 + act x (a_2 + ...)) *)
+Fixpoint eval_poly_act {K : Type} (act : K -> A -> A) (a : poly) (x : K) : A :=
   match a with
   | nil => 0
-  | h :: t => h + x * (eval_poly t x)  
+  | h :: t => h + act x (eval_poly_act act t x)
   end.
+
+End RawPolynomial.
+
+(* the usual evaluation: x acts by multiplication *)
+Abbreviation eval_poly := (eval_poly_act mul).
+
+Section RawPolynomialOps.
+Context `{A_rawRing : RawRing}.
+Local Abbreviation poly := (@poly A).
 
 Definition sum_polyf  : poly -> poly -> poly.
 Proof.
@@ -92,7 +103,7 @@ Proof.
 Qed.
 
 
-End RawPolynomial.
+End RawPolynomialOps.
 Section Polynomial.
 Context `{A_semiRing : SemiRing}.
 

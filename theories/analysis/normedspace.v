@@ -1,5 +1,5 @@
-(* Normed vector spaces and Banach spaces over the reals, and R^d with the maximum norm
-   (maxnorm.v) as an instance. *)
+(* Normed vector spaces and Banach spaces over the reals; E^d with componentwise
+   operations, the maximum norm and componentwise limits as an instance, and R. *)
 From Stdlib Require Import QArith Arith Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals Reals.Abstract.ConstructiveMinMax.
@@ -183,22 +183,22 @@ Proof.
   rewrite !vopp_scale, <- vscale_mul. transitivity (vscale 1 u); [apply vscale_proper; [ring|reflexivity]|apply vscale1].
 Qed.
 
+Lemma vscale_vsub a (u w : E) : vscale a (vsub u w) == vsub (vscale a u) (vscale a w).
+Proof. unfold vsub. rewrite vscale_addr, vscale_vopp. reflexivity. Qed.
+
+Lemma vsub_vzero (u : E) : vsub u vzero == u.
+Proof. unfold vsub. rewrite vopp_vzero. apply vadd0. Qed.
+
+Lemma vsub_vopp (u w : E) : vsub (vopp u) (vopp w) == vopp (vsub u w).
+Proof. unfold vsub. rewrite vopp_vadd. reflexivity. Qed.
+
+Lemma vopp_vsub (u w : E) : vopp (vsub u w) == vsub w u.
+Proof. unfold vsub; rewrite vopp_vadd, vopp_vopp, vaddC; reflexivity. Qed.
+
 Lemma norm_vsub_sym (u w : E) : `|vsub u w| == `|vsub w u|.
-Proof.
-  rewrite <- (norm_vopp (vsub w u)). apply norm_proper.
-  unfold vsub; rewrite vopp_vadd, vopp_vopp, vaddC; reflexivity.
-Qed.
+Proof. rewrite <- (norm_vopp (vsub w u)). apply norm_proper. symmetry. apply vopp_vsub. Qed.
 
 (* splitting off approximations A', B', C' of A, B, C in A - B - h C *)
-Lemma vsub_approx (A B C A' B' C' : E) h :
-  vsub (vsub A B) (vscale h C) ==
-  vadd (vsub (vsub (vsub A A') (vsub B B')) (vscale h (vsub C C'))) (vsub (vsub A' B') (vscale h C')).
-Proof.
-  transitivity (vsub (vsub (vadd (vsub A A') A') (vadd (vsub B B') B')) (vscale h (vadd (vsub C C') C'))).
-  { rewrite <- !vadd_vsub; reflexivity. }
-  rewrite vscale_addr, !vsub_vadd; reflexivity.
-Qed.
-
 (* two vectors whose distance is at most every eps > 0 are equal *)
 Lemma vsub_eq (u w : E) : `|vsub u w| <= 0 -> u == w.
 Proof.
@@ -266,43 +266,140 @@ Class BanachSpace (E : Type) `{E_normed : NormedSpace E} := {
     { x : E | forall n, `|vsub x (xn n)| <= npow inv2 n }
 }.
 
-(* R^d with componentwise operations and the maximum norm *)
-#[global] Instance vector_space_tuple d : VectorSpace (R^d).
+(* E^d with componentwise operations *)
+Section TupleSpace.
+Context {E : Type} `{E_vs : VectorSpace E}.
+
+Definition tuple_zero d : E^d := proj1_sig (seq_to_tuple (def := vzero) (fun _ => vzero) d).
+
+Lemma tuple_zero_nth d i : (i < d)%nat -> tuple_nth i (tuple_zero d) vzero = vzero.
+Proof. intros Hi. unfold tuple_zero. destruct seq_to_tuple as [t T]. simpl. apply T, Hi. Qed.
+
+Ltac pointwise := apply (tuple_nth_ext' _ _ vzero vzero); intros i Hi;
+  repeat first [rewrite (tuple_map2_nth _ _ _ i vzero vzero vzero Hi)
+               |rewrite (tuple_map_nth _ _ i vzero vzero Hi)
+               |rewrite (tuple_zero_nth _ i Hi)].
+
+#[global] Instance vector_space_tuple d : VectorSpace (E^d).
 Proof.
-  refine {| vzero := 0; vadd := add; vopp := opp; vscale := scalar_mult;
-    vaddA := addA; vaddC := addC; vadd0 := add0; vaddI := addI |}.
-  all: intros; apply (tuple_nth_ext' _ _ 0 0); intros i Hi;
-    rewrite ?vec_plus_spec, ?scalar_mult_spec, ?vec_plus_spec, ?scalar_mult_spec by auto; ring.
+  refine {| vzero := tuple_zero d; vadd := tuple_map2 vadd; vopp := tuple_map vopp; vscale a := tuple_map (vscale a) |}.
+  - intros x x' Ex y y' Ey. pointwise.
+    rewrite (tuple_nth_ext2 _ _ vzero vzero Ex i Hi), (tuple_nth_ext2 _ _ vzero vzero Ey i Hi). reflexivity.
+  - intros a a' Ea x x' Ex. pointwise. rewrite Ea, (tuple_nth_ext2 _ _ vzero vzero Ex i Hi). reflexivity.
+  - intros. pointwise. apply vaddA.
+  - intros. pointwise. apply vaddC.
+  - intros. pointwise. apply vadd0.
+  - intros. pointwise. apply vaddI.
+  - intros. pointwise. apply vscale1.
+  - intros. pointwise. apply vscale_mul.
+  - intros. pointwise. apply vscale_addl.
+  - intros. pointwise. apply vscale_addr.
 Defined.
 
-#[global] Instance normed_space_tuple d : NormedSpace (R^d) := {|
-  norm := max_norm; norm_zero := max_norm_zero;
+Lemma vzero_nth {d} i : (i < d)%nat -> tuple_nth i (vzero : E^d) vzero = vzero.
+Proof. apply tuple_zero_nth. Qed.
+
+Lemma vadd_nth {d} (x y : E^d) i : (i < d)%nat -> tuple_nth i (vadd x y) vzero = vadd (tuple_nth i x vzero) (tuple_nth i y vzero).
+Proof. apply tuple_map2_nth. Qed.
+
+Lemma vopp_nth {d} (x : E^d) i : (i < d)%nat -> tuple_nth i (vopp x) vzero = vopp (tuple_nth i x vzero).
+Proof. apply tuple_map_nth. Qed.
+
+Lemma vscale_nth {d} a (x : E^d) i : (i < d)%nat -> tuple_nth i (vscale a x) vzero = vscale a (tuple_nth i x vzero).
+Proof. apply tuple_map_nth. Qed.
+
+Lemma vsub_nth {d} (x y : E^d) i : (i < d)%nat -> tuple_nth i (vsub x y) vzero = vsub (tuple_nth i x vzero) (tuple_nth i y vzero).
+Proof. intros Hi. unfold vsub at 1. rewrite vadd_nth, vopp_nth by exact Hi. reflexivity. Qed.
+End TupleSpace.
+
+(* the maximum norm max_i |x_i| on E^d *)
+Section MaxNorm.
+Context {E : Type} `{E_normed : NormedSpace E}.
+
+Definition max_norm {d} (x : E^d) : R := fold_right max 0 (map norm (proj1_sig x)).
+
+Lemma max_norm_nonneg {d} (x : E^d) : 0 <= max_norm x.
+Proof. apply fold_max_nonneg. Qed.
+
+Lemma norm_le_max_norm {d} (x : E^d) i : (i < d)%nat -> `|tuple_nth i x vzero| <= max_norm x.
+Proof.
+  intros Hi. apply fold_max_ub. rewrite tuple_nth_list. apply in_map, nth_In.
+  destruct x as [l P]; simpl; lia.
+Qed.
+
+Lemma max_norm_lub {d} (x : E^d) c : 0 <= c -> (forall i, (i < d)%nat -> `|tuple_nth i x vzero| <= c) -> max_norm x <= c.
+Proof.
+  intros C Hc. apply fold_max_lub; [exact C|]. intros y Y.
+  apply in_map_iff in Y. destruct Y as [z [<- Z]].
+  destruct (In_nth _ _ vzero Z) as [i [Hi <-]].
+  rewrite <- tuple_nth_list. apply Hc. destruct x as [l P]; simpl in *; lia.
+Qed.
+
+#[global] Instance max_norm_proper d : Proper (equiv ==> equiv) (@max_norm d).
+Proof.
+  intros x y Exy. apply le_anti_sym; apply max_norm_lub; try apply max_norm_nonneg; intros i Hi.
+  - rewrite (tuple_nth_ext2 _ _ vzero vzero Exy i Hi). apply norm_le_max_norm, Hi.
+  - rewrite <- (tuple_nth_ext2 _ _ vzero vzero Exy i Hi). apply norm_le_max_norm, Hi.
+Qed.
+
+Lemma max_norm_zero {d} (x : E^d) : max_norm x == 0 -> x == vzero.
+Proof.
+  intros N. apply (tuple_nth_ext' _ _ vzero vzero). intros i Hi. rewrite vzero_nth by exact Hi.
+  apply norm_zero. apply le_anti_sym; [|apply norm_nonneg].
+  apply (le_trans _ _ _ (norm_le_max_norm x i Hi)). rewrite N. apply le_refl.
+Qed.
+
+Lemma max_norm_scale {d} a (x : E^d) : max_norm (vscale a x) == abs a * max_norm x.
+Proof.
+  apply le_anti_sym.
+  - apply max_norm_lub; [apply mul_pos_pos; [apply abs_nonneg|apply max_norm_nonneg]|].
+    intros i Hi. rewrite vscale_nth, norm_scale by auto.
+    apply mul_le_compat_pos; [apply abs_nonneg|apply norm_le_max_norm, Hi].
+  - unfold max_norm at 1. rewrite fold_max_scale by apply abs_nonneg.
+    apply fold_max_lub; [apply max_norm_nonneg|]. intros y Y.
+    rewrite map_map in Y. apply in_map_iff in Y. destruct Y as [z [<- Z]].
+    destruct (In_nth _ _ vzero Z) as [i [Hi <-]].
+    assert (Hd : (i < d)%nat) by (destruct x as [l P]; simpl in *; lia).
+    rewrite <- tuple_nth_list, <- norm_scale, <- vscale_nth by exact Hd.
+    apply norm_le_max_norm, Hd.
+Qed.
+
+Lemma max_norm_triangle {d} (x y : E^d) : max_norm (vadd x y) <= max_norm x + max_norm y.
+Proof.
+  apply max_norm_lub.
+  - apply (le_trans _ (0 + 0)); [rewrite add0; apply le_refl|].
+    apply le_le_plus_le; apply max_norm_nonneg.
+  - intros i Hi. rewrite vadd_nth by exact Hi.
+    apply (le_trans _ _ _ (norm_triangle _ _)).
+    apply le_le_plus_le; apply norm_le_max_norm, Hi.
+Qed.
+
+#[global] Instance normed_space_tuple d : NormedSpace (E^d) := {|
+  norm := max_norm; norm_proper := max_norm_proper d; norm_zero := max_norm_zero;
   norm_scale := max_norm_scale; norm_triangle := max_norm_triangle |}.
 
-Lemma vsub_nth {d} (x y : R^d) i : (i < d)%nat -> (vsub x y) \_ i == x \_ i - y \_ i.
-Proof. apply vec_minus_nth. Qed.
-
-Lemma component_fast {d} (xn : nat -> R^d) i : (i < d)%nat ->
+Lemma component_fast {d} (xn : nat -> E^d) i : (i < d)%nat ->
   (forall n, `|vsub (xn (S n)) (xn n)| <= npow inv2 (S n)) ->
-  fast_cauchy_neighboring (fun n => (xn n) \_ i).
+  forall n, `|vsub (tuple_nth i (xn (S n)) vzero) (tuple_nth i (xn n) vzero)| <= npow inv2 (S n).
 Proof.
-  intros Hi F n. rewrite <- vsub_nth by auto.
-  apply (le_trans _ _ _ (abs_le_max_norm _ i Hi)). apply F.
+  intros Hi F n. rewrite <- vsub_nth by exact Hi.
+  apply (le_trans _ _ _ (norm_le_max_norm _ i Hi)). apply F.
 Qed.
 
 (* the limit is taken componentwise *)
-#[global] Instance banach_space_tuple d : BanachSpace (R^d).
+#[global] Instance banach_space_tuple `{!BanachSpace E} d : BanachSpace (E^d).
 Proof.
   constructor. intros xn F.
   set (c i := match lt_dec i d with
-              | left Hi => proj1_sig (has_limit _ (component_fast xn i Hi F))
-              | right _ => 0 end).
-  destruct (seq_to_tuple (def := 0) c d) as [x X].
+              | left Hi => proj1_sig (limit _ (component_fast xn i Hi F))
+              | right _ => vzero end).
+  destruct (seq_to_tuple (def := vzero) c d) as [x X].
   exists x. intros n. apply (max_norm_lub (vsub x (xn n))); [apply npow_pos, inv_Sn_pos|].
   intros i Hi. rewrite vsub_nth, X by auto. unfold c.
   destruct (lt_dec i d) as [Hi'|]; [|lia].
-  apply (proj2_sig (has_limit _ (component_fast xn i Hi' F))).
+  apply (proj2_sig (limit _ (component_fast xn i Hi' F))).
 Defined.
+End MaxNorm.
 
 End NormedSpace.
 
@@ -333,57 +430,3 @@ Defined.
 Proof. constructor; intros xn F; exact (has_limit xn F). Defined.
 End RealNormedSpace.
 
-(* a bounded action of a normed space K on a normed space E: |k e| <= |k| |e|.
-   Instances: R by scalar multiplication (here), a normed algebra on itself (normedalgebra.v). *)
-Section Actions.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Local Open Scope algebra_scope.
-
-Class BoundedAction (K E : Type) `{K_normed : NormedSpace (CR := CR) K} `{E_normed : NormedSpace (CR := CR) E} := {
-  act : K -> E -> E;
-  act_proper :: Proper (equiv ==> equiv ==> equiv) act;
-  norm_act k e : `|act k e| <= `|k| * `|e|
-}.
-
-#[global] Instance scalar_action {E : Type} `{NormedSpace (CR := CR) E} : BoundedAction R E.
-Proof.
-  refine {| act := vscale |}. intros k e. rewrite norm_scale. apply le_refl.
-Defined.
-
-Section ActionPowers.
-Context {K E : Type} `{K_normed : NormedSpace (CR := CR) K} `{E_normed : NormedSpace (CR := CR) E}.
-Context `{!BoundedAction K E}.
-(* x^k y = x (x ... (x y)) *)
-Fixpoint act_pow (x : K) (k : nat) (y : E) : E :=
-  match k with O => y | S k => act x (act_pow x k y) end.
-
-Lemma act_pow_bound x k y s : 0 <= s -> `|x| <= s -> `|act_pow x k y| <= npow s k * `|y|.
-Proof.
-  intros S0 Hx; induction k as [|k IH]; simpl.
-  - rewrite mulC, mul1; apply le_refl.
-  - apply (le_trans _ _ _ (norm_act _ _)). rewrite mulA.
-    apply mul_le_le_compat_pos; [apply norm_nonneg|apply norm_nonneg|exact Hx|exact IH].
-Qed.
-
-Lemma act_pow_proper x k y y' : y == y' -> act_pow x k y == act_pow x k y'.
-Proof. intros Ey. induction k as [|k IH]; simpl; [exact Ey|]. rewrite IH. reflexivity. Qed.
-
-
-#[global] Instance act_pow_setoid x k : Proper (equiv ==> equiv) (act_pow x k).
-Proof. intros y y' Ey. apply act_pow_proper, Ey. Qed.
-
-Lemma act_pow_proper_k x x' k y : x == x' -> act_pow x k y == act_pow x' k y.
-Proof. intros Ex. induction k as [|k IH]; simpl; [reflexivity|]. rewrite IH, Ex. reflexivity. Qed.
-End ActionPowers.
-
-(* real scalars act by scalar multiplication *)
-Lemma act_pow_real {E : Type} `{NormedSpace (CR := CR) E} (t : R) n (y : E) :
-  act_pow (BoundedAction0 := scalar_action) t n y == vscale (npow t n) y.
-Proof.
-  induction n as [|n IH]; simpl; [symmetry; apply vscale1|].
-  change (vscale t (act_pow (BoundedAction0 := scalar_action) t n y) == vscale (t * npow t n) y).
-  rewrite IH, vscale_mul; reflexivity.
-Qed.
-End Actions.

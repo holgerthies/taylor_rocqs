@@ -82,11 +82,89 @@ Proof.
   apply (l1_bounded_ext (tau (F\_i))); [intros n; rewrite pdiff0_nat; apply dy_coeff, Hi|apply dy_l1, Hi].
 Qed.
 
+(* the solution component y_i as a germ in time *)
+Definition ygerm i (Hi : (i < d)%nat) : germ (J := nat) (E := E) :=
+  time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi).
+
+(* the germ F_i *)
+Definition F_germ i (Hi : (i < d)%nat) : germ (J := multi_index d) (E := E) :=
+  {| germ_coeffs := F\_i; germ_radius := rho; germ_bound := M; germ_radius_pos := Hrho; germ_l1 := HF i Hi |}.
+
+Lemma bound_y_half (g : germ (J := multi_index d) (E := E)) : (rho <= germ_radius g)%Q -> (bound_y <= germ_radius g / 2)%Q.
+Proof.
+  intros Hg. rewrite bound_y_eq. apply (Qle_trans _ (rho / 2)).
+  - exact bound_half.
+  - unfold Qdiv. apply Qmult_le_compat_r; [exact Hg|discriminate].
+Qed.
+
+(* Time in a normed algebra K acting on E: on the ball |t| <= T = rad_t / 2, any functions
+   Y agreeing with the evaluated germs y_i satisfy Y_i'(t) = F_i(Y(t)). *)
+Section Ball.
+Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
+Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
+
+Lemma ball_half j (Hj : (j < d)%nat) (t : Time) : `|t| <= inject_Q tmax -> in_half_radius (ygerm j Hj) (time_point t).
+Proof. intros Ht. apply in_half_radius_time. exact Ht. Qed.
+
+Variable Y : Time -> E^d.
+Hypothesis HY : forall t, `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
+  tuple_nth j (Y t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
+
+Lemma ball_geo j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax ->
+  geo_series (tterm (tau (hurwitz_var j)) t) (inject_Q bound_y) (Qmake 1 2) (tuple_nth j (Y t) vzero).
+Proof.
+  intros Ht. pose proof (ball_half j Hj t Ht) as Hx.
+  apply (geo_ext _ _ _ _ _ _ (fun n => reflexivity _) (symmetry (HY t Ht j Hj Hx))).
+  apply time_germ_geo; [discriminate|apply Qle_refl|]. rewrite <- (iq_eq _ _ tmax_eq). exact Ht.
+Qed.
+
+Lemma ball_norm j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax -> `|tuple_nth j (Y t) vzero| <= inject_Q bound_y.
+Proof. intros Ht. exact (geo_value_norm _ _ _ _ (y_zero j Hj) (ball_geo j Hj t Ht)). Qed.
+
+Lemma ball_dom (g : germ (J := multi_index d) (E := E)) t : `|t| <= inject_Q tmax -> (rho <= germ_radius g)%Q ->
+  in_half_radius (K := E) g (Y t).
+Proof.
+  intros Ht Hg j Hj. cbn [idx_dim multi_index_IndexSet] in Hj.
+  apply (le_trans _ _ _ (ball_norm j Hj t Ht)). apply archimedean.Qle, bound_y_half, Hg.
+Qed.
+
+(* For a germ g of radius >= rho, the series of tau(g) = g o y at t converges to g(Y(t)). *)
+Theorem ball_series_germ (g : germ (J := multi_index d) (E := E)) t (Hx : in_half_radius (K := E) g (Y t)) :
+  (rho <= germ_radius g)%Q -> `|t| <= inject_Q tmax ->
+  vconverges_to (vsum (tterm (tau (germ_coeffs g)) t)) (germ_eval g (Y t) Hx).
+Proof.
+  intros Hg Ht.
+  assert (Ht' : `|t| <= inject_Q (Qmake 1 2 * rad_t)) by (rewrite <- (iq_eq _ _ tmax_eq); exact Ht).
+  pose proof (comp_eval (d := d) (fun i => tau (hurwitz_var i)) rad_t bound_y (Qlt_le_weak _ _ rad_t_pos)
+                bound_y_nonneg y_zero y_l1 t Ht' (Y t) (fun j Hj => ball_geo j Hj t Ht)
+                g Hx (bound_y_half g Hg)) as C.
+  intros eps He. destruct (C eps He) as [N0 HN]. exists N0. intros N HNN.
+  rewrite (vsum_ext _ (tterm (hcomp (fun i => tau (hurwitz_var i)) (germ_coeffs g)) t)); [apply HN, HNN|].
+  intros n _. apply tterm_proper. apply taylor_map_comp.
+Qed.
+
+(* the ODE on the ball: Y_i' = F_i(Y) for |t| <= T, for any G agreeing with F_i(Y) there *)
+Theorem germ_ode_solution_on i (Hi : (i < d)%nat) (G : Time -> E) :
+  (forall t Hx, `|t| <= inject_Q tmax -> G t == germ_eval (F_germ i Hi) (Y t) Hx) ->
+  is_derivative_on (fun t => `|t| <= inject_Q tmax) (fun t => tuple_nth i (Y t) vzero) G.
+Proof.
+  intros HG.
+  set (f' := time_germ (tau (F\_i)) rad_t (2 * M) rad_t_pos (dy_l1 i Hi)).
+  apply (germ_eval_derivative_on (ygerm i Hi) f' (fun t => tuple_nth i (Y t) vzero) G (fun n => dy_coeff i n Hi) (Qle_refl rad_t)).
+  - intros t Hx Ht. apply HY, Ht.
+  - intros t Hx Ht. rewrite (HG t (ball_dom (F_germ i Hi) t Ht (Qle_refl rho)) Ht).
+    apply (vconverges_unique (vsum (tterm (tau (F\_i)) t))).
+    + exact (ball_series_germ (F_germ i Hi) t _ (Qle_refl rho) Ht).
+    + intros eps He. destruct (germ_partial_converges f' _ Hx eps He) as [N0 HN].
+      exists N0. intros N HNN. change (tau (F\_i)) with (germ_coeffs f'). rewrite <- (germ_partial_tterm f'). apply HN, HNN.
+Qed.
+End Ball.
+
 Lemma Yhalf i (Hi : (i < d)%nat) t :
   in_half_radius (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
-    (real_point (sclamp (inject_Q tmax) t)).
+    (time_point (K := R) (sclamp (inject_Q tmax) t)).
 Proof.
-  apply in_half_radius_real. simpl germ_radius.
+  apply (in_half_radius_time (K := R)). simpl germ_radius.
   apply (le_trans _ _ _ (sclamp_abs _ (inject_Q_nonneg _ tmax_nonneg) t)). apply le_refl.
 Qed.
 
@@ -94,7 +172,7 @@ Qed.
 Definition Yv (i : nat) (t : R) : E :=
   match lt_dec i d with
   | left Hi => germ_eval (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
-                 (real_point (sclamp (inject_Q tmax) t)) (Yhalf i Hi t)
+                 (time_point (K := R) (sclamp (inject_Q tmax) t)) (Yhalf i Hi t)
   | right _ => vzero
   end.
 
@@ -114,15 +192,26 @@ Proof. rewrite <- (iq_eq _ _ tmax_eq). apply (sclamp_abs _ (inject_Q_nonneg _ tm
 Lemma y_geo_at i (Hi : (i < d)%nat) t :
   geo_series (tterm (tau (hurwitz_var i)) (sclamp Tm t)) (inject_Q bound_y) (Qmake 1 2)
     (germ_eval (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
-       (real_point (sclamp Tm t)) (Yhalf i Hi t)).
+       (time_point (K := R) (sclamp Tm t)) (Yhalf i Hi t)).
 Proof. apply time_germ_geo; [discriminate|apply Qle_refl|apply abs_sclamp_tmax]. Qed.
+
+(* on [-T, T] the clamped solution is the evaluated germ *)
+Lemma Ypt_ball t : `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
+  tuple_nth j (Ypt t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
+Proof.
+  intros Ht j Hj Hx. rewrite Ypt_nth by exact Hj. unfold Yv. destruct (lt_dec j d) as [Hj'|C]; [|contradiction].
+  assert (Hj' = Hj) by apply Peano_dec.le_unique. subst Hj'.
+  apply germ_eval_time_proper, sclamp_tmax, abs_interval. exact Ht.
+Qed.
+
+Lemma abs_tmax t : in_interval (- Tm) Tm t -> `|t| <= inject_Q tmax.
+Proof. intros [T0 T1]. apply abs_between; assumption. Qed.
 
 (* the series of y_i at t converges geometrically to y_i(t) *)
 Lemma y_geo i t : (i < d)%nat -> in_interval (- Tm) Tm t ->
   geo_series (tterm (tau (hurwitz_var i)) t) (inject_Q bound_y) (Qmake 1 2) (Yv i t).
 Proof.
-  intros Hi It. unfold Yv. destruct (lt_dec i d) as [Hi'|C]; [|contradiction].
-  apply (geo_ext _ _ _ _ _ _ (fun n => tterm_proper_t _ _ _ n (sclamp_tmax t It)) (reflexivity _) (y_geo_at i Hi' t)).
+  intros Hi It. rewrite <- (Ypt_nth i t Hi). exact (ball_geo (Time := R) Ypt Ypt_ball i Hi t (abs_tmax t It)).
 Qed.
 
 (* |y_i(t)| <= 8 rho / 27 *)
@@ -142,50 +231,22 @@ Proof.
   unfold Qdiv. apply Qmult_le_compat_r; [exact Hg|discriminate].
 Qed.
 
-Lemma bound_y_half (g : germ (J := multi_index d) (E := E)) : (rho <= germ_radius g)%Q -> (bound_y <= germ_radius g / 2)%Q.
-Proof.
-  intros Hg. rewrite bound_y_eq. apply (Qle_trans _ (rho / 2)).
-  - exact bound_half.
-  - unfold Qdiv. apply Qmult_le_compat_r; [exact Hg|discriminate].
-Qed.
-
 (* For a germ g of radius >= rho, the series of tau(g) = g o y at t converges to g(y(t)). *)
 Theorem taylor_series_germ (g : germ (J := multi_index d) (E := E)) t (Hx : in_half_radius (K := E) g (Ypt t)) :
   (rho <= germ_radius g)%Q -> in_interval (- Tm) Tm t ->
   vconverges_to (vsum (tterm (tau (germ_coeffs g)) t)) (germ_eval g (Ypt t) Hx).
-Proof.
-  intros Hg It.
-  assert (Ht : abs t <= inject_Q (Qmake 1 2 * rad_t)).
-  { rewrite <- (iq_eq _ _ tmax_eq). destruct It as [T0 T1]. apply abs_between; assumption. }
-  pose proof (comp_eval (d := d) (fun i => tau (hurwitz_var i)) rad_t bound_y (Qlt_le_weak _ _ rad_t_pos)
-                bound_y_nonneg y_zero y_l1 t Ht (Ypt t)
-                (fun j Hj => eq_rect_r (fun x => geo_series _ _ _ x) (y_geo j t Hj It) (Ypt_nth j t Hj))
-                g Hx (bound_y_half g Hg)) as C.
-  intros eps He. destruct (C eps He) as [N0 HN]. exists N0. intros N HNN.
-  rewrite (vsum_ext _ (tterm (hcomp (fun i => tau (hurwitz_var i)) (germ_coeffs g)) t)); [apply HN, HNN|].
-  intros n _. apply tterm_proper. apply taylor_map_comp.
-Qed.
-
-(* the germ F_i *)
-Definition F_germ i (Hi : (i < d)%nat) : germ (J := multi_index d) (E := E) :=
-  {| germ_coeffs := F\_i; germ_radius := rho; germ_bound := M; germ_radius_pos := Hrho; germ_l1 := HF i Hi |}.
+Proof. intros Hg It. exact (ball_series_germ (Time := R) Ypt Ypt_ball g t Hx Hg (abs_tmax t It)). Qed.
 
 (* The solution satisfies the ODE:  y_i'(t) = F_i(y(t))  for |t| <= T = 2 rho / (27 M). *)
 Theorem germ_ode_solution i (Hi : (i < d)%nat) :
   is_derivative (Yv i) (fun t => germ_eval (F_germ i Hi) (Ypt t) (Ydom (F_germ i Hi) t (Qle_refl rho))) (- Tm) Tm.
 Proof.
-  set (f := time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi)).
-  set (f' := time_germ (tau (F\_i)) rad_t (2 * M) rad_t_pos (dy_l1 i Hi)).
-  pose proof (germ_eval_derivative f f' (fun n => dy_coeff i n Hi) (Qle_refl rad_t)) as D.
-  refine (is_derivative_ext_on _ _ _ _ _ _ _ _ D).
-  - intros t _. unfold Yv. destruct (lt_dec i d) as [Hi'|C]; [|contradiction].
-    assert (Hi' = Hi) by apply Peano_dec.le_unique. subst Hi'.
-    unfold time_eval. apply germ_eval_time_proper. reflexivity.
-  - intros t It. assert (Ht : abs t <= inject_Q (germ_radius f' / 2)) by (apply abs_between; apply It).
-    rewrite (time_eval_id f' t Ht (in_half_radius_real f' t Ht)).
-    apply (vconverges_unique (vsum (tterm (tau (F\_i)) t))).
-    + intros eps He. destruct (germ_partial_converges f' _ (in_half_radius_real f' t Ht) eps He) as [N0 HN].
-      exists N0. intros N HNN. change (tau (F\_i)) with (germ_coeffs f'). rewrite <- (germ_partial_tterm f'). apply HN, HNN.
-    + exact (taylor_series_germ (F_germ i Hi) t _ (Qle_refl rho) It).
+  pose proof (germ_ode_solution_on (Time := R) Ypt Ypt_ball i Hi
+    (fun t => germ_eval (F_germ i Hi) (Ypt t) (Ydom (F_germ i Hi) t (Qle_refl rho)))
+    (fun t Hx _ => vconverges_unique _ _ _ (germ_partial_converges (K := E) _ _ _) (germ_partial_converges (K := E) _ _ _))) as D.
+  apply (is_derivative_ext_on (fun t => tuple_nth i (Ypt t) vzero) (fun t => germ_eval (F_germ i Hi) (Ypt t) (Ydom (F_germ i Hi) t (Qle_refl rho))) (Yv i) _ (- Tm) Tm).
+  - intros t _. rewrite Ypt_nth by exact Hi. reflexivity.
+  - intros t _. reflexivity.
+  - refine (is_derivative_on_mono _ _ _ _ _ D). intros t It. exact (abs_tmax t It).
 Qed.
 End Correctness.

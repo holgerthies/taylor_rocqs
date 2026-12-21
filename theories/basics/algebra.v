@@ -515,6 +515,9 @@ Proof.
  ring.
 Qed.
 
+Lemma npow_one n : npow 1 n == 1.
+Proof. induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH. ring. Qed.
+
 Lemma ComRingTheory  : ring_theory 0 1 add mul minus opp  equiv.
 Proof.
 

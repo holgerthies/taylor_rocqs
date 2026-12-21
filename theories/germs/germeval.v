@@ -1,17 +1,17 @@
 (* Evaluation of germs.
    A germ g = (c, rho, M) (germ.v) with coefficients in a Banach space E is evaluated at a
-   point x : K^d (d the dimension of the index set), where K acts boundedly on E
-   (BoundedAction, normedspace.v), and |x_i| <= rho/2, as the limit of
+   point x : K^d (d the dimension of the index set), where E is a normed module over the
+   normed algebra K (NormedModule, normedalgebra.v), and |x_i| <= rho/2, as the limit of
      germ_partial g x N = sum_{n < N} sum_{|a| = n} x^a c_a / a!,
    where x^a c_a applies x_i to c_a a_i times.  The block of degree n has norm <= M 2^-n,
    so the limit exists and |germ_eval g x - germ_partial g x N| <= M 2^-N.
    For K = R these are real points; for K = E a normed algebra acting on itself, points
-   in E^d.  In one variable at a real t the partial sums are those of the power series
-   sum_n t^n c_n / n! (germ_partial_ps_sum). *)
+   in E^d.  In one variable at a time t : K the partial sums are those of the series
+   sum_n t^n c_n / n! (germ_partial_tterm, germcomp.v). *)
 From Stdlib Require Import ZArith QArith Qpower Qround Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean realpowers tuple maxnorm indexset normedspace germ psderivative.
+Require Import algebra archimedean realpowers tuple maxnorm indexset normedspace normedalgebra germ psderivative.
 Import ListNotations.
 
 
@@ -26,8 +26,8 @@ Local Open Scope algebra_scope.
 
 
 Context {J : Type} `{IndexSet J}.
-Context {K : Type} `{NormedSpace (CR := CR) K}.
-Context {E : Type} `{BanachSpace (CR := CR) E} `{!BoundedAction (CR := CR) K E}.
+Context {K : Type} `{NormedAlgebra (CR := CR) K}.
+Context {E : Type} `{BanachSpace (CR := CR) E} `{!NormedModule (CR := CR) K E}.
 Local Notation point := (K ^ (idx_dim (J := J))).
 
 (* x^a y = x_0^(a_0) (... (x_(d-1)^(a_(d-1)) y)) for the coordinates x_i = f i *)
@@ -45,6 +45,13 @@ Qed.
 
 Lemma act_mono_zero d (f : nat -> K) y : act_mono d f (mi0 d) y == y.
 Proof. revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|]. apply IH. Qed.
+
+Lemma act_mono_scale d (f : nat -> K) (b : multi_index d) (c : R) y :
+  act_mono d f b (vscale c y) == vscale c (act_mono d f b y).
+Proof.
+  revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|].
+  rewrite (act_pow_proper _ _ _ _ (IH _ _)). apply act_pow_vscale.
+Qed.
 
 Lemma act_mono_bound d f a y s : 0 <= s -> (forall i, (i < d)%nat -> `|f i| <= s) ->
   `|act_mono d f a y| <= npow s (mi_degree d a) * `|y|.
@@ -231,35 +238,14 @@ Qed.
 
 Context {E : Type} `{BanachSpace (CR := CR) E}.
 
-(* a real t as a point of R^1 *)
-Definition real_point (t : R) : R^1 := time_point t.
-
-Lemma in_half_radius_real (g : germ (J := nat) (E := E)) t :
-  abs t <= inject_Q (germ_radius g / 2) -> in_half_radius (K := R) g (real_point t).
+(* a time t with |t| <= rho/2 is in the domain of a germ in one variable *)
+Lemma in_half_radius_time {K : Type} `{NormedAlgebra (CR := CR) K} `{!NormedModule K E}
+  (g : germ (J := nat) (E := E)) (t : K) :
+  `|t| <= inject_Q (germ_radius g / 2) -> in_half_radius g (time_point t).
 Proof.
-  intros Ht [|i] Hi; [|cbn in Hi; lia]. unfold real_point, time_point. cbn [idx_dim nat_IndexSet].
+  intros Ht [|i] Hi; [|cbn in Hi; lia]. unfold time_point. cbn [idx_dim nat_IndexSet].
   rewrite tuple_nth_cons_hd. exact Ht.
 Qed.
 
-
-(* the Taylor coefficients c_n / n! of a germ in one variable *)
-Definition germ_taylor (g : germ (J := nat) (E := E)) n : E :=
-  vscale (inject_Q (1 # Pos.of_nat (fact n))) (germ_coeffs g n).
-
-Theorem germ_partial_ps_sum (g : germ (J := nat) (E := E)) (t : R) N :
-  germ_partial g (real_point t) N == vps_sum (germ_taylor g) t N.
-Proof.
-  unfold germ_partial, vps_sum, vsum; induction (seq 0 N) as [|n l IH]; [reflexivity|].
-  cbn [vsum_list]; rewrite IH; apply vadd_proper; [|reflexivity].
-  unfold germ_block, germ_term, germ_taylor; rewrite nat_of_degree; cbn [vsum_list].
-  rewrite vadd0. cbn [to_mi nat_IndexSet idx_dim act_mono fst snd].
-  unfold real_point, time_point; rewrite tuple_nth_cons_hd, act_pow_real, <- !vscale_mul.
-  apply vscale_proper; [rewrite inv_idx_fact_nat; ring|reflexivity].
-Qed.
-
-(* the value is the limit of the usual partial sums *)
-Corollary germ_eval_ps_sum (g : germ (J := nat) (E := E)) t Ht N :
-  `|vsub (germ_eval g (real_point t) Ht) (vps_sum (germ_taylor g) t N)| <= npow inv2 N * inject_Q (germ_bound g).
-Proof. rewrite <- germ_partial_ps_sum; apply (germ_eval_spec g (real_point t) Ht N). Qed.
 
 End OneVariable.

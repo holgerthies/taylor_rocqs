@@ -15,7 +15,7 @@ From Stdlib Require Import QArith List Arith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean tuple polynomial polyivp coqreals.
-Require Import derivative odesolution psderivative qpower realpowers seriesproduct clamp polystep trajectory gluing uniqueness.
+Require Import normedspace normedalgebra derivative odesolution psderivative qpower realpowers seriesproduct clamp polystep trajectory gluing uniqueness.
 Require Import transfer ballstep breal brealcr ballreal.
 
 Section Correct.
@@ -24,6 +24,9 @@ Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
+
+(* real power series sum_n c_n h^n *)
+Local Abbreviation ps_sum c h := (vps_sum (NormedModule0 := scalar_module) c h).
 
 (* f is analytic on [a, b]: at every point s of [a, b] it is given by a power series
    f(s + h) = sum_n c_n h^n for |h| <= rho, with |c_n| <= M R^n and 2 rho R <= 1 *)
@@ -34,11 +37,10 @@ Definition analytic_on (f : R -> R) (a b : R) : Type :=
          (forall h, abs h <= inject_Q rho -> in_interval a b (s + h) -> vconverges_to (ps_sum c h) (f (s + h))) }}}}.
 
 (* the series of y0_i + sol: the constant y0_i is added to the coefficient c_0 *)
-Lemma ps_sum_shift c v h N :
+Lemma ps_sum_shift (c : nat -> R) v h N :
   ps_sum (fun n => match n with O => v + c 0%nat | S m => c (S m) end) h (S N) == v + ps_sum c h (S N).
 Proof.
-  unfold ps_sum. rewrite !sum_S_fun. cbn [npow].
-  assert (G : forall u w x : R, (u + w) * 1 + x == u + (w * 1 + x)) by (intros; ring). apply G.
+  unfold vps_sum. rewrite !vsum_S_fun. cbn [act_pow]. set (X := vsum _ N). change (v + c 0%nat + X == v + (c 0%nat + X)). ring.
 Qed.
 
 Section Run.
@@ -130,13 +132,13 @@ Proof.
   assert (P2 : forall k, (k < n)%nat -> h hs k <= rad d p (pt k) (qpow 2 (ks k))) by apply V.
   assert (P3 := fun k i K => proj2 (proj2 (V k K)) i).
   set (Y := run_curve d p pt hs ks n 0 t0).
-  assert (Y0 : Y t0 == pt 0%nat) by apply (run_curve_points d p pt hs ks n P1 P3 t0 0), Nat.le_0_l.
+  assert (Y0 : Y t0 == pt 0%nat) by apply (run_curve_points d p pt hs ks n P1 P2 P3 t0 0), Nat.le_0_l.
   assert (DY : ode_solution (poly_field p) t0 (run_time hs t0 n) Y)
-    by (apply poly_solution; intros i Hi; apply (run_curve_deriv d p pt hs ks n P1 P2 P3 t0 i N Hi)).
+    by exact (run_curve_deriv d p pt hs ks n P1 P2 P3 t0 N).
   exists Y. split; [split; [split; [split|]|]|].
   - exact Y0.
   - exact DY.
-  - intros k K. apply (run_curve_points d p pt hs ks n P1 P3 t0 k K).
+  - intros k K. apply (run_curve_points d p pt hs ks n P1 P2 P3 t0 k K).
   - intros i Hi. apply (solution_analytic d p _ _ Y i DY Hi).
   - intros z [Z0 DZ] t It. apply (tuple_nth_ext' _ _ 0 0). intros k K.
     apply (solution_unique d p t0 _ z _ DZ DY); auto; [|lia].

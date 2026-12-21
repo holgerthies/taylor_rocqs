@@ -1,6 +1,6 @@
 (* Evaluation of germs commutes with addition, multiplication and composition.
-   Germs over a complete normed algebra E are evaluated at points x : K^d, where K acts on E
-   compatibly with the multiplication (AlgebraAction).  The block of degree n of g at x is
+   Germs over a complete normed algebra E are evaluated at points x : K^d, where E is a
+   normed module over the normed algebra K with k (x y) = (k x) y (AlgebraModule).  The block of degree n of g at x is
    the n-th term at time 1 of the composition of g with the linear series a_i s, where
    a_i = x_i 1 (germ_block_hcomp).  Since composition is a semiring homomorphism, the
    series of sums and products of germs are sums and Cauchy products of series, which
@@ -153,9 +153,9 @@ Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRingO: (ComRingTheory (A := R)).
-Context {K : Type} `{K_normed : NormedSpace (CR := CR) K}.
+Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
-Context `{K_act : !BoundedAction (CR := CR) K E} `{!AlgebraAction K E}.
+Context `{K_act : !NormedModule (CR := CR) K E} `{!AlgebraModule K E}.
 Add Ring ERingO : (ComSemiRingTheory (A := E)).
 
 (* limits are unique *)
@@ -173,7 +173,7 @@ Proof.
 Qed.
 
 Lemma taylor_conv_unique {P : Type} `{SemiRing (A := P)} (tau : P -> H[nat, E]) `{!SemiRingHom tau}
-  {Time : Type} `{NormedSpace (CR := CR) Time} `{T_act : !BoundedAction (CR := CR) Time E} `{!AlgebraAction Time E}
+  {Time : Type} `{NormedAlgebra (CR := CR) Time} `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}
   (t : Time) g v w : taylor_conv tau t g v -> taylor_conv tau t g w -> v == w.
 Proof.
   intros Cv Cw. apply (vconverges_unique (vsum (tterm (tau g) t))); apply taylor_conv_converges; assumption.
@@ -213,14 +213,14 @@ Proof.
     rewrite <- germ_partial_tterm. apply HN, HN'.
 Qed.
 
-(* x acts as multiplication by the coordinates a_i = x_i 1 *)
-Lemma act_pow_alg (k : K) n x : act_pow k n x == act_pow (BoundedAction0 := algebra_action) (act k 1) n x.
+(* the action of x is multiplication by the coordinates a_i = x_i 1 *)
+Lemma act_pow_alg (k : K) n x : act_pow k n x == act_pow (NormedModule0 := algebra_module) (act k 1) n x.
 Proof.
-  induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH, (act_one k). reflexivity.
+  induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH, (act_mul_one k). reflexivity.
 Qed.
 
 Lemma act_mono_alg dd (f : nat -> K) (b : multi_index dd) x :
-  act_mono dd f b x == act_mono (BoundedAction0 := algebra_action) dd (fun i => act (f i) 1) b x.
+  act_mono dd f b x == act_mono (NormedModule0 := algebra_module) dd (fun i => act (f i) 1) b x.
 Proof.
   revert f; induction dd as [|dd IH]; intros f; simpl; [reflexivity|].
   rewrite act_pow_alg. apply act_pow_proper. apply IH.
@@ -239,15 +239,12 @@ Proof.
   unfold germ_term, lin_mval. cbn [to_mi multi_index_IndexSet idx_dim]. rewrite act_mono_alg. reflexivity.
 Qed.
 
-Lemma npow_one_R n : npow (1 : R) n == 1.
-Proof. induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH. ring. Qed.
-
 (* the value of g at x is the value at time 1 of g o (a s) *)
 Theorem germ_eval_conv (g : G) x Hx : taylor_conv (lin_comp x) (1 : R) (germ_coeffs g) (germ_eval g x Hx).
 Proof.
   pose proof (germ_bound_nonneg g) as M0.
   assert (Tm : forall n, tterm (lin_comp x (germ_coeffs g)) (1 : R) n == germ_block g x n).
-  { intros n. rewrite tterm_real, germ_block_hcomp, npow_one_R. apply vscale_proper; [ring|reflexivity]. }
+  { intros n. rewrite tterm_real, germ_block_hcomp, (npow_one (A := R)). apply vscale_proper; [ring|reflexivity]. }
   exists (inject_Q (germ_bound g)), (Qmake 1 2).
   apply geo_of_limit; [discriminate|reflexivity|rewrite <- Q0; apply archimedean.Qle, M0| |].
   - intros n. rewrite Tm. unfold germ_block.
@@ -261,7 +258,7 @@ Proof.
 Qed.
 
 (* evaluation commutes with addition *)
-Theorem germ_eval_add (f g : G) x Hf Hg Hfg :
+Theorem germ_eval_add (f g : G) (x : K ^ d) Hf Hg Hfg :
   germ_eval (germ_add f g) x Hfg == vadd (germ_eval f x Hf) (germ_eval g x Hg).
 Proof.
   apply (taylor_conv_unique (lin_comp x) (1 : R) (germ_coeffs f + germ_coeffs g)).
@@ -272,7 +269,7 @@ Proof.
 Qed.
 
 (* evaluation commutes with multiplication *)
-Theorem germ_eval_mul (f g : G) x Hf Hg Hfg :
+Theorem germ_eval_mul (f g : G) (x : K ^ d) Hf Hg Hfg :
   germ_eval (germ_mul f g) x Hfg == mul (germ_eval f x Hf) (germ_eval g x Hg).
 Proof.
   apply (taylor_conv_unique (lin_comp x) (1 : R) (germ_coeffs f * germ_coeffs g)).
@@ -286,9 +283,9 @@ Section CompositionOps.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Context {Time : Type} `{Time_normed : NormedSpace (CR := CR) Time}.
+Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
-Context `{T_act : !BoundedAction (CR := CR) Time E} `{!AlgebraAction Time E}.
+Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 Context {d : nat}.
 
 (* the inner series y_j are bounded by m on radius s, and m is at most half the radius of g *)
@@ -330,51 +327,44 @@ Proof.
 Qed.
 End CompositionOps.
 
-(* Evaluation commutes with the derivative.  Real arguments act by scalar multiplication.
-   time_eval g is t |-> g(t) for |t| <= r / 2, r the radius of g (outside, t is clamped).
-   If f' is a germ of D f whose radius s is at most the radius of f, then t |-> f(t) has
-   the derivative t |-> f'(t) on [-s/2, s/2]. *)
+(* Evaluation commutes with the derivative.  If f' is a germ of D f whose radius s is at most
+   the radius of f, then every function F with F(t) = f(t) for |t| <= s/2 has the derivative
+   t |-> f'(t) on the ball |t| <= s/2 of the normed algebra K, for any extension of f'(t)
+   (germ_eval_derivative_on).  Real times act by scalar multiplication; time_eval g is
+   t |-> g(t) for |t| <= r / 2, r the radius of g (outside, t is clamped), and
+   germ_eval_derivative is the case K = R on [-s/2, s/2]. *)
 Section EvalDerivative.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRingD: (ComRingTheory (A := R)).
+Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+Context `{K_act : !NormedModule (CR := CR) K E} `{!AlgebraModule K E}.
 Local Abbreviation G := (germ (J := nat) (E := E)).
 
 Lemma half_radius_nonneg (g : G) : (0 <= germ_radius g / 2)%Q.
 Proof. pose proof (germ_radius_pos g). apply Qle_shift_div_l; lra. Qed.
 
-Definition time_eval (g : G) (t : R) : E :=
-  germ_eval g (real_point (sclamp (inject_Q (germ_radius g / 2)) t))
-    (in_half_radius_real g _ (sclamp_abs _ (inject_Q_nonneg _ (half_radius_nonneg g)) t)).
-
-Lemma time_eval_id (g : G) t (Ht : abs t <= inject_Q (germ_radius g / 2)) Hx :
-  time_eval g t == germ_eval g (real_point t) Hx.
-Proof. unfold time_eval, real_point. apply germ_eval_time_proper, sclamp_id, abs_interval, Ht. Qed.
-
-(* the partial sums of the series at a real t, as a power series in t *)
-Lemma time_eval_series (g : G) t : abs t <= inject_Q (germ_radius g / 2) ->
-  vconverges_to (vps_sum (fun n => vscale ![n] (germ_coeffs g n)) t) (time_eval g t).
+(* the partial sums of the series at t, as a power series in t *)
+Lemma eval_series (g : G) (t : K) Hx :
+  vconverges_to (vps_sum (fun n => vscale ![n] (germ_coeffs g n)) t) (germ_eval g (time_point t) Hx).
 Proof.
-  intros Ht. pose proof (in_half_radius_real g t Ht) as Hx.
   intros eps He. destruct (germ_partial_converges g _ Hx eps He) as [N0 HN]. exists N0. intros N HNN.
-  rewrite (time_eval_id g t Ht Hx). unfold vps_sum.
-  rewrite (vsum_ext _ (tterm (germ_coeffs g) t)) by (intros n _; rewrite tterm_real, vscale_mul; reflexivity).
+  unfold vps_sum. rewrite (vsum_ext _ (tterm (germ_coeffs g) t)) by (intros n _; apply act_pow_vscale).
   rewrite <- germ_partial_tterm. apply HN, HNN.
 Qed.
 
-Theorem germ_eval_derivative (f f' : G) :
+Theorem germ_eval_derivative_on (f f' : G) (F F' : K -> E) :
   (forall n, germ_coeffs f' n == germ_coeffs f (S n)) -> (germ_radius f' <= germ_radius f)%Q ->
-  is_derivative (time_eval f) (time_eval f')
-    (- inject_Q (germ_radius f' / 2)) (inject_Q (germ_radius f' / 2)).
+  (forall t Hx, `|t| <= inject_Q (germ_radius f' / 2) -> F t == germ_eval f (time_point t) Hx) ->
+  (forall t Hx, `|t| <= inject_Q (germ_radius f' / 2) -> F' t == germ_eval f' (time_point t) Hx) ->
+  is_derivative_on (fun t => `|t| <= inject_Q (germ_radius f' / 2)) F F'.
 Proof.
-  intros Hd Hr. set (r := germ_radius f) in *. set (s := germ_radius f') in *.
+  intros Hd Hr HF HF'. set (r := germ_radius f) in *. set (s := germ_radius f') in *.
   pose proof (germ_radius_pos f) as Rp. fold r in Rp.
   assert (Rt' : ~ (r == 0)%Q) by (intro; lra).
-  assert (Hs : forall x, in_interval (- inject_Q (s / 2)) (inject_Q (s / 2)) x -> abs x <= inject_Q (s / 2))
-    by (intros x Ix; apply abs_between; apply Ix).
-  assert (Hsr : forall x, abs x <= inject_Q (s / 2) -> abs x <= inject_Q (r / 2)).
+  assert (Hsr : forall x : K, `|x| <= inject_Q (s / 2) -> `|x| <= inject_Q (r / 2)).
   { intros x Hx. apply (le_trans _ _ _ Hx). apply archimedean.Qle. unfold Qdiv. apply Qmult_le_compat_r; [exact Hr|discriminate]. }
   apply (ps_derivative (fun n => vscale ![n] (germ_coeffs f n)) (inject_Q (germ_bound f)) (inject_Q (/ r)) (inject_Q (s / 2))).
   - apply inject_Q_nonneg, germ_bound_nonneg.
@@ -400,14 +390,48 @@ Proof.
           rewrite I1; ring).
     rewrite (mulC (inject_Q (germ_bound f))).
     apply mul_le_compat_pos; [apply inject_Q_nonneg, qpow_nonneg, Qinv_le_0_compat; lra|exact C].
-  - exact Hs.
-  - intros x Ix. apply time_eval_series, Hsr, Hs, Ix.
-  - intros x Ix. intros eps He.
-    destruct (time_eval_series f' x (Hs x Ix) eps He) as [N0 HN]. exists N0. intros N HNN.
-    unfold vps_sum in *. rewrite (vsum_ext _ (fun n => vscale (npow x n) (vscale ![n] (germ_coeffs f' n)))); [apply HN, HNN|].
-    intros n _. unfold vps_deriv. apply vscale_proper; [reflexivity|].
+  - intros x Ix. exact Ix.
+  - intros x Ix. pose proof (in_half_radius_time f x (Hsr x Ix)) as Hx.
+    intros eps He. destruct (eval_series f x Hx eps He) as [N0 HN]. exists N0. intros N HNN.
+    rewrite (HF x Hx Ix). apply HN, HNN.
+  - intros x Ix. pose proof (in_half_radius_time f' x Ix) as Hx.
+    intros eps He. destruct (eval_series f' x Hx eps He) as [N0 HN]. exists N0. intros N HNN.
+    rewrite (HF' x Hx Ix). unfold vps_sum in *.
+    rewrite (vsum_ext _ (fun n => act_pow x n (vscale ![n] (germ_coeffs f' n)))); [apply HN, HNN|].
+    intros n _. unfold vps_deriv. apply act_pow_proper.
     rewrite (Hd n), <- !vscale_mul. apply vscale_proper; [|reflexivity].
     pose proof (ntimes_invfact n 1) as NI. rewrite ntimes_spec, !mul1 in NI.
     rewrite ntimes_spec, mul1. rewrite <- NI. ring.
 Defined.
 End EvalDerivative.
+
+(* real times on an interval *)
+Section RealEvalDerivative.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+Local Abbreviation G := (germ (J := nat) (E := E)).
+
+Definition time_eval (g : G) (t : R) : E :=
+  germ_eval g (time_point (K := R) (sclamp (inject_Q (germ_radius g / 2)) t))
+    (in_half_radius_time (K := R) g _ (sclamp_abs _ (inject_Q_nonneg _ (half_radius_nonneg g)) t)).
+
+Lemma time_eval_id (g : G) t (Ht : abs t <= inject_Q (germ_radius g / 2)) Hx :
+  time_eval g t == germ_eval g (time_point (K := R) t) Hx.
+Proof. unfold time_eval. apply germ_eval_time_proper, sclamp_id, abs_interval, Ht. Qed.
+
+Theorem germ_eval_derivative (f f' : G) :
+  (forall n, germ_coeffs f' n == germ_coeffs f (S n)) -> (germ_radius f' <= germ_radius f)%Q ->
+  is_derivative (time_eval f) (time_eval f')
+    (- inject_Q (germ_radius f' / 2)) (inject_Q (germ_radius f' / 2)).
+Proof.
+  intros Hd Hr.
+  assert (Hsr : forall t, abs t <= inject_Q (germ_radius f' / 2) -> abs t <= inject_Q (germ_radius f / 2)).
+  { intros t Ht. apply (le_trans _ _ _ Ht). apply archimedean.Qle. unfold Qdiv. apply Qmult_le_compat_r; [exact Hr|discriminate]. }
+  refine (is_derivative_on_mono _ _ _ _ _ (germ_eval_derivative_on (K := R) f f' (time_eval f) (time_eval f') Hd Hr _ _)).
+  - intros t It. apply abs_between; apply It.
+  - intros t Hx Ht. apply (time_eval_id f t (Hsr t Ht)).
+  - intros t Hx Ht. apply (time_eval_id f' t Ht).
+Defined.
+End RealEvalDerivative.

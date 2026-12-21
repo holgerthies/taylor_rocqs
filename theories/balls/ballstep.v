@@ -239,7 +239,7 @@ Proof.
     rewrite Eq. unfold Qminus. rewrite Qplus_opp_r. unfold QArith_base.Qle. simpl. lia. }
   (* the Taylor polynomial of order N on balls encloses the real one *)
   assert (E1 : I (taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y h) (taylor_value (skipn (Nmax - N) L) yb hb)).
-  { unfold taylor_value. apply (eval_poly_rel I I0 Iadd Imul); auto.
+  { unfold taylor_value, taylor_value_with. apply (eval_poly_rel I I0 Iadd Imul); auto.
     rewrite <- (taylor_list_skipn (poly_lie_deriv p) (poly_comp1 i) Nmax N HN).
     eapply (taylor_coeffs_rel I I0 I1 Iadd Imul); [intros q1 _; apply (inb_of_Q w w0 q1)| |auto].
     apply Forall2_skipn, HF; auto. }

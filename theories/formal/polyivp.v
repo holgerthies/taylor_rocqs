@@ -80,6 +80,48 @@ Proof.
 Qed.
 End PolynomialODE.
 
+Section TaylorGeneric.
+Context `{A_rawRing : RawRing}.
+
+(* multiply the k-th entry by sc (k0 + k) *)
+Fixpoint scale_coeffs (sc : nat -> A -> A) (k0 : nat) (l : list A) : list A :=
+  match l with
+  | nil => nil
+  | c :: l' => sc k0 c :: scale_coeffs sc (S k0) l'
+  end.
+
+Lemma scale_coeffs_length sc k0 l : length (scale_coeffs sc k0 l) = length l.
+Proof. revert k0; induction l; intros; simpl; auto. Qed.
+
+Lemma scale_coeffs_nth sc k0 l k : (k < length l)%nat -> nth k (scale_coeffs sc k0 l) 0 = sc (k0 + k)%nat (nth k l 0).
+Proof.
+  revert k0 k; induction l as [|c l IH]; intros k0 k Hk; [simpl in Hk; lia|].
+  destruct k; simpl; [rewrite PeanoNat.Nat.add_0_r; reflexivity|].
+  rewrite IH by (simpl in Hk; lia). f_equal. lia.
+Qed.
+
+(* the Taylor coefficients sc k (q_k(y)) of a list q_n, ..., q_0 of polynomials *)
+Definition taylor_coeffs_with (sc : nat -> A -> A) {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
+  scale_coeffs sc 0 (rev (map (fun q => eval_tuple q y) l)).
+
+(* their Horner evaluation at t, where t acts on the coefficients by act *)
+Definition taylor_value_with {K : Type} (act : K -> A -> A) (sc : nat -> A -> A) {d}
+  (l : list (@mpoly A (S d))) (y : A^(S d)) (t : K) : A :=
+  eval_poly_act act (taylor_coeffs_with sc l y) t.
+
+Lemma taylor_coeffs_with_length sc {d} (l : list (@mpoly A (S d))) y : length (taylor_coeffs_with sc l y) = length l.
+Proof. unfold taylor_coeffs_with. rewrite scale_coeffs_length, length_rev, length_map. reflexivity. Qed.
+
+Lemma taylor_coeffs_with_nth sc {d} (l : list (@mpoly A (S d))) y k :
+  (k < length l)%nat -> nth k (taylor_coeffs_with sc l y) 0 = sc k ((nth k (rev l) 0).[y]).
+Proof.
+  intros Hk. unfold taylor_coeffs_with.
+  rewrite scale_coeffs_nth by (rewrite length_rev, length_map; exact Hk).
+  rewrite <- map_rev, (nth_indep _ _ ((fun q => eval_tuple q y) 0)) by (rewrite length_map, length_rev; exact Hk).
+  rewrite (map_nth (fun q => eval_tuple q y)). reflexivity.
+Qed.
+End TaylorGeneric.
+
 Section Definitions.
 Context `{RawFieldOps}.
 
@@ -95,20 +137,14 @@ Fixpoint inv_fact (n : nat) :=
 Definition taylor_lists {d} (f : (@mpoly A (S d))^(S d)) n :=
   proj1_sig (seq_to_tuple (def := 0) (fun i => taylor_list (poly_lie_deriv f) (poly_comp1 i) n) (S d)).
 
-(* multiply the k-th entry by 1/(k0 + k)! *)
-Fixpoint scale_inv_fact (k0 : nat) (l : list A) : list A :=
-  match l with
-  | nil => nil
-  | c :: l' => inv_fact k0 * c :: scale_inv_fact (S k0) l'
-  end.
-
 (* the Taylor coefficients q_k(y) / k! of a list q_n, ..., q_0 of polynomials; for
    l = taylor_list D p n this is solution_coefficients D (eval at y) p n divided by k! *)
 Definition taylor_coeffs {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
-  scale_inv_fact 0 (rev (map (fun q => eval_tuple q y) l)).
+  taylor_coeffs_with (fun k c => inv_fact k * c) l y.
 
+(* the Taylor polynomial evaluated at t : A *)
 Definition taylor_value {d} (l : list (@mpoly A (S d))) (y : A^(S d)) (t : A) : A :=
-  eval_poly (taylor_coeffs l y) t.
+  taylor_value_with mul (fun k c => inv_fact k * c) l y t.
 
 (* the weighted l1 norm  sum_a |c_a| rho^|a| *)
 Definition poly_norm_w {d} (rho : A) (p : A{x^d}) : A.
@@ -141,18 +177,8 @@ Opaque poly_norm_w. simpl.
 Qed.
 Transparent poly_norm_w.
 
-Lemma scale_inv_fact_length k0 l : length (scale_inv_fact k0 l) = length l.
-Proof. revert k0; induction l; intros; simpl; auto. Qed.
-
-Lemma scale_inv_fact_nth k0 l k : (k < length l)%nat -> nth k (scale_inv_fact k0 l) 0 = inv_fact (k0 + k) * nth k l 0.
-Proof.
-  revert k0 k; induction l as [|c l IH]; intros k0 k Hk; [simpl in Hk; lia|].
-  destruct k; simpl; [rewrite PeanoNat.Nat.add_0_r; reflexivity|].
-  rewrite IH by (simpl in Hk; lia). do 2 f_equal. lia.
-Qed.
-
 Lemma taylor_coeffs_length {d} (l : list (@mpoly A (S d))) y : length (taylor_coeffs l y) = length l.
-Proof. unfold taylor_coeffs. rewrite scale_inv_fact_length, length_rev, length_map. reflexivity. Qed.
+Proof. apply taylor_coeffs_with_length. Qed.
 End Definitions.
 
 (* polynomial expressions with rational coefficients *)
@@ -222,10 +248,7 @@ Qed.
 Lemma taylor_coeffs_nth {d} (l : list (@mpoly A (S d))) y k :
   (k < length l)%nat -> nth k (taylor_coeffs l y) 0 == inv_fact k * (nth k (rev l) 0).[y].
 Proof.
-  intros Hk. unfold taylor_coeffs.
-  rewrite scale_inv_fact_nth by (rewrite length_rev, length_map; exact Hk).
-  rewrite <- map_rev, (nth_indep _ _ ((fun q => eval_tuple q y) 0)) by (rewrite length_map, length_rev; exact Hk).
-  rewrite (map_nth (fun q => eval_tuple q y)). reflexivity.
+  intros Hk. unfold taylor_coeffs. rewrite taylor_coeffs_with_nth by exact Hk. reflexivity.
 Qed.
 
 End Reals.

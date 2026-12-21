@@ -8,7 +8,7 @@ From Stdlib Require Import ZArith QArith Qabs Qminmax Qround Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib.Reals.Abstract Require Import ConstructiveReals ConstructiveMinMax.
 Require Import qpower liederiv formalsolution brealcr algebra archimedean tuple polynomial polyivp qfield realpowers seriesproduct clamp polystep ball transfer taylorstep ballstep breal ballreal.
-Require Import coqreals derivative odesolution odecorrect.
+Require Import coqreals normedspace derivative odesolution odecorrect uniqueness.
 Local Open Scope Q_scope.
 
 Record maj := Maj { mc : Q; mr : Q; mu : Q }.
@@ -1303,7 +1303,7 @@ End Steps.
 
 (* if the solution of the IVP exists on [0, T] and is bounded by B there, then choose_steps
    reaches T for every large enough bound wmax on the precision and enough steps k *)
-Theorem solver_reaches : exists w0, forall wmax, (w0 <= wmax)%Z ->
+Theorem solver_reaches_bounded : exists w0, forall wmax, (w0 <= wmax)%Z ->
   exists k0, forall k, (k0 <= k)%nat -> T <= time (snd (choose_steps D T k wmax)).
 Proof.
   destruct (e2_large (4 * a)) as [j1 [j10 J1]].
@@ -1345,3 +1345,20 @@ Proof.
   - nia.
 Qed.
 End Reach.
+
+(* if the IVP has a solution on [0, T], then choose_steps reaches T for every large enough
+   bound wmax on the precision and enough steps k: the solution is bounded on [0, T]
+   (solution_bound) *)
+Theorem solver_reaches {d} {ivp : APIVP (d := S d)} {Nmax : nat} (D : ivp_data ivp Nmax) (HN : (1 <= Nmax)%nat)
+  (Y : BR -> @tuple (S d) BR) (T : Q) :
+  ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (y0A D) (inject_Q T) Y ->
+  exists w0, forall wmax, (w0 <= wmax)%Z ->
+    exists k0, forall k, (k0 <= k)%nat -> T <= time (snd (choose_steps D T k wmax)).
+Proof.
+  intros HY.
+  destruct (solution_bound (poly_field (@pA d ivp)) (poly_field_lip d (@pA d ivp)) (inject_Q 0) (inject_Q T) Y (snd HY)) as [B [_ HB]].
+  apply (solver_reaches_bounded D HN Y T B HY).
+  intros t It i Hi. rewrite (tuple_nth_default (Y t) i zero (vzero (CR := BRealConstructive))) by lia.
+  assert (Hi' : (i < S d)%nat) by lia.
+  exact (CRle_trans _ _ _ (norm_le_max_norm (CR := BRealConstructive) (Y t) i Hi') (HB t It)).
+Qed.

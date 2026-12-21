@@ -127,7 +127,7 @@ Definition germ_add (f g : germ) : germ := {|
 
 End Germ.
 
-(* The weighted l1 norm is compatible with the operations on real Hurwitz series:
+(* The weighted l1 norm is compatible with the operations on Hurwitz series:
    it is submultiplicative for the product, and partial derivatives satisfy a
    Cauchy estimate on a smaller radius. *)
 Section GermOperations.
@@ -151,12 +151,6 @@ Proof.
   assert (k <> 0%nat) by (intros ->; simpl in Ha; lia).
   field; repeat split; unfold Qeq; simpl; lia.
 Qed.
-
-(* |c_a| w(a) for real coefficients *)
-Definition wterm (r : Q) (f : J -> R) (a : J) : R := abs (f a) * inject_Q (hurwitz_weight r a).
-
-Lemma weighted_sum_lsum (f : J -> R) r L : weighted_sum f r L == lsum (wterm r f) L.
-Proof. reflexivity. Qed.
 
 (* the indices b and c appearing in the splits of the indices in L *)
 Definition left_support (L : list J) : list J :=

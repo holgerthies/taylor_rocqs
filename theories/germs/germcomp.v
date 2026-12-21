@@ -163,9 +163,9 @@ Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing2: (ComRingTheory (A := R)).
-Context {Time : Type} `{Time_normed : NormedSpace (CR := CR) Time}.
+Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
-Context `{K_act : !BoundedAction (CR := CR) Time E} `{!AlgebraAction Time E}.
+Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
 (* |t^n c_n / n!| <= K th^n  for |t| <= th s and ||c||_s <= K *)
 Lemma tterm_bound (c : H[nat, E]) s K th (t : Time) n : (0 <= s)%Q -> (0 <= th)%Q ->
@@ -288,9 +288,9 @@ Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRingTB: (ComRingTheory (A := R)).
-Context {Time : Type} `{Time_normed : NormedSpace (CR := CR) Time}.
+Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
-Context `{K_act : !BoundedAction (CR := CR) Time E} `{!AlgebraAction Time E}.
+Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
 (* the indices k with S k in L *)
 Definition preds (L : list nat) : list nat := flat_map (fun n => match n with O => [] | S k => [k] end) L.
@@ -379,24 +379,8 @@ Local Abbreviation P := H[multi_index d, E].
 Add Ring PRing3 : (ComSemiRingTheory (A := P)).
 
 (* monomials x^a y in the algebra E acting on itself *)
-Lemma act_pow_mul (x z y : E) k : act_pow x k (mul z y) == mul z (act_pow x k y).
-Proof.
-  induction k as [|k IH]; simpl; [reflexivity|]. rewrite IH.
-  change (mul x (mul z (act_pow x k y)) == mul z (mul x (act_pow x k y))). ring.
-Qed.
-
-Lemma act_pow_scale (x y : E) (c : R) k : act_pow x k (vscale c y) == vscale c (act_pow x k y).
-Proof.
-  induction k as [|k IH]; simpl; [reflexivity|]. rewrite IH.
-  change (mul x (vscale c (act_pow x k y)) == vscale c (mul x (act_pow x k y))). apply mul_vscale_r.
-Qed.
-
-Lemma act_mono_scale e (f : nat -> E) (b : multi_index e) (c : R) y :
-  act_mono e f b (vscale c y) == vscale c (act_mono e f b y).
-Proof.
-  revert f; induction e as [|e IH]; intros f; simpl; [reflexivity|].
-  rewrite (act_pow_proper _ _ _ _ (IH _ _)). apply act_pow_scale.
-Qed.
+Lemma act_pow_mul_l (x z y : E) k : act_pow x k (mul z y) == mul z (act_pow x k y).
+Proof. rewrite (mulC z y), act_pow_mul. apply mulC. Qed.
 
 Lemma act_mono_add_unit e (f : nat -> E) (b : multi_index e) i y : (i < e)%nat ->
   act_mono e f (mi_add e b (mi_unit e i)) y == mul (f i) (act_mono e f b y).
@@ -405,7 +389,7 @@ Proof.
   destruct b as [n b], i as [|i]; simpl.
   - rewrite mi_add0. replace (n + 1)%nat with (S n) by lia. simpl. reflexivity.
   - rewrite Nat.add_0_r. rewrite (act_pow_proper _ _ _ _ (IH b (fun j => f (S j)) i ltac:(lia))).
-    apply act_pow_mul.
+    apply act_pow_mul_l.
 Qed.
 
 
@@ -650,9 +634,9 @@ Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRingE: (ComRingTheory (A := R)).
-Context {Time : Type} `{Time_normed : NormedSpace (CR := CR) Time}.
+Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
-Context `{K_act : !BoundedAction (CR := CR) Time E} `{!AlgebraAction Time E}.
+Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 Add Ring ERingE : (ComSemiRingTheory (A := E)).
 Context {d : nat}.
 Local Abbreviation P := H[multi_index d, E].

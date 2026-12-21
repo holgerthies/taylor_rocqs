@@ -365,6 +365,29 @@ Add Ring GTRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 Context {E : Type} `{BanachSpace (CR := CR) E}.
 
+(* with |a_n| <= K th^n and 2 th <= 1:  |s_m - s_N| <= 2 K th^N - 2 K th^m for m >= N *)
+Lemma geometric_partial_diff (a : nat -> E) (K th : R) N m :
+  0 <= th -> (1 + 1) * th <= 1 -> (forall n, `|a n| <= K * npow th n) -> (N <= m)%nat ->
+  `|vsub (vsum a m) (vsum a N)| <= (1 + 1) * K * npow th N - (1 + 1) * K * npow th m.
+Proof.
+  intros Th0 Th1 Hc HNm.
+  assert (K0 : 0 <= K).
+  { pose proof (Hc 0%nat) as H0. cbn [npow] in H0. rewrite mul1 in H0. exact (le_trans _ _ _ (norm_nonneg _) H0). }
+  induction HNm.
+  - rewrite vsub_diag, norm_vzero.
+    setoid_replace ((1 + 1) * K * npow th N - (1 + 1) * K * npow th N) with (0 : R) by ring.
+    apply le_refl.
+  - rewrite vsum_S, vsub_vadd_r.
+    apply (le_trans _ _ _ (norm_triangle _ _)).
+    apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ IHHNm (Hc m))).
+    apply le_iff_le0. cbn [npow].
+    setoid_replace ((1 + 1) * K * npow th N - (1 + 1) * K * (th * npow th m)
+                    - ((1 + 1) * K * npow th N - (1 + 1) * K * npow th m + K * npow th m))
+      with (K * npow th m * (1 - (1 + 1) * th)) by ring.
+    apply mul_pos_pos; [apply mul_pos_pos; [exact K0|apply npow_pos, Th0]|].
+    apply le_iff_le0 in Th1. exact Th1.
+Qed.
+
 (* geometric decay of the terms: if |a_n| <= K th^n with 2 th <= 1 and the series converges
    to v, then v is within 2 K th^N of the partial sum of the first N terms *)
 Theorem series_geometric_tail (a : nat -> E) v (K th : R) N :
@@ -374,22 +397,7 @@ Proof.
   intros Th0 Th1 Hc Hv.
   assert (K0 : 0 <= K).
   { pose proof (Hc 0%nat) as H0. cbn [npow] in H0. rewrite mul1 in H0. exact (le_trans _ _ _ (norm_nonneg _) H0). }
-  (* |s m - s N| <= 2 K th^N - 2 K th^m for m >= N *)
-  assert (Tail : forall m, (N <= m)%nat ->
-    `|vsub (vsum a m) (vsum a N)| <= (1 + 1) * K * npow th N - (1 + 1) * K * npow th m).
-  { intros m HNm. induction HNm.
-    - rewrite vsub_diag, norm_vzero.
-      setoid_replace ((1 + 1) * K * npow th N - (1 + 1) * K * npow th N) with (0 : R) by ring.
-      apply le_refl.
-    - rewrite vsum_S, vsub_vadd_r.
-      apply (le_trans _ _ _ (norm_triangle _ _)).
-      apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ IHHNm (Hc m))).
-      apply le_iff_le0. cbn [npow].
-      setoid_replace ((1 + 1) * K * npow th N - (1 + 1) * K * (th * npow th m)
-                      - ((1 + 1) * K * npow th N - (1 + 1) * K * npow th m + K * npow th m))
-        with (K * npow th m * (1 - (1 + 1) * th)) by ring.
-      apply mul_pos_pos; [apply mul_pos_pos; [exact K0|apply npow_pos, Th0]|].
-      apply le_iff_le0 in Th1. exact Th1. }
+  pose proof (fun m => geometric_partial_diff a K th N m Th0 Th1 Hc) as Tail.
   apply le_closed. intros eps He. destruct (Hv eps He) as [N0 HN].
   set (m := (N + N0)%nat). specialize (HN m ltac:(unfold m; lia)).
   apply (le_trans _ _ _ (norm_vsub_triangle _ (vsum a m) _)). rewrite addC. apply le_le_plus_le; [|exact HN].

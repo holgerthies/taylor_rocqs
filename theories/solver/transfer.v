@@ -197,12 +197,12 @@ Qed.
 Lemma taylor_coeffs_rel d (l : list (@mpoly X (S d))) l' y y' :
   Forall2 (mrel R (S d)) l l' -> trel R y y' -> Forall2 R (taylor_coeffs l y) (taylor_coeffs l' y').
 Proof.
-  intros F Hy. unfold taylor_coeffs.
+  intros F Hy. unfold taylor_coeffs, taylor_coeffs_with.
   assert (Ev : Forall2 R (map (fun q => eval_tuple q y) l) (map (fun q => eval_tuple q y') l')).
   { induction F; cbn [map]; constructor; auto. apply (eval_tuple_rel R R0 R1 Radd Rmul); auto. }
   assert (Rv : forall a b, Forall2 R a b -> Forall2 R (rev a) (rev b)).
   { intros a b Hab; induction Hab; simpl; [constructor|]. apply Forall2_app; auto. }
-  assert (Sc : forall k a b, Forall2 R a b -> Forall2 R (scale_inv_fact k a) (scale_inv_fact k b)).
+  assert (Sc : forall k a b, Forall2 R a b -> Forall2 R (scale_coeffs (fun k c => inv_fact k * c) k a) (scale_coeffs (fun k c => inv_fact k * c) k b)).
   { intros k a b Hab; revert k; induction Hab; intros k; simpl; constructor; auto.
     apply Rmul; [apply inv_fact_rel|auto]. }
   apply Sc, Rv, Ev.

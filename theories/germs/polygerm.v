@@ -1,7 +1,7 @@
 (* Polynomials as germs: a germ whose coefficients are the derivatives at 0 of a polynomial q
    in S d variables over a complete normed algebra E has the value q(x) at every point
-   x : E^(S d) of its domain (poly_germ_eval).  Points act by multiplication (the algebra
-   action of E on itself). *)
+   x : E^(S d) of its domain (poly_germ_eval).  E is a module over itself by
+   multiplication (algebra_module). *)
 From Stdlib Require Import QArith Qpower Qround ZArith List Arith Lia Permutation.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -10,7 +10,7 @@ Require Import multiindex indexset normedspace normedalgebra germ germeval forma
 Import ListNotations.
 
 (* evaluation uses E acting on itself by multiplication *)
-#[local] Remove Hints normedspace.scalar_action : typeclass_instances.
+#[local] Remove Hints normedalgebra.scalar_module : typeclass_instances.
 
 (* evaluation of a polynomial over a semiring as a sum over a box of multi-indices *)
 Section Box.
