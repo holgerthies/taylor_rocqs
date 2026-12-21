@@ -12,7 +12,7 @@ From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import polyivp qpower algebra archimedean combinatorics tuple multiindex indexset hurwitz.
 Require Import normedspace normedalgebra germ germeval psderivative seriesproduct taylorseries.
-Require Import formalsolution hurwitzivp hurwitzcomp germcomp realpowers qpower seriesproduct clamp derivative.
+Require Import formalsolution hurwitzivp hurwitzcomp germcomp realpowers qpower seriesproduct intervalproj derivative.
 Import ListNotations.
 
 Local Open Scope algebra_scope.
@@ -331,7 +331,7 @@ End CompositionOps.
    the radius of f, then every function F with F(t) = f(t) for |t| <= s/2 has the derivative
    t |-> f'(t) on the ball |t| <= s/2 of the normed algebra K, for any extension of f'(t)
    (germ_eval_derivative_on).  Real times act by scalar multiplication; time_eval g is
-   t |-> g(t) for |t| <= r / 2, r the radius of g (outside, t is clamped), and
+   t |-> g(t) for |t| <= r / 2, r the radius of g (outside, t is projected onto the ball), and
    germ_eval_derivative is the case K = R on [-s/2, s/2]. *)
 Section EvalDerivative.
 Context `{CR : ConstructiveReals}.
@@ -414,12 +414,12 @@ Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Local Abbreviation G := (germ (J := nat) (E := E)).
 
 Definition time_eval (g : G) (t : R) : E :=
-  germ_eval g (time_point (K := R) (sclamp (inject_Q (germ_radius g / 2)) t))
-    (in_half_radius_time (K := R) g _ (sclamp_abs _ (inject_Q_nonneg _ (half_radius_nonneg g)) t)).
+  germ_eval g (time_point (K := R) (sym_proj (inject_Q (germ_radius g / 2)) t))
+    (in_half_radius_time (K := R) g _ (sym_proj_abs _ (inject_Q_nonneg _ (half_radius_nonneg g)) t)).
 
 Lemma time_eval_id (g : G) t (Ht : abs t <= inject_Q (germ_radius g / 2)) Hx :
   time_eval g t == germ_eval g (time_point (K := R) t) Hx.
-Proof. unfold time_eval. apply germ_eval_time_proper, sclamp_id, abs_interval, Ht. Qed.
+Proof. unfold time_eval. apply germ_eval_time_proper, sym_proj_id, abs_interval, Ht. Qed.
 
 Theorem germ_eval_derivative (f f' : G) :
   (forall n, germ_coeffs f' n == germ_coeffs f (S n)) -> (germ_radius f' <= germ_radius f)%Q ->

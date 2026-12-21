@@ -1,12 +1,12 @@
 (* The solution of one step from (t_k, y_k):  step_solution t_k y_k s = y_k + sol(s - t_k)
-   (polystep.v), a function to R^(d+1).  It starts at y_k and solves the ODE on
+   (polystep.v), a function from real time to E^(d+1) for a complete normed algebra E.  It starts at y_k and solves the ODE on
    [t_k - r_k, t_k + r_k],
    r_k = rad p y_k k (polystep.v) for the weight exponent k of the step. *)
 From Stdlib Require Import QArith ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean tuple polynomial polyivp.
-Require Import normedspace derivative odesolution psderivative qpower realpowers seriesproduct clamp polystep formalsolution.
+Require Import normedspace normedalgebra derivative odesolution psderivative qpower realpowers seriesproduct intervalproj polystep formalsolution.
 
 Section Trajectory.
 Context `{CR : ConstructiveReals}.
@@ -36,10 +36,12 @@ Proof.
   apply le_plus_compat. auto.
 Qed.
 
-Variables (d : nat) (p : (@mpoly R (S d))^(S d)).
+(* the state space: a complete normed algebra E *)
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
 (* the solution of the step from (t0, y0) *)
-Definition step_solution kw t0 y0 s : R^(S d) := Ysol d p y0 (qpow 2 kw) (s - t0).
+Definition step_solution kw t0 y0 s : E^(S d) := Ysol d p y0 (qpow 2 kw) (s - t0).
 
 Lemma step_solution_start kw t0 y0 : step_solution kw t0 y0 t0 == y0.
 Proof.

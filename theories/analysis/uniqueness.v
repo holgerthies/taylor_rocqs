@@ -1,8 +1,10 @@
 (* Uniqueness of solutions of y' = F(y) on a normed space E for a field F that is
    bounded and Lipschitz on every ball |x| <= B (box_lipschitz): two solutions on [a, b]
    with the same value at a are equal on [a, b] (ode_unique), and the same from b
-   (ode_unique_back).  Polynomial fields on E^(d+1) for a normed algebra E are an instance
-   (poly_field_lip, solution_unique).  The proof is constructive:
+   (ode_unique_back).  For time in a normed algebra K acting on E, two solutions on D agree
+   along every segment in D from a point where they agree (ode_unique_segment).  Polynomial
+   fields on E^(d+1) for a normed algebra E are an instance (poly_field_lip,
+   solution_unique, solution_unique_segment).  The proof is constructive:
    - a function with |f'| <= C on [x, y] satisfies |f y - f x| <= C (y - x) (mean_value);
    - both solutions are bounded on [a, b] (solution_bound);
    - on a subinterval of length h with L h <= 1/2 the difference e of two solutions that
@@ -13,7 +15,7 @@ From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean tuple polynomial normedspace normedalgebra.
-Require Import derivative odesolution psderivative seriesproduct qpower realpowers clamp gluing.
+Require Import derivative odesolution psderivative seriesproduct qpower realpowers intervalproj gluing.
 
 Section Lipschitz.
 Context `{CR : ConstructiveReals}.
@@ -445,6 +447,91 @@ Proof.
 Qed.
 End Backward.
 
+(* Time in a normed algebra K acting on E: two solutions on D agree along every segment
+   [t0, t] in D starting where they agree.  Along the segment, s |-> y(t0 + s (t - t0)) is a
+   real-time solution of u' = (t - t0) F(u) on [0, 1], so ode_unique applies. *)
+Section Segment.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRingS: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+Context {K E : Type} `{NormedAlgebra (CR := CR) K} `{NormedSpace (CR := CR) E} `{!NormedModule K E}.
+
+Variable F : E -> E.
+Variable F_lip : forall B : Q, (0 <= B)%Q -> { L : Q | box_lipschitz F B L }.
+
+(* the field along the direction h *)
+Definition seg_field (h : K) (x : E) : E := act h (F x).
+
+Lemma seg_field_lip h B : (0 <= B)%Q -> { L : Q | box_lipschitz (seg_field h) B L }.
+Proof.
+  intros HB. destruct (F_lip B HB) as [L [L0 HL]].
+  set (c := qupper (`|h|)). assert (c0 : (0 <= c)%Q) by apply nat_Q_nonneg.
+  assert (Hc : `|h| <= inject_Q c) by apply qupper_spec.
+  exists (c * L)%Q. split; [nra|]. intros x y e He C. destruct (HL x y e He C) as [Bx Lx].
+  rewrite archimedean.Qmult. unfold seg_field. split.
+  - apply (le_trans _ _ _ (norm_act _ _)). apply mul_le_le_compat_pos; auto; apply norm_nonneg.
+  - rewrite <- act_vsub_r. apply (le_trans _ _ _ (norm_act _ _)).
+    setoid_replace (inject_Q c * inject_Q L * e) with (inject_Q c * (inject_Q L * e)) by ring.
+    apply mul_le_le_compat_pos; auto; apply norm_nonneg.
+Qed.
+
+(* y on the segment from t0 in direction h, as a function of s in [0, 1] *)
+Lemma seg_solution (D : K -> Prop) y t0 h : ode_solution_on D F y ->
+  (forall s, in_interval 0 1 s -> D (vadd t0 (vscale s h))) ->
+  ode_solution (seg_field h) 0 1 (fun s => y (vadd t0 (vscale s h))).
+Proof.
+  intros Dy Seg eps He.
+  set (c := (qupper (`|h|) + 1)%Q). assert (c0 : (0 < c)%Q) by (pose proof (nat_Q_nonneg (upper (`|h|))); unfold c, qupper; lra).
+  assert (Hc : `|h| <= inject_Q c).
+  { apply (le_trans _ _ _ (qupper_spec _)). apply archimedean.Qle. unfold c. lra. }
+  destruct (Dy (eps / c)%Q ltac:(apply Qlt_shift_div_l; lra)) as [del [Pd Sd]].
+  exists (del / c)%Q. split; [apply Qlt_shift_div_l; lra|].
+  intros s1 s2 I1 I2 Hs. cbv beta.
+  set (T1 := vadd t0 (vscale s1 h)). set (T2 := vadd t0 (vscale s2 h)).
+  assert (DT : vsub T2 T1 == vscale (s2 - s1) h).
+  { unfold T1, T2. rewrite vsub_vadd, vsub_diag, vadd0_l, vscale_sub_l. reflexivity. }
+  assert (N : `|vsub T2 T1| == abs (s2 - s1) * `|h|) by (rewrite DT; apply norm_scale).
+  assert (A0 : 0 <= abs (s2 - s1)) by apply abs_nonneg.
+  assert (Hd : `|vsub T2 T1| <= inject_Q del).
+  { rewrite N. apply (le_trans _ (inject_Q (del / c) * inject_Q c)).
+    - apply mul_le_le_compat_pos; auto; apply norm_nonneg.
+    - rewrite <- archimedean.Qmult. apply archimedean.Qle. rewrite Qmult_comm. apply Qle_lteq; right; field; lra. }
+  pose proof (Sd T1 T2 (Seg s1 I1) (Seg s2 I2) Hd) as S.
+  assert (V : act (vsub T2 T1) (F (y T1)) == vscale (s2 - s1) (seg_field h (y T1))).
+  { rewrite DT. unfold seg_field. apply act_vscale_l. }
+  rewrite V, N in S. change (`|vsub s2 s1|) with (abs (s2 - s1)).
+  apply (le_trans _ _ _ S).
+  setoid_replace (inject_Q (eps / c) * (abs (s2 - s1) * `|h|)) with (abs (s2 - s1) * (inject_Q (eps / c) * `|h|)) by ring.
+  setoid_replace (inject_Q eps * abs (s2 - s1)) with (abs (s2 - s1) * inject_Q eps) by ring.
+  apply mul_le_compat_pos; [exact A0|].
+  apply (le_trans _ (inject_Q (eps / c) * inject_Q c)).
+  - apply mul_le_compat_pos; [apply inject_Q_nonneg; apply Qle_shift_div_l; lra|exact Hc].
+  - rewrite <- archimedean.Qmult. apply archimedean.Qle. apply Qle_lteq; right; field; lra.
+Qed.
+
+(* uniqueness along a segment: if the segment from t0 to t lies in D and y, z agree at t0,
+   then they agree at t *)
+Theorem ode_unique_segment (D : K -> Prop) y z t0 t :
+  ode_solution_on D F y -> ode_solution_on D F z ->
+  D t0 -> D t -> (forall s, in_interval 0 1 s -> D (vadd t0 (vscale s (vsub t t0)))) ->
+  y t0 == z t0 -> y t == z t.
+Proof.
+  intros Dy Dz D0 Dt Seg E0. set (h := vsub t t0) in *.
+  assert (I0 : in_interval 0 1 (0 : R)) by (split; [apply le_refl|apply le_0_1]).
+  assert (I1 : in_interval 0 1 (1 : R)) by (split; [apply le_0_1|apply le_refl]).
+  assert (P0 : vadd t0 (vscale 0 h) == t0) by (rewrite vscale_zero; apply vadd0).
+  assert (P1 : vadd t0 (vscale 1 h) == t).
+  { rewrite vscale1. unfold h. rewrite vaddC. symmetry. apply vadd_vsub. }
+  pose proof (ode_unique (seg_field h) (seg_field_lip h) 0 1 _ _ (seg_solution D y t0 h Dy Seg) (seg_solution D z t0 h Dz Seg)) as U.
+  assert (U0 : y (vadd t0 (vscale 0 h)) == z (vadd t0 (vscale 0 h))).
+  { rewrite (deriv_proper_on D y _ Dy _ _ (Seg 0 I0) D0 P0), (deriv_proper_on D z _ Dz _ _ (Seg 0 I0) D0 P0). exact E0. }
+  pose proof (U U0 1 I1) as U1. cbv beta in U1.
+  rewrite (deriv_proper_on D y _ Dy _ _ (Seg 1 I1) Dt P1), (deriv_proper_on D z _ Dz _ _ (Seg 1 I1) Dt P1) in U1. exact U1.
+Qed.
+End Segment.
+
 (* polynomial fields on E^(d+1) with the maximum norm, E a normed algebra *)
 Section Polynomial.
 Context `{CR : ConstructiveReals}.
@@ -501,4 +588,11 @@ Proof.
   apply (ode_unique_back (poly_field p) poly_field_lip a b y z Dy Dz); auto.
   apply (tuple_nth_ext' _ _ 0 0). intros i Hi. apply Eb. lia.
 Qed.
+
+(* time in a normed algebra K acting on E: uniqueness along segments *)
+Theorem solution_unique_segment {K : Type} `{NormedAlgebra (CR := CR) K} `{!NormedModule K E} (D : K -> Prop) y z t0 t :
+  ode_solution_on D (poly_field p) y -> ode_solution_on D (poly_field p) z ->
+  D t0 -> D t -> (forall s, in_interval 0 1 s -> D (vadd t0 (vscale s (vsub t t0)))) ->
+  y t0 == z t0 -> y t == z t.
+Proof. exact (ode_unique_segment (poly_field p) poly_field_lip D y z t0 t). Qed.
 End Polynomial.

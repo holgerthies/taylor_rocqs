@@ -12,15 +12,19 @@ theories/formal/formalexamples.v
 theories/formal/polynomial.v
 theories/basics/coqreals.v
 theories/balls/ball.v
+theories/balls/algebraball.v
 theories/solver/transfer.v
 theories/solver/taylorstep.v
 theories/balls/ballstep.v
+theories/balls/ballsolver.v
 theories/balls/breal.v
 theories/balls/brealcr.v
+theories/balls/complexball.v
 theories/balls/ballreal.v
 theories/analysis/maxnorm.v
 theories/analysis/normedspace.v
 theories/analysis/normedalgebra.v
+theories/analysis/complex.v
 theories/basics/qpower.v
 theories/basics/realpowers.v
 theories/basics/listsum.v
@@ -36,9 +40,10 @@ theories/analysis/seriesproduct.v
 theories/formal/liederiv.v
 theories/basics/qfield.v
 theories/formal/polyivp.v
+theories/formal/qr.v
 theories/formal/hurwitzivp.v
 theories/formal/hurwitzcomp.v
-theories/analysis/clamp.v
+theories/analysis/intervalproj.v
 theories/analysis/taylorseries.v
 theories/germs/germcomp.v
 theories/germs/germops.v
@@ -49,6 +54,7 @@ theories/analysis/gluing.v
 theories/analysis/uniqueness.v
 theories/solver/odecorrect.v
 theories/balls/reach.v
+theories/balls/complexreach.v
 
 # The files in examples/ are compiled separately: the benchmarks take a long
 # time, and examples/plot.v starts the plotting script.  See the README.

@@ -9,7 +9,7 @@ From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import polyivp algebra archimedean combinatorics tuple multiindex indexset hurwitz.
 Require Import normedspace normedalgebra germ germeval psderivative seriesproduct taylorseries.
 Require Import liederiv formalsolution hurwitzivp hurwitzcomp.
-Require Import qpower realpowers listsum derivative seriesproduct clamp.
+Require Import qpower realpowers listsum derivative seriesproduct intervalproj.
 Import ListNotations.
 
 (* multi-index facts: coordinates of sums, and removing a unit *)

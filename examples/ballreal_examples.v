@@ -1,15 +1,15 @@
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp ball breal ballreal.
+Require Import tuple polyivp ball breal brealcr qr ballsolver ballreal.
 Import ListNotations.
 Open Scope poly_scope.
 
 (* y' = y;  y' = 1 + y^2;  sin/cos;  van der Pol (mu = 1/2);  Lorenz *)
-Definition exp_ivp : APIVP := {| ivp_rhs := t(vx); ivp_y0 := t(1%Q) |}.
-Definition tan_ivp : APIVP := {| ivp_rhs := t(1%Q + vx * vx); ivp_y0 := t(0%Q) |}.
-Definition sc_ivp : APIVP := {| ivp_rhs := t(vy; - vx); ivp_y0 := t(0%Q; 1%Q) |}.
-Definition vdp_ivp : APIVP :=
+Definition exp_ivp : APIVP (C := Qr) := {| ivp_rhs := t(vx); ivp_y0 := t(1%Q) |}.
+Definition tan_ivp : APIVP (C := Qr) := {| ivp_rhs := t(1%Q + vx * vx); ivp_y0 := t(0%Q) |}.
+Definition sc_ivp : APIVP (C := Qr) := {| ivp_rhs := t(vy; - vx); ivp_y0 := t(0%Q; 1%Q) |}.
+Definition vdp_ivp : APIVP (C := Qr) :=
   {| ivp_rhs := t(vy; (1#2)%Q * (1%Q - vx * vx) * vy - vx); ivp_y0 := t(0%Q; (1#10)%Q) |}.
-Definition lorenz_ivp : APIVP :=
+Definition lorenz_ivp : APIVP (C := Qr) :=
   {| ivp_rhs := t(10%Q * (vy - vx); vx * (28%Q - vz) - vy; vx * vy - (8#3)%Q * vz);
      ivp_y0 := t(1%Q; 1%Q; 1%Q) |}.
 
@@ -27,7 +27,7 @@ Time Definition lorenz_data := checked_data lorenz_F lorenz_ivp 20.
 Open Scope Q_scope.
 (* time and, for each component, center and radius of ball n at time T,
    with at most k steps and precision at most wmax *)
-Definition at_T {d} {ivp : APIVP (d := S d)} {Nmax} (D : ivp_data ivp Nmax) T k wmax (n : nat) :=
+Definition at_T {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) T k wmax (n : nat) :=
   let '(t, ys) := endpoint D T k wmax in
   (t, map (fun x => let b := bs x n in (Qred (ball_center n b), ball_radius n b)) ys).
 

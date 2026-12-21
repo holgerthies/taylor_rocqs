@@ -106,6 +106,7 @@ Qed.
 Lemma const_to_mpoly_rel n x y : R x y -> mrel R n (const_to_mpoly n x) (const_to_mpoly n y).
 Proof. intros. induction n; simpl; auto. Qed.
 
+
 Lemma eval_tuple_rel n (p : @mpoly X n) q t u : mrel R n p q -> trel R t u -> R (eval_tuple p t) (eval_tuple q u).
 Proof.
   revert p q. induction n; intros p q Hp Ht; simpl; auto.
@@ -149,6 +150,18 @@ Proof.
     apply (mrel_ops R R0 R1 Radd Rmul).
 Qed.
 
+(* the polynomials of an expression, with coefficient maps related by R *)
+Lemma make_poly_rel {C : Type} `{RawRingWithOpp (A := C)} (inj1 : C -> X) (inj2 : C -> Y)
+  (Hinj : forall c, R (inj1 c) (inj2 c)) n (p : PolyExpr C) : mrel R n (make_poly inj1 n p) (make_poly inj2 n p).
+Proof.
+  destruct (mrel_ops R R0 R1 Radd Rmul n) as [Z [O [Ad M]]].
+  assert (Cn : forall c, mrel R n (const_to_mpoly n (inj1 c)) (const_to_mpoly n (inj2 c)))
+    by (intros c; apply (const_to_mpoly_rel R), Hinj).
+  induction p; cbn [make_poly PolyExpr_rect]; auto.
+  - apply poly_comp1_rel.
+  - induction n0; simpl; auto.
+Qed.
+
 Lemma shift_mpoly_rel d e (p : (@mpoly X (S d))^e) q y0 z0 :
   trel (mrel R (S d)) p q -> trel R y0 z0 -> trel (mrel R (S d)) (shift_mpoly p y0) (shift_mpoly q z0).
 Proof.
@@ -160,6 +173,81 @@ Proof.
   apply (mrel_ops R R0 R1 Radd Rmul); [apply poly_comp1_rel|apply (const_to_mpoly_rel R); apply Hy; auto].
 Qed.
 End Composition.
+
+(* Horner with an action and the Taylor coefficients with a scaling: preserved when the
+   action and the scaling are *)
+Section ActTransfer.
+Context {X Y K1 K2 : Type} `{SX : Setoid X} `{SY : Setoid Y}
+        `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
+Variable R : X -> Y -> Prop.
+Variable S : K1 -> K2 -> Prop.
+Variables (act1 : K1 -> X -> X) (act2 : K2 -> Y -> Y).
+Hypothesis R0 : R 0 0.
+Hypothesis Radd : forall a b a' b', R a b -> R a' b' -> R (a + a') (b + b').
+Hypothesis Ract : forall c c' x y, S c c' -> R x y -> R (act1 c x) (act2 c' y).
+
+Lemma eval_poly_act_rel p q x y : Forall2 R p q -> S x y -> R (eval_poly_act act1 p x) (eval_poly_act act2 q y).
+Proof. intros F Sx. induction F; simpl; auto. Qed.
+End ActTransfer.
+
+Section ScaleTransfer.
+Context {X Y : Type} `{SX : Setoid X} `{SY : Setoid Y}
+        `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
+Variable R : X -> Y -> Prop.
+Hypothesis R0 : R 0 0.
+Hypothesis R1 : R 1 1.
+Hypothesis Radd : forall a b a' b', R a b -> R a' b' -> R (a + a') (b + b').
+Hypothesis Rmul : forall a b a' b', R a b -> R a' b' -> R (a * a') (b * b').
+Variables (sc1 : nat -> X -> X) (sc2 : nat -> Y -> Y).
+Hypothesis Rsc : forall k x y, R x y -> R (sc1 k x) (sc2 k y).
+
+Lemma taylor_coeffs_with_rel d (l : list (@mpoly X (S d))) l' y y' :
+  Forall2 (mrel R (S d)) l l' -> trel R y y' -> Forall2 R (taylor_coeffs_with sc1 l y) (taylor_coeffs_with sc2 l' y').
+Proof.
+  intros F Hy. unfold taylor_coeffs_with.
+  assert (Ev : Forall2 R (map (fun q => eval_tuple q y) l) (map (fun q => eval_tuple q y') l')).
+  { induction F; cbn [map]; constructor; auto. apply (eval_tuple_rel R R0 R1 Radd Rmul); auto. }
+  assert (Rv : forall a b, Forall2 R a b -> Forall2 R (rev a) (rev b)).
+  { intros a b Hab; induction Hab; simpl; [constructor|]. apply Forall2_app; auto. }
+  assert (Sc : forall k a b, Forall2 R a b -> Forall2 R (scale_coeffs sc1 k a) (scale_coeffs sc2 k b)).
+  { intros k a b Hab; revert k; induction Hab; intros k; simpl; constructor; auto. }
+  apply Sc, Rv, Ev.
+Qed.
+End ScaleTransfer.
+
+(* the weighted norms: a relation of the norms to an upper-bound relation U that is
+   preserved by 0, +, max and by multiplication with an exact weight *)
+Section NormTransfer.
+Context {X Y A B : Type} `{FA : RawFieldOps (A := A)} `{FB : RawFieldOps (A := B)}
+        `{SX : Setoid X} `{SY : Setoid Y} `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
+Variable R : X -> Y -> Prop.
+Variable U : A -> B -> Prop.
+Variables (n1 : X -> A) (n2 : Y -> B) (rho : A) (rho' : B).
+Hypothesis Un : forall x y, R x y -> U (n1 x) (n2 y).
+Hypothesis U0 : U 0 0.
+Hypothesis Uadd : forall a b a' b', U a b -> U a' b' -> U (a + a') (b + b').
+Hypothesis Umul : forall a b, U a b -> U (rho * a) (rho' * b).
+Hypothesis Umax : forall a b a' b', U a b -> U a' b' -> U (max a a') (max b b').
+
+Lemma poly_norm_with_rel n (p : @mpoly X n) q : mrel R n p q -> U (poly_norm_with n1 rho p) (poly_norm_with n2 rho' q).
+Proof.
+  revert p q. induction n; intros p q Hp; [apply Un, Hp|].
+  induction Hp; [apply U0|].
+  change (U (poly_norm_with n1 rho x + rho * poly_norm_with n1 rho (l : @mpoly X (S n)))
+            (poly_norm_with n2 rho' y + rho' * poly_norm_with n2 rho' (l' : @mpoly Y (S n)))).
+  apply Uadd; auto.
+Qed.
+
+Lemma poly_vec_bound_with_rel d e (p : (@mpoly X (S d))^e) q :
+  trel (mrel R (S d)) p q -> U (poly_vec_bound_with n1 rho p) (poly_vec_bound_with n2 rho' q).
+Proof.
+  revert p q. induction e; intros p q Hp; [apply U0|].
+  destruct (destruct_tuple_cons p) as [p0 [pt ->]]. destruct (destruct_tuple_cons q) as [q0 [qt ->]].
+  rewrite !poly_vec_bound_with_cons. apply Umax.
+  - apply poly_norm_with_rel. specialize (Hp 0%nat ltac:(lia) 0 0). rewrite !tuple_nth_cons_hd in Hp. exact Hp.
+  - apply IHe. intros i Hi a b. specialize (Hp (S i) ltac:(lia) a b). rewrite !tuple_nth_cons_tl in Hp. exact Hp.
+Qed.
+End NormTransfer.
 
 Section DerivativePolynomials.
 Context {X Y : Type} `{FX : RawFieldOps (A := X)} `{FY : RawFieldOps (A := Y)}.

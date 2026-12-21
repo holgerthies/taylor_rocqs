@@ -8,15 +8,15 @@
 From Stdlib Require Import ZArith QArith List Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import brealcr algebra archimedean tuple polynomial polyivp coqreals ball breal ballreal.
+Require Import brealcr algebra archimedean tuple polynomial polyivp coqreals ball breal qr ballsolver ballreal.
 Require Import derivative odesolution odecorrect.
 Import ListNotations.
 
 Open Scope poly_scope.
-Definition tan_ivp : APIVP := {| ivp_rhs := t(PConst 1%Q + vx * vx); ivp_y0 := t(0%Q) |}.
+Definition tan_ivp : APIVP (C := Qr) := {| ivp_rhs := t(QrConst 1%Q + vx * vx); ivp_y0 := t(0%Q) |}.
 Definition tan_F := Eval vm_compute in Fis (prepare tan_ivp 12).
 Definition tan_data := checked_data tan_F tan_ivp 12.
-Definition blow_ivp : APIVP := {| ivp_rhs := t(PConst 1%Q; vx * vx + vy * vy); ivp_y0 := t(0%Q; 0%Q) |}.
+Definition blow_ivp : APIVP (C := Qr) := {| ivp_rhs := t(QrConst 1%Q; vx * vx + vy * vy); ivp_y0 := t(0%Q; 0%Q) |}.
 Definition blow_F := Eval vm_compute in Fis (prepare blow_ivp 12).
 Definition blow_data := checked_data blow_F blow_ivp 12.
 Close Scope poly_scope.
@@ -39,22 +39,22 @@ Local Open Scope algebra_scope.
 
 Lemma blow_rhs_1 (x : BR^2) : (tuple_nth 1 (@pA 1 blow_ivp) 0).[x] == tuple_nth 0 x 0 * tuple_nth 0 x 0 + tuple_nth 1 x 0 * tuple_nth 1 x 0.
 Proof.
-  unfold pA, vecp. rewrite (tuple_map_nth _ _ _ _ (PConst 0%Q)) by lia.
-  change (tuple_nth 1 (ivp_rhs blow_ivp) (PConst 0%Q)) with (vx * vx + vy * vy)%poly. cbn [make_poly PolyExpr_rect].
+  unfold pA, pE, vecp. rewrite (tuple_map_nth _ _ _ _ (PVar 0)) by lia.
+  change (tuple_nth 1 (ivp_rhs blow_ivp) (PVar 0)) with ((vx * vx + vy * vy)%poly : PolyExpr Qr). cbv [QrConst toQr]. cbn [make_poly PolyExpr_rect]. cbv [c_val real_coeff_val qr].
   rewrite mpoly_add_spec, !mpoly_mul_spec, !poly_comp1_eval. reflexivity.
 Qed.
 
 Lemma blow_rhs_0 (x : BR^2) : (tuple_nth 0 (@pA 1 blow_ivp) 0).[x] == 1.
 Proof.
-  unfold pA, vecp. rewrite (tuple_map_nth _ _ _ _ (PConst 0%Q)) by lia.
-  change (tuple_nth 0 (ivp_rhs blow_ivp) (PConst 0%Q)) with (PConst 1%Q). cbn [make_poly PolyExpr_rect].
+  unfold pA, pE, vecp. rewrite (tuple_map_nth _ _ _ _ (PVar 0)) by lia.
+  change (tuple_nth 0 (ivp_rhs blow_ivp) (PVar 0)) with (QrConst 1%Q). cbv [QrConst toQr]. cbn [make_poly PolyExpr_rect]. cbv [c_val real_coeff_val qr].
   rewrite const_to_mpoly_eval. apply Q1.
 Qed.
 
 Lemma tan_rhs (x : BR^1) : (tuple_nth 0 (@pA 0 tan_ivp) 0).[x] == 1 + tuple_nth 0 x 0 * tuple_nth 0 x 0.
 Proof.
-  unfold pA, vecp. rewrite (tuple_map_nth _ _ _ _ (PConst 0%Q)) by lia.
-  change (tuple_nth 0 (ivp_rhs tan_ivp) (PConst 0%Q)) with (PConst 1%Q + vx * vx)%poly. cbn [make_poly PolyExpr_rect].
+  unfold pA, pE, vecp. rewrite (tuple_map_nth _ _ _ _ (PVar 0)) by lia.
+  change (tuple_nth 0 (ivp_rhs tan_ivp) (PVar 0)) with ((QrConst 1%Q + vx * vx)%poly : PolyExpr Qr). cbv [QrConst toQr]. cbn [make_poly PolyExpr_rect]. cbv [c_val real_coeff_val qr].
   rewrite mpoly_add_spec, mpoly_mul_spec, const_to_mpoly_eval, !poly_comp1_eval. try rewrite Q1. reflexivity.
 Qed.
 

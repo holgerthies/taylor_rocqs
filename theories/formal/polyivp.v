@@ -122,6 +122,44 @@ Proof.
 Qed.
 End TaylorGeneric.
 
+(* the weighted l1 norm  sum_a nrm(c_a) rho^|a| of a polynomial with coefficients in X,
+   for a norm bound nrm : X -> A; the weighted norm below is nrm = abs *)
+Section NormGeneric.
+Context `{RawFieldOps}.
+Context {X : Type} `{X_rawRing : RawRing (A := X)}.
+Variable nrm : X -> A.
+
+Definition poly_norm_with {d} (rho : A) (p : @mpoly X d) : A.
+Proof.
+  induction d.
+  apply (nrm p).
+  induction p.
+  apply 0.
+  apply ((IHd a) + rho * IHp).
+Defined.
+
+Definition poly_vec_bound_with {d} {e} (rho : A) (p : (@mpoly X (S d))^e) : A.
+Proof.
+  induction e.
+  apply 0.
+  destruct (destruct_tuple_cons p) as [p0 [tl P]].
+  apply (max (poly_norm_with rho p0) (IHe tl)).
+Defined.
+
+(* max(rho, weighted norm of p shifted to y) *)
+Definition poly_M_with {d} (rho : A) (p : (@mpoly X (S d))^(S d)) (y : X^(S d)) :=
+  max rho (poly_vec_bound_with rho (shift_mpoly p y)).
+
+Lemma poly_vec_bound_with_cons {d e} rho p0 (pt : (@mpoly X (S d))^e) :
+  poly_vec_bound_with (e := S e) rho (tuple_cons p0 pt) = max (poly_norm_with rho p0) (poly_vec_bound_with rho pt).
+Proof.
+Opaque poly_norm_with. simpl.
+  destruct (destruct_tuple_cons (tuple_cons p0 pt)) as [p0' [pt' P]] eqn:E. setoid_rewrite E. clear E.
+  apply tuple_cons_ext in P. destruct P as [-> ->]. reflexivity.
+Qed.
+Transparent poly_norm_with.
+End NormGeneric.
+
 Section Definitions.
 Context `{RawFieldOps}.
 
@@ -147,82 +185,67 @@ Definition taylor_value {d} (l : list (@mpoly A (S d))) (y : A^(S d)) (t : A) : 
   taylor_value_with mul (fun k c => inv_fact k * c) l y t.
 
 (* the weighted l1 norm  sum_a |c_a| rho^|a| *)
-Definition poly_norm_w {d} (rho : A) (p : A{x^d}) : A.
-Proof.
-  induction d.
-  apply (abs p).
-  induction p.
-  apply 0.
-  apply ((IHd a) + rho * IHp).
-Defined.
+Definition poly_norm_w {d} (rho : A) (p : A{x^d}) : A := poly_norm_with abs rho p.
 
-Definition poly_vec_bound_w {d} {e} (rho : A) (p : A{x^S d}^e) : A.
-Proof.
-  induction e.
-  apply 0.
-  destruct (destruct_tuple_cons p) as [p0 [tl P]].
-  apply (max (poly_norm_w rho p0) (IHe tl)).
-Defined.
+Definition poly_vec_bound_w {d} {e} (rho : A) (p : A{x^S d}^e) : A := poly_vec_bound_with abs rho p.
 
 (* max(rho, weighted norm of p shifted to y) *)
-Definition poly_M {d} (rho : A) (p : @mpoly A (S d) ^ (S d)) (y : A^(S d)) :=
-  max rho (poly_vec_bound_w rho (shift_mpoly p y)).
+Definition poly_M {d} (rho : A) (p : @mpoly A (S d) ^ (S d)) (y : A^(S d)) := poly_M_with abs rho p y.
 
 Lemma poly_vec_bound_w_cons {d e} rho p0 (pt : (A{x^S d})^e) :
   poly_vec_bound_w (e := S e) rho (tuple_cons p0 pt) = max (poly_norm_w rho p0) (poly_vec_bound_w rho pt).
-Proof.
-Opaque poly_norm_w. simpl.
-  destruct (destruct_tuple_cons (tuple_cons p0 pt)) as [p0' [pt' P]] eqn:E. setoid_rewrite E. clear E.
-  apply tuple_cons_ext in P. destruct P as [-> ->]. reflexivity.
-Qed.
-Transparent poly_norm_w.
+Proof. apply poly_vec_bound_with_cons. Qed.
 
 Lemma taylor_coeffs_length {d} (l : list (@mpoly A (S d))) y : length (taylor_coeffs l y) = length l.
 Proof. apply taylor_coeffs_with_length. Qed.
 End Definitions.
 
-(* polynomial expressions with rational coefficients *)
+(* polynomial expressions with coefficients in C *)
 Declare Scope poly_scope.
 Delimit Scope poly_scope with poly.
-Inductive PolyExpr : Type :=
-| PConst : QArith_base.Q -> PolyExpr
+Inductive PolyExpr {C : Type} : Type :=
+| PConst : C -> PolyExpr
 | PVar : nat -> PolyExpr
 | PAdd : PolyExpr -> PolyExpr -> PolyExpr
 | PSub : PolyExpr -> PolyExpr -> PolyExpr
 | POpp : PolyExpr -> PolyExpr
 | PMul : PolyExpr -> PolyExpr -> PolyExpr
 | PPow : PolyExpr -> nat -> PolyExpr.
+Arguments PolyExpr : clear implicits.
 
 Notation "x + y" := (PAdd x y) : poly_scope.
 Notation "- x" := (POpp x) : poly_scope.
 Notation "x - y" := (PSub x y) : poly_scope.
 Notation "x * y" := (PMul x y) : poly_scope.
 Notation "x ^ n" := (PPow x n) (at level 30, right associativity) : poly_scope.
-Coercion PConst : QArith_base.Q >-> PolyExpr.
 Notation "'vx'" := (PVar 0) (only parsing) : poly_scope.
 Notation "'vy'" := (PVar 1) (only parsing) : poly_scope.
 Notation "'vz'" := (PVar 2) (only parsing) : poly_scope.
 
-(* the problem y' = rhs(y), y(0) = y0 *)
-Record APIVP {d} := {
-  ivp_rhs : PolyExpr^d;
-  ivp_y0 : QArith_base.Q^d
+(* the problem y' = rhs(y), y(0) = y0 with coefficients and initial value in C *)
+Record APIVP {C : Type} {d : nat} := {
+  ivp_rhs : (PolyExpr C)^d;
+  ivp_y0 : C^d
 }.
+(* the coefficient type comes from the expected type *)
+Arguments Build_APIVP {C d} & ivp_rhs ivp_y0.
 
+(* the polynomials of an expression, with the coefficients mapped by inj; x - y is
+   x + (-1) y with -1 in C *)
 Section MakeIVP.
-Context `{RawFieldOps}.
-Definition make_poly d (p : PolyExpr) : (@mpoly A d).
+Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} {A : Type} `{A_rawRing : RawRing (A := A)} (inj : C -> A).
+Definition make_poly d (p : PolyExpr C) : (@mpoly A d).
 Proof.
   induction p.
-  - apply (const_to_mpoly d (inject_Q q)).
+  - apply (const_to_mpoly d (inj c)).
   - apply (poly_comp1 n).
   - apply (IHp1 + IHp2).
-  - apply (IHp1 + const_to_mpoly d (opp 1) * IHp2).
-  - apply (const_to_mpoly d (opp 1) * IHp).
+  - apply (IHp1 + const_to_mpoly d (inj (opp 1)) * IHp2).
+  - apply (const_to_mpoly d (inj (opp 1)) * IHp).
   - apply (IHp1 * IHp2).
   - apply (npow IHp n).
 Defined.
-Definition vecp {e} d (p : PolyExpr^e) : (@mpoly A d)^e := tuple_map (make_poly d) p.
+Definition vecp {e} d (p : (PolyExpr C)^e) : (@mpoly A d)^e := tuple_map (make_poly d) p.
 End MakeIVP.
 
 Section Reals.

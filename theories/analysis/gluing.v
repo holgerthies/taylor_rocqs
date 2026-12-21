@@ -2,8 +2,8 @@
    - deriv_glue: derivatives on [a, b] and [b, c] whose derivatives are continuous at b
      give a derivative on [a, c]; the continuity follows from the uniform derivative
      itself (deriv_cont_end, deriv_cont_start).
-   - ode_glue: two solutions of y' = F(y) on [a, b] and [b, c], E a normed space, that
-     agree at b glue to one solution on [a, c]; the time is clamped to [a, b] and to
+   - ode_glue: for a < b < c, two solutions of y' = F(y) on [a, b] and [b, c], E a normed space, that
+     agree at b glue to one solution on [a, c]; the time is projected onto [a, b] and onto
      [b, c], so no case distinction on t is needed.
    - run_curve: one solution for a whole run, given by points pt k and rational step
      sizes hs k with 0 < h_k <= r(pt k) and pt (k+1) = (step solution from pt k)(h_k);
@@ -13,7 +13,7 @@ From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean tuple polynomial polyivp.
-Require Import normedspace derivative odesolution psderivative seriesproduct qpower realpowers clamp polystep trajectory.
+Require Import normedspace normedalgebra derivative odesolution psderivative seriesproduct qpower realpowers intervalproj polystep trajectory.
 
 Section Glue.
 Context `{CR : ConstructiveReals}.
@@ -242,43 +242,68 @@ Proof.
 Qed.
 
 (* two solutions of y' = F(y) on [a, b] and on [b, c] that agree at b, glued into one
-   solution on [a, c] by clamping the time to [a, b] and to [b, c]; this needs no case
+   solution on [a, c] by projecting the time onto [a, b] and onto [b, c]; this needs no case
    distinction on t *)
 Definition glue (y1 y2 : R -> E) (a b c t : R) : E :=
-  vsub (vadd (y1 (a + clamp (b - a) (t - a))) (y2 (b + clamp (c - b) (t - b)))) (y1 b).
+  vsub (vadd (y1 (a + interval_proj (b - a) (t - a))) (y2 (b + interval_proj (c - b) (t - b)))) (y1 b).
 
-Theorem ode_glue (F : E -> E) (F_proper : forall u w, u == w -> F u == F w) (y1 y2 : R -> E) a b c (hl hr : Q) :
-  Qlt 0 hl -> Qlt 0 hr -> inject_Q hl <= b - a -> inject_Q hr <= c - b ->
+(* a rational 0 < h <= b - a gives a < b *)
+Lemma gap_lt (x y : R) (h : Q) : Qlt 0 h -> inject_Q h <= y - x -> CRlt CR x y.
+Proof.
+  intros H0 L. apply (CRle_lt_trans _ (x + inject_Q 0)).
+  - change (x <= x + inject_Q 0). rewrite Q0, add0. apply le_refl.
+  - apply (CRlt_le_trans _ (x + inject_Q h)).
+    + apply CRplus_lt_compat_l, CR_of_Q_lt, H0.
+    + change (x + inject_Q h <= y). setoid_replace y with (x + (y - x)) at 1 by ring.
+      apply le_le_plus_le; [apply le_refl|exact L].
+Qed.
+
+(* a < b gives a rational 0 < h <= b - a *)
+Lemma lt_gap (x y : R) : CRlt CR x y -> {h : Q | Qlt 0 h /\ inject_Q h <= y - x}.
+Proof.
+  intros L. destruct (CR_Q_dense CR x y L) as [q1 [X1 Y1]].
+  destruct (CR_Q_dense CR x (CR_of_Q CR q1) X1) as [q0 [X0 Q01]].
+  assert (P : Qlt q0 q1) by (apply (lt_CR_of_Q CR); exact Q01).
+  exists (q1 - q0)%Q. split; [lra|].
+  assert (E1 : inject_Q (q1 - q0) == inject_Q q1 - inject_Q q0).
+  { assert (E2 : inject_Q (q1 - q0) + inject_Q q0 == inject_Q q1) by (rewrite <- archimedean.Qplus; apply iq_eq; ring).
+    setoid_replace (inject_Q (q1 - q0)) with (inject_Q (q1 - q0) + inject_Q q0 - inject_Q q0) by ring. rewrite E2. reflexivity. }
+  rewrite E1. apply le_le_plus_le; [apply CRlt_asym, Y1|]. apply le_opp. apply CRlt_asym, X0.
+Qed.
+
+Theorem ode_glue (F : E -> E) (F_proper : forall u w, u == w -> F u == F w) (y1 y2 : R -> E) a b c :
+  CRlt CR a b -> CRlt CR b c ->
   ode_solution F a b y1 -> ode_solution F b c y2 -> y1 b == y2 b ->
   ode_solution F a c (glue y1 y2 a b c) *
   ((forall t, in_interval a b t -> glue y1 y2 a b c t == y1 t) /\
    (forall t, in_interval b c t -> glue y1 y2 a b c t == y2 t)).
 Proof.
-  intros Hl Hr Lab Lbc D1 D2 E12.
+  intros Ab Bc D1 D2 E12.
+  destruct (lt_gap a b Ab) as [hl [Hl Lab]]. destruct (lt_gap b c Bc) as [hr [Hr Lbc]].
   assert (Pab : 0 <= b - a) by (apply (le_trans _ _ _ (inject_Q_nonneg _ (Qlt_le_weak _ _ Hl)) Lab)).
   assert (Pbc : 0 <= c - b) by (apply (le_trans _ _ _ (inject_Q_nonneg _ (Qlt_le_weak _ _ Hr)) Lbc)).
   assert (Iab : in_interval a b b) by (split; [apply sub_le; auto|apply le_refl]).
   assert (Ibc : in_interval b c b) by (split; [apply le_refl|apply sub_le; auto]).
   assert (GL : forall t, in_interval a b t -> glue y1 y2 a b c t == y1 t).
   { intros t [T0 T1]. unfold glue.
-    assert (C1 : clamp (b - a) (t - a) == t - a) by (apply clamp_id; split; [apply sub_nonneg|apply le_plus_compat]; auto).
-    assert (C2 : clamp (c - b) (t - b) == 0).
-    { apply (clamp_low _ Pbc). apply sub_le. setoid_replace (0 - (t - b)) with (b - t) by ring. apply sub_nonneg. auto. }
-    assert (A1 : y1 (a + clamp (b - a) (t - a)) == y1 t).
+    assert (C1 : interval_proj (b - a) (t - a) == t - a) by (apply interval_proj_id; split; [apply sub_nonneg|apply le_plus_compat]; auto).
+    assert (C2 : interval_proj (c - b) (t - b) == 0).
+    { apply (interval_proj_low _ Pbc). apply sub_le. setoid_replace (0 - (t - b)) with (b - t) by ring. apply sub_nonneg. auto. }
+    assert (A1 : y1 (a + interval_proj (b - a) (t - a)) == y1 t).
     { apply (deriv_proper _ _ _ _ D1); [|split; auto|rewrite C1; ring].
       unfold in_interval. rewrite C1. setoid_replace (a + (t - a)) with t by ring. split; auto. }
-    assert (A2 : y2 (b + clamp (c - b) (t - b)) == y2 b).
+    assert (A2 : y2 (b + interval_proj (c - b) (t - b)) == y2 b).
     { apply (deriv_proper _ _ _ _ D2); [|exact Ibc|rewrite C2; ring].
       unfold in_interval. rewrite C2. setoid_replace (b + 0) with b by ring. exact Ibc. }
     rewrite A1, A2, <- E12, vaddC. apply vsub_vadd_l. }
   assert (GR : forall t, in_interval b c t -> glue y1 y2 a b c t == y2 t).
   { intros t [T0 T1]. unfold glue.
-    assert (C1 : clamp (b - a) (t - a) == b - a) by (apply (clamp_high _ Pab); apply le_plus_compat; auto).
-    assert (C2 : clamp (c - b) (t - b) == t - b) by (apply clamp_id; split; [apply sub_nonneg|apply le_plus_compat]; auto).
-    assert (A1 : y1 (a + clamp (b - a) (t - a)) == y1 b).
+    assert (C1 : interval_proj (b - a) (t - a) == b - a) by (apply (interval_proj_high _ Pab); apply le_plus_compat; auto).
+    assert (C2 : interval_proj (c - b) (t - b) == t - b) by (apply interval_proj_id; split; [apply sub_nonneg|apply le_plus_compat]; auto).
+    assert (A1 : y1 (a + interval_proj (b - a) (t - a)) == y1 b).
     { apply (deriv_proper _ _ _ _ D1); [|exact Iab|rewrite C1; ring].
       unfold in_interval. rewrite C1. setoid_replace (a + (b - a)) with b by ring. exact Iab. }
-    assert (A2 : y2 (b + clamp (c - b) (t - b)) == y2 t).
+    assert (A2 : y2 (b + interval_proj (c - b) (t - b)) == y2 t).
     { apply (deriv_proper _ _ _ _ D2); [|split; auto|rewrite C2; ring].
       unfold in_interval. rewrite C2. setoid_replace (b + (t - b)) with t by ring. split; auto. }
     rewrite A1, A2. apply vsub_vadd_l. }
@@ -300,7 +325,9 @@ Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing2: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
-Variables (d : nat) (p : (@mpoly R (S d))^(S d)).
+(* the state space: a complete normed algebra E *)
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
 (* a rational lower bound of the step size: r = 1 / (4 R) >= 1 / (4 (upper R + 1)),
    for the weight exponent kw *)
@@ -324,17 +351,17 @@ Proof.
       rewrite E0. apply le_refl.
     - apply mul_le_compat_pos; auto. }
   assert (I0 : 0 <= inject_Q (rad_lower kw y)) by (apply inject_Q_nonneg, Qlt_le_weak, rad_lower_pos).
-  assert (E : inject_Q (rad_lower kw y) * (inject_Q 4 * N) == 1).
+  assert (Einv : inject_Q (rad_lower kw y) * (inject_Q 4 * N) == 1).
   { unfold N. rewrite <- Q1, <- !archimedean.Qmult. apply iq_eq. unfold rad_lower.
     rewrite Qmult_comm. apply Qmult_inv_r. intro Z. rewrite qnat_S in Z. fold u in Z. pose proof (qnat_nonneg u). lra. }
   apply (le_trans _ (inject_Q (rad_lower kw y) * (inject_Q 4 * rad d p y (qpow 2 kw) * N))).
   - setoid_replace (inject_Q (rad_lower kw y)) with (inject_Q (rad_lower kw y) * 1) at 1 by ring. apply mul_le_compat_pos; auto.
   - setoid_replace (inject_Q (rad_lower kw y) * (inject_Q 4 * rad d p y (qpow 2 kw) * N)) with (rad d p y (qpow 2 kw) * (inject_Q (rad_lower kw y) * (inject_Q 4 * N))) by ring.
-    rewrite E, mul1. apply le_refl.
+    rewrite Einv, mul1. apply le_refl.
 Qed.
 
 (* the run: points pt k, step sizes h k, weight exponents ks k; valid for the steps k < n *)
-Variables (pt : nat -> R^(S d)) (hs : nat -> Q) (ks : nat -> nat) (n : nat).
+Variables (pt : nat -> E^(S d)) (hs : nat -> Q) (ks : nat -> nat) (n : nat).
 Definition h k := inject_Q (hs k).
 Hypothesis hs_pos : forall k, (k < n)%nat -> Qlt 0 (hs k).
 Hypothesis h_rad : forall k, (k < n)%nat -> h k <= rad d p (pt k) (qpow 2 (ks k)).
@@ -375,10 +402,10 @@ Proof.
 Qed.
 
 (* the run of m steps from step k at time s: the steps glued one after the other *)
-Fixpoint run_curve m k s : R -> R^(S d) :=
+Fixpoint run_curve m k s : R -> E^(S d) :=
   match m with
   | O => fun _ => pt k
-  | S O => fun t => step_solution d p (ks k) s (pt k) (s + clamp (h k) (t - s))
+  | S O => fun t => step_solution d p (ks k) s (pt k) (s + interval_proj (h k) (t - s))
   | S m' => glue (step_solution d p (ks k) s (pt k)) (run_curve m' (S k) (s + h k)) s (s + h k) (run_end m' (S k) (s + h k))
   end.
 
@@ -389,8 +416,8 @@ Theorem run_curve_ode m : forall k s, (k + S m <= n)%nat ->
 Proof.
   induction m as [|m IH]; intros k s K.
   - assert (Hk : (k < n)%nat) by lia. pose proof (step_ode k s Hk) as D.
-    assert (C : forall t, in_interval s (s + h k) t -> s + clamp (h k) (t - s) == t).
-    { intros t [T0 T1]. rewrite clamp_id; [ring|]. split; [apply sub_nonneg, T0|]. apply sub_le.
+    assert (C : forall t, in_interval s (s + h k) t -> s + interval_proj (h k) (t - s) == t).
+    { intros t [T0 T1]. rewrite interval_proj_id; [ring|]. split; [apply sub_nonneg, T0|]. apply sub_le.
       setoid_replace (h k - (t - s)) with (s + h k - t) by ring. apply sub_nonneg, T1. }
     assert (Is : in_interval s (s + h k) s) by (split; [apply le_refl|apply le_add_h, Hk]).
     assert (Ie : in_interval s (s + h k) (s + h k)) by (split; [apply le_add_h, Hk|apply le_refl]).
@@ -416,7 +443,7 @@ Proof.
     { unfold b. rewrite step_end by exact Hk. symmetry.
       transitivity (pt (S k + 0)); [exact (P2 0%nat ltac:(lia))|rewrite Nat.add_0_r; reflexivity]. }
     destruct (ode_glue (poly_field p) (poly_field_proper p) (step_solution d p (ks k) s (pt k)) (run_curve (S m) (S k) b)
-                s b c (hs k) (hs (S k)) (hs_pos k Hk) (hs_pos (S k) ltac:(lia)) Lb Lc D1 D2 E12) as [DG [GL GR]].
+                s b c (gap_lt _ _ _ (hs_pos k Hk) Lb) (gap_lt _ _ _ (hs_pos (S k) ltac:(lia)) Lc) D1 D2 E12) as [DG [GL GR]].
     change (run_curve (S (S m)) k s) with (glue (step_solution d p (ks k) s (pt k)) (run_curve (S m) (S k) b) s b c).
     split; [exact DG|]. intros [|j] J.
     + rewrite Nat.add_0_r. change (run_end 0 k s) with s. rewrite GL; [apply step_solution_start|].
@@ -442,7 +469,7 @@ Proof. apply run_curve_points_le, Nat.le_refl. Qed.
 
 Theorem run_curve_deriv t0 : (0 < n)%nat -> ode_solution (poly_field p) t0 (run_end n 0 t0) (run_curve n 0 t0).
 Proof.
-  intros N. assert (E : n = S (n - 1)) by lia. rewrite E.
+  intros N. assert (En : n = S (n - 1)) by lia. rewrite En.
   exact (fst (run_curve_ode (n - 1) 0 t0 ltac:(lia))).
 Defined.
 End Run.

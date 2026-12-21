@@ -1,7 +1,7 @@
 (* Solutions of ordinary differential equations y' = F(y) for a right-hand side
    F : E -> E, with time in a normed algebra K acting on the normed space E (real time on an
-   interval as the main instance), and the polynomial right-hand sides on R^d used by
-   the solver. *)
+   interval as the main instance), and the polynomial right-hand sides on E^d for a
+   normed algebra E used by the solver. *)
 From Stdlib Require Import QArith Arith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass Classes.CRelationClasses.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.

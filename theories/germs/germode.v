@@ -9,7 +9,7 @@ From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import polyivp algebra archimedean combinatorics tuple multiindex indexset hurwitz.
 Require Import normedspace normedalgebra germ germeval psderivative seriesproduct taylorseries.
 Require Import liederiv formalsolution formalbound hurwitzivp hurwitzcomp germcomp.
-Require Import qpower realpowers derivative seriesproduct clamp germops.
+Require Import qpower realpowers derivative seriesproduct intervalproj germops.
 
 Local Open Scope algebra_scope.
 
@@ -162,17 +162,17 @@ End Ball.
 
 Lemma Yhalf i (Hi : (i < d)%nat) t :
   in_half_radius (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
-    (time_point (K := R) (sclamp (inject_Q tmax) t)).
+    (time_point (K := R) (sym_proj (inject_Q tmax) t)).
 Proof.
   apply (in_half_radius_time (K := R)). simpl germ_radius.
-  apply (le_trans _ _ _ (sclamp_abs _ (inject_Q_nonneg _ tmax_nonneg) t)). apply le_refl.
+  apply (le_trans _ _ _ (sym_proj_abs _ (inject_Q_nonneg _ tmax_nonneg) t)). apply le_refl.
 Qed.
 
 (* the solution: y_i(t) for |t| <= T, extended constantly outside *)
 Definition Yv (i : nat) (t : R) : E :=
   match lt_dec i d with
   | left Hi => germ_eval (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
-                 (time_point (K := R) (sclamp (inject_Q tmax) t)) (Yhalf i Hi t)
+                 (time_point (K := R) (sym_proj (inject_Q tmax) t)) (Yhalf i Hi t)
   | right _ => vzero
   end.
 
@@ -183,25 +183,25 @@ Proof. intros Hi. unfold Ypt. destruct (seq_to_tuple _ d) as [y Hy]. apply Hy, H
 
 Local Abbreviation Tm := (inject_Q tmax : R).
 
-Lemma sclamp_tmax t : in_interval (- Tm) Tm t -> sclamp Tm t == t.
-Proof. intros It. apply sclamp_id, It. Qed.
+Lemma sym_proj_tmax t : in_interval (- Tm) Tm t -> sym_proj Tm t == t.
+Proof. intros It. apply sym_proj_id, It. Qed.
 
-Lemma abs_sclamp_tmax t : abs (sclamp Tm t) <= inject_Q (Qmake 1 2 * rad_t).
-Proof. rewrite <- (iq_eq _ _ tmax_eq). apply (sclamp_abs _ (inject_Q_nonneg _ tmax_nonneg) t). Qed.
+Lemma abs_sym_proj_tmax t : abs (sym_proj Tm t) <= inject_Q (Qmake 1 2 * rad_t).
+Proof. rewrite <- (iq_eq _ _ tmax_eq). apply (sym_proj_abs _ (inject_Q_nonneg _ tmax_nonneg) t). Qed.
 
 Lemma y_geo_at i (Hi : (i < d)%nat) t :
-  geo_series (tterm (tau (hurwitz_var i)) (sclamp Tm t)) (inject_Q bound_y) (Qmake 1 2)
+  geo_series (tterm (tau (hurwitz_var i)) (sym_proj Tm t)) (inject_Q bound_y) (Qmake 1 2)
     (germ_eval (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
-       (time_point (K := R) (sclamp Tm t)) (Yhalf i Hi t)).
-Proof. apply time_germ_geo; [discriminate|apply Qle_refl|apply abs_sclamp_tmax]. Qed.
+       (time_point (K := R) (sym_proj Tm t)) (Yhalf i Hi t)).
+Proof. apply time_germ_geo; [discriminate|apply Qle_refl|apply abs_sym_proj_tmax]. Qed.
 
-(* on [-T, T] the clamped solution is the evaluated germ *)
+(* on [-T, T] the projected solution is the evaluated germ *)
 Lemma Ypt_ball t : `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
   tuple_nth j (Ypt t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
 Proof.
   intros Ht j Hj Hx. rewrite Ypt_nth by exact Hj. unfold Yv. destruct (lt_dec j d) as [Hj'|C]; [|contradiction].
   assert (Hj' = Hj) by apply Peano_dec.le_unique. subst Hj'.
-  apply germ_eval_time_proper, sclamp_tmax, abs_interval. exact Ht.
+  apply germ_eval_time_proper, sym_proj_tmax, abs_interval. exact Ht.
 Qed.
 
 Lemma abs_tmax t : in_interval (- Tm) Tm t -> `|t| <= inject_Q tmax.

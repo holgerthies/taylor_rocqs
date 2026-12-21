@@ -9,7 +9,7 @@ From Stdlib Require Import Psatz List Ring ZArith QArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean realpowers tuple polynomial combinatorics liederiv polyivp psderivative germeval qpower seriesproduct clamp polystep formalsolution.
+Require Import algebra archimedean realpowers tuple polynomial combinatorics liederiv polyivp psderivative germeval qpower seriesproduct intervalproj polystep formalsolution.
 Require Import normedspace normedalgebra taylorseries germ germops germode.
 Open Scope algebra_scope.
 

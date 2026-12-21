@@ -8,12 +8,12 @@
    y' = t^2 + y^2, y(0) = 0:       blow-up at 2.0031473...  (the square root of twice the
                                    first zero of the Bessel function J_{-1/4}) *)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp ball breal ballreal.
+Require Import tuple polyivp ball breal qr ballsolver ballreal.
 Import ListNotations.
 Open Scope poly_scope.
 
-Definition tan_ivp : APIVP := {| ivp_rhs := t(PConst 1%Q + vx * vx); ivp_y0 := t(0%Q) |}.
-Definition blow_ivp : APIVP := {| ivp_rhs := t(PConst 1%Q; vx * vx + vy * vy); ivp_y0 := t(0%Q; 0%Q) |}.
+Definition tan_ivp : APIVP (C := Qr) := {| ivp_rhs := t(QrConst 1%Q + vx * vx); ivp_y0 := t(0%Q) |}.
+Definition blow_ivp : APIVP (C := Qr) := {| ivp_rhs := t(QrConst 1%Q; vx * vx + vy * vy); ivp_y0 := t(0%Q; 0%Q) |}.
 
 Time Definition tan_F := Eval vm_compute in Fis (prepare tan_ivp 20).
 Definition tan_data := checked_data tan_F tan_ivp 20.

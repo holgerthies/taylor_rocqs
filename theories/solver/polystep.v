@@ -11,7 +11,7 @@ From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean realpowers tuple polynomial combinatorics polyivp.
 Require Import derivative psderivative seriesproduct formalsolution liederiv indexset maxnorm normedspace normedalgebra germ germeval formalbound polyhurwitz listsum.
-Require Import hurwitz hurwitzivp taylorseries odesolution polygerm qpower realpowers seriesproduct clamp germode germops.
+Require Import hurwitz hurwitzivp taylorseries odesolution polygerm qpower realpowers seriesproduct intervalproj germode germops.
 
 Lemma eval_tuple_rec_nth `{A_semiRing : SemiRing} {n m} (qs : @tuple n (@mpoly A m)) xs j : (j < n)%nat ->
   tuple_nth j (eval_tuple_rec qs xs) 0 == (tuple_nth j qs 0).[xs].
@@ -222,7 +222,7 @@ Lemma sol_proper t1 t2 : t1 == t2 -> sol t1 == sol t2.
 Proof.
   intros Et. apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj. rewrite !sol_nth by exact Hj.
   unfold Yv. destruct (lt_dec j (S d)) as [Hj'|]; [|reflexivity].
-  apply germ_eval_time_proper, sclamp_proper, Et.
+  apply germ_eval_time_proper, sym_proj_proper, Et.
 Qed.
 
 (* the germ F_i at x is fs_i(x) *)
@@ -349,6 +349,12 @@ Proof.
   apply (snd (poly_solution p _ _ _)). intros i Hi.
   refine (is_derivative_ext _ _ _ _ _ _ _ _ (solution_components i ltac:(lia))); intros t; reflexivity.
 Defined.
+(* in real time the Taylor terms are c_n t^n *)
+Lemma vsum_ps_sum j t N : vsum (tterm (K_act := scalar_module) (gcoeff j) t) N == vps_sum (NormedModule0 := scalar_module) (coeff j) t N.
+Proof.
+  unfold vps_sum. apply vsum_ext. intros n _. unfold tterm, coeff. symmetry. apply act_pow_vscale.
+Qed.
+
 End Solver.
 
 (* the value does not depend on the radius of the weighted norm *)
@@ -363,40 +369,41 @@ Qed.
 
 
 
-Section RealSolver.
+(* the weighted norm is the solver's computed norm poly_M_with, with the norm of E *)
+Section NormBridge.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Add Ring KRingR: (ComRingTheory (A := R)).
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Local Open Scope algebra_scope.
 
-Variables (d : nat) (p : (@mpoly R (S d))^(S d)) (y0 : R^(S d)) (rho : Q).
-Context `{rho_pos : !QPos rho}.
-
-
-
-(* over the reals the Taylor terms are c_n t^n *)
-Lemma vsum_ps_sum j t N : vsum (tterm (K_act := scalar_module) (gcoeff d p y0 j) t) N == vps_sum (NormedModule0 := scalar_module) (coeff d p y0 j) t N.
-Proof.
-  unfold vps_sum. apply vsum_ext. intros n _. unfold tterm, coeff. symmetry. apply act_pow_vscale.
-Qed.
-
-(* the weighted norm is the solver's computed norm poly_M *)
-Lemma mpoly_norm_w e w (q : @mpoly R e) : mpoly_norm e w q == poly_norm_w w q.
+Lemma mpoly_norm_with e w (q : @mpoly E e) : mpoly_norm e w q == poly_norm_with norm w q.
 Proof.
   revert q; induction e as [|e IH]; intros q; [reflexivity|].
   induction q as [|c q IHq]; [reflexivity|].
-  change (mpoly_norm e w c + w * mpoly_norm (S e) w q == poly_norm_w w c + w * poly_norm_w (d := S e) w q).
+  change (mpoly_norm e w c + w * mpoly_norm (S e) w q == poly_norm_with norm w c + w * poly_norm_with (d := S e) norm w q).
   rewrite IH, IHq. reflexivity.
 Qed.
 
-Lemma mpoly_vec_norm_w {e} w (q : (@mpoly R (S d))^e) : mpoly_vec_norm w q == poly_vec_bound_w w q.
+Lemma mpoly_vec_norm_with {d e} w (q : (@mpoly E (S d))^e) : mpoly_vec_norm w q == poly_vec_bound_with norm w q.
 Proof.
   induction e as [|e IH]; [reflexivity|].
   destruct (destruct_tuple_cons q) as [q0 [qs ->]].
-  rewrite mpoly_vec_norm_cons, poly_vec_bound_w_cons, mpoly_norm_w, IH. reflexivity.
+  rewrite mpoly_vec_norm_cons, poly_vec_bound_with_cons, mpoly_norm_with, IH. reflexivity.
 Qed.
 
-Lemma Mw_poly_M : Mw d p y0 rho == poly_M (inject_Q rho) p y0.
-Proof. unfold Mw, poly_M. rewrite mpoly_vec_norm_w. reflexivity. Qed.
-End RealSolver.
+Lemma Mw_poly_M_with d (p : (@mpoly E (S d))^(S d)) y0 rho `{!QPos rho} :
+  Mw d p y0 rho == poly_M_with norm (inject_Q rho) p y0.
+Proof. unfold Mw, poly_M_with. rewrite mpoly_vec_norm_with. reflexivity. Qed.
+
+End NormBridge.
+
+(* over the reals the norm is abs: the solver's poly_M *)
+Section RealNormBridge.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+
+Lemma Mw_poly_M d (p : (@mpoly R (S d))^(S d)) y0 rho `{!QPos rho} : Mw d p y0 rho == poly_M (inject_Q rho) p y0.
+Proof. pose proof (Mw_poly_M_with d p y0 rho) as X. exact X. Qed.
+End RealNormBridge.
