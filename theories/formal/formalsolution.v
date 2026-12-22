@@ -92,6 +92,16 @@ Fixpoint taylor_list (p : X) (n : nat) : list X :=
 Lemma taylor_list_length p n : length (taylor_list p n) = S n.
 Proof. induction n; simpl; auto. Qed.
 
+(* the list of order n + k from the list l of order n *)
+Fixpoint taylor_extend (p : X) (k : nat) (l : list X) : list X :=
+  match k with
+  | O => l
+  | S k' => let l' := taylor_extend p k' l in D (hd p l') :: l'
+  end.
+
+Lemma taylor_extend_list p n k : taylor_extend p k (taylor_list p n) = taylor_list p (k + n).
+Proof. induction k as [|k IH]; [reflexivity|]. cbn [taylor_extend Nat.add taylor_list]. rewrite IH. reflexivity. Qed.
+
 Lemma taylor_list_skipn p n N : (N <= n)%nat -> skipn (n - N) (taylor_list p n) = taylor_list p N.
 Proof.
   intros L. replace n with (N + (n - N))%nat at 2 by lia.
@@ -117,10 +127,6 @@ End TaylorList.
    the list; for any maps D and eps *)
 Definition solution_coefficients {X K} (D : X -> X) (eps : X -> K) (p : X) (n : nat) : list K :=
   rev (map eps (taylor_list D p n)).
-
-Lemma solution_coefficients_length {X K} (D : X -> X) (eps : X -> K) p n :
-  length (solution_coefficients D eps p n) = S n.
-Proof. unfold solution_coefficients. rewrite length_rev, length_map. apply taylor_list_length. Qed.
 
 Lemma solution_coefficients_nth {X K} (D : X -> X) (eps : X -> K) p n k c : (k <= n)%nat ->
   nth k (solution_coefficients D eps p n) c = eps (Nat.iter k D p).
@@ -165,13 +171,6 @@ Lemma hom_wsum {J} (l : list (J * J * nat)) g :
 Proof.
   induction l as [|[[b c] k] l IH]; simpl; [apply hom_zero|].
   rewrite hom_add, hom_ntimes, IH; reflexivity.
-Qed.
-
-(* a constant (D c = 0) has the formal solution eps(c), 0, 0, ... *)
-Lemma taylor_map_const c n : D c == 0 -> taylor_map c n == match n with O => eps c | S _ => 0 end.
-Proof.
-  intros Dc. destruct n; [reflexivity|]. unfold taylor_map.
-  rewrite Nat.iter_succ_r, Dc, iter_zero; [apply hom_zero|exact D_derivation].
 Qed.
 
 #[global] Instance taylor_map_hom : SemiRingHom taylor_map.

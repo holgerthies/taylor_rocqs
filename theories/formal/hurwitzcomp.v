@@ -200,9 +200,6 @@ Proof.
     apply msum_ext; intros b. rewrite Nat.add_0_r. reflexivity.
 Qed.
 
-Lemma ntimes_at (f : T) c n : ntimes c f n == ntimes c (f n).
-Proof. induction c as [|c IH]; [reflexivity|]. simpl. rewrite <- IH. reflexivity. Qed.
-
 End DividedPowers.
 
 Section Composition.

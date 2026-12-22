@@ -14,7 +14,6 @@ Class BallOps (Bt : Type) := {
   bt_one : Z -> Bt;
   bt_add : Z -> Bt -> Bt -> Bt;
   bt_mul : Z -> Bt -> Bt -> Bt;
-  bt_opp : Z -> Bt -> Bt;
   (* the product with a real ball *)
   bt_act : Z -> ball -> Bt -> Bt;
   (* a real ball whose upper end bounds the norm *)
@@ -24,9 +23,6 @@ Class BallOps (Bt : Type) := {
 }.
 Definition bt_rawRing {Bt} `{BallOps Bt} (w : Z) : @RawRing Bt bt_setoid :=
   {| zero := bt_zero w; one := bt_one w; add := bt_add w; mul := bt_mul w |}.
-Definition bt_rawRingWithOpp {Bt} `{BallOps Bt} (w : Z) : @RawRingWithOpp Bt _ (bt_rawRing w) :=
-  {| opp := bt_opp w |}.
-
 Section Sound.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -53,7 +49,7 @@ End Sound.
 #[global] Instance real_ball_ops : BallOps ball := {|
   bt_setoid := ball_setoid;
   bt_zero := fun _ => bzero; bt_one := bone; bt_add := fun _ => badd; bt_mul := bmul;
-  bt_opp := fun _ => bneg; bt_act := bmul; bt_norm := fun _ => babs;
+  bt_act := bmul; bt_norm := fun _ => babs;
   bt_widen := fun _ b r => B (m b) (e b + r) |}.
 
 Section RealBalls.

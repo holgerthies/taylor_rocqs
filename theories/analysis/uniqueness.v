@@ -95,12 +95,6 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-Lemma abs_le0 u : abs u <= 0 -> u == 0.
-Proof. intros U. apply abs_zero. apply le_anti_sym; auto. apply abs_nonneg. Qed.
-
-Lemma sub0_eq u v : u - v == 0 -> u == v.
-Proof. intros E. setoid_replace u with ((u - v) + v) by ring. rewrite E. ring. Qed.
-
 Section General.
 Context {E} `{NormedSpace (CR := CR) E}.
 

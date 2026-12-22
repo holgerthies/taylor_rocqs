@@ -32,12 +32,6 @@ Local Open Scope algebra_scope.
 Lemma inv2_pos : 0 <= (inv2 : R).
 Proof. apply inv_Sn_pos. Qed.
 
-Lemma abs_of_npow (x : R) n : abs (npow x n) == npow (abs x) n.
-Proof.
-  induction n as [|n IH]; simpl; [apply abs_pos, le_0_1|].
-  rewrite abs_mult, IH; reflexivity.
-Qed.
-
 Lemma npow_inject_Qpower (x : Q) n : npow (inject_Q x) n == inject_Q (x ^ Z.of_nat n).
 Proof.
   induction n as [|n IH]; [simpl; rewrite Q1; reflexivity|].
@@ -77,9 +71,6 @@ Proof.
   change (combinatorics.factorial (S n)) with ((embNat (S n) : R) * combinatorics.factorial n).
   change (fact (S n)) with (S n * fact n)%nat; rewrite IH, combinatorics.nat_mult_compat; reflexivity.
 Qed.
-
-Lemma two_nonneg : 0 <= (embNat 2 : R).
-Proof. rewrite combinatorics.ntimes_embed; apply combinatorics.ntimes_nonneg, le_0_1. Qed.
 
 Lemma npow_monotone x y n : 0 <= x -> x <= y -> npow x n <= npow (y : R) n.
 Proof. intros. induction n; simpl; [apply le_refl|]. apply mul_le_le_compat_pos; auto. apply npow_pos; auto. Qed.

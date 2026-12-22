@@ -37,12 +37,6 @@ Fixpoint act_mono (d : nat) (f : nat -> K) : multi_index d -> E -> E :=
   | S d' => fun a y => act_pow (f 0%nat) (fst a) (act_mono d' (fun i => f (S i)) (snd a) y)
   end.
 
-Lemma act_mono_proper d (f : nat -> K) (b : multi_index d) y y' : y == y' -> act_mono d f b y == act_mono d f b y'.
-Proof.
-  revert f; induction d as [|d IH]; intros f Ey; simpl; [exact Ey|].
-  apply act_pow_proper, IH, Ey.
-Qed.
-
 Lemma act_mono_zero d (f : nat -> K) y : act_mono d f (mi0 d) y == y.
 Proof. revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|]. apply IH. Qed.
 

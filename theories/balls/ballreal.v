@@ -59,14 +59,14 @@ Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data 
 Definition small w (b : ball) n :=
   Qle_bool (Qmake (e b) (Z.to_pos (Z.shiftl 1 w))) (2 ^ (n - 2)).
 
-(* the run at the first precision w, w doubled at most fuel times, after which all
-   radii are <= 2^(n-2) *)
+(* the run at the first precision w, w raised by the factor 3/2 at most fuel times as
+   in raise_prec, after which all radii are <= 2^(n-2) *)
 Fixpoint approx ss (n w : Z) (fuel : nat) : option (Z * ball^(S d)) :=
   match brun (Bt := ball) D w (order Nmax w) ss with
   | Some r =>
     if forallb (fun b => small w b n) (proj1_sig r) then Some (w, r)
-    else match fuel with O => None | S f => approx ss n (2 * w) f end
-  | None => match fuel with O => None | S f => approx ss n (2 * w) f end
+    else match fuel with O => None | S f => approx ss n (3 * w / 2) f end
+  | None => match fuel with O => None | S f => approx ss n (3 * w / 2) f end
   end.
 
 Lemma approx_spec ss n fuel : forall w w' r, (0 <= w)%Z -> approx ss n w fuel = Some (w', r) ->
@@ -74,7 +74,7 @@ Lemma approx_spec ss n fuel : forall w w' r, (0 <= w)%Z -> approx ss n w fuel = 
 Proof.
   induction fuel as [|f IH]; intros w w' r W E; cbn [approx] in E;
     destruct (brun (Bt := ball) D w (order Nmax w) ss) as [r'|] eqn:R; try destruct forallb;
-    try discriminate; try (injection E as <- <-; auto); apply (IH (2 * w)%Z); auto; lia.
+    try discriminate; try (injection E as <- <-; auto); apply (IH (3 * w / 2)%Z); auto; apply Z.div_pos; lia.
 Qed.
 End Runs.
 
@@ -84,23 +84,12 @@ Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data 
 
 (* the framework runs over the ball reals BR *)
 Definition pA : (@mpoly BR (S d))^(S d) := pE (E := BR) d ivp.(ivp_rhs).
-Definition y0A : BR^(S d) := start D.
 
-Lemma encl_D w (w0 : (0 <= w)%Z) :
-  encl (CR := BRealConstructive) d pA Nmax w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d D.(Fis)).
-Proof. rewrite (Fis_ok D). apply enclosure_data; auto. Qed.
-
-Lemma y0_inb w (w0 : (0 <= w)%Z) : trel (inb w) y0A (ball_y0 D w).
+(* for a rational start, start D is the initial value of the IVP *)
+Lemma start_rational : start D = rational_start ivp ->
+  forall i, (i < S d)%nat -> tuple_nth i (start D) 0 == inject_Q (qr (tuple_nth i ivp.(ivp_y0) (mkQr 0))).
 Proof.
-  intros i Hi a b. unfold y0A, ball_y0.
-  rewrite (tuple_map_nth _ _ _ _ czero), (tuple_nth_indep _ i a czero); auto. exact (real_approx_sound w w0 _).
-Qed.
-
-(* for a rational start, y0A is the initial value of the IVP *)
-Lemma y0A_rational : start D = rational_start ivp ->
-  forall i, (i < S d)%nat -> tuple_nth i y0A 0 == inject_Q (qr (tuple_nth i ivp.(ivp_y0) (mkQr 0))).
-Proof.
-  intros E i Hi. unfold y0A, rational_start in *. rewrite E.
+  intros E i Hi. unfold rational_start in *. rewrite E.
   rewrite (tuple_nth_indep _ i 0 (c_val (mkQr 0))) by auto.
   rewrite (tuple_map_nth c_val _ _ _ (mkQr 0)); auto. reflexivity.
 Qed.
@@ -110,14 +99,14 @@ Lemma wp0 : (0 <= Z.of_nat wp)%Z. Proof. lia. Qed.
 (* the framework trajectory after the steps ss; the run at precision wp supplies the proofs
    that the steps are inside the domain of the framework solution *)
 Definition z : BR^(S d) :=
-  exact_run (CR := BRealConstructive) d pA Nmax (Z.of_nat wp) wp0 _ _ (order Nmax (Z.of_nat wp)) (order_le _ _) (encl_D (Z.of_nat wp) wp0) ss y0A (ball_y0 D (Z.of_nat wp)) (y0_inb (Z.of_nat wp) wp0).
+  exact_run (CR := BRealConstructive) d pA Nmax (Z.of_nat wp) wp0 _ _ (order Nmax (Z.of_nat wp)) (order_le _ _) (encl_D D (Z.of_nat wp) wp0) ss (start D) (ball_y0 D (Z.of_nat wp)) (y0_inb D (Z.of_nat wp) wp0).
 
 Lemma z_inb w N r : (0 <= w)%Z -> (N <= Nmax)%nat -> brun (Bt := ball) D (Z.of_nat wp) (order Nmax (Z.of_nat wp)) ss <> None ->
   brun (Bt := ball) D w N ss = Some r -> trel (inb w) z r.
 Proof.
-  intros W HN Hc E.
-  apply (run_sound d pA Nmax (Z.of_nat wp) wp0 _ _ (order Nmax (Z.of_nat wp)) (order_le _ _) (encl_D (Z.of_nat wp) wp0) w W _ _ N HN (encl_D w W)
-           ss y0A _ (y0_inb (Z.of_nat wp) wp0) _ r (y0_inb w W)); auto.
+  intros W HN Hc E. rewrite (brun_run _ _ _ _ (order_le _ _)) in Hc. rewrite (brun_run _ _ _ _ HN) in E.
+  exact (run_sound (CR := BRealConstructive) (Bt := ball) d pA Nmax (Z.of_nat wp) wp0 _ _ (order Nmax (Z.of_nat wp)) (order_le _ _) (encl_D D (Z.of_nat wp) wp0) w W _ _ N HN (encl_D D w W)
+           ss (start D) _ (y0_inb D (Z.of_nat wp) wp0) _ r (y0_inb D w W) Hc E).
 Qed.
 
 Definition zi i := tuple_nth i z (inject_Q 0).
@@ -126,7 +115,7 @@ Definition zi i := tuple_nth i z (inject_Q 0).
    all radii are <= 2^(w-k-2) (approx), rounded to precision k; if there is none, a ball
    of the framework value itself *)
 Definition point_ball i (k : nat) : ball :=
-  match approx D ss (- Z.of_nat k) (Z.max 16 (20 + Z.of_nat k)) 6 with
+  match approx D ss (- Z.of_nat k) (20 + Z.of_nat k) 10 with
   | Some (w, r) => let b := tuple_nth i r bzero in
     if Z.leb (Z.of_nat k) w && Z.leb 0 (e b) && Z.leb (e b) (Z.shiftl 1 (w - Z.of_nat k))
     then round (Z.to_nat (w - Z.of_nat k)) b else ofC_ball (toC (zi i)) k
@@ -145,10 +134,10 @@ Lemma point_ball_in i (Hi : (i < S d)%nat) (Hc : brun (Bt := ball) D (Z.of_nat w
   contains (toC (zi i)) (point_ball i).
 Proof.
   intros k. unfold point_ball.
-  destruct (approx D ss (- Z.of_nat k) (Z.max 16 (20 + Z.of_nat k)) 6) as [[w r]|] eqn:A; [|apply ofC_in].
+  destruct (approx D ss (- Z.of_nat k) (20 + Z.of_nat k) 10) as [[w r]|] eqn:A; [|apply ofC_in].
   destruct (Z.leb_spec (Z.of_nat k) w) as [K|]; cbn [andb]; [|apply ofC_in].
   destruct (Z.leb 0 (e (tuple_nth i r bzero))), (Z.leb (e (tuple_nth i r bzero)) _); cbn [andb]; try apply ofC_in.
-  destruct (approx_spec D ss (- Z.of_nat k) 6 (Z.max 16 (20 + Z.of_nat k)) w r (ltac:(lia)) A) as [W R].
+  destruct (approx_spec D ss (- Z.of_nat k) 10 (20 + Z.of_nat k) w r (ltac:(lia)) A) as [W R].
   pose proof (z_inb w (order Nmax w) r W (ltac:(unfold order; lia)) Hc R i Hi (inject_Q 0) bzero) as N. apply inb_toC in N.
   apply inb_round. rewrite Nat2Z.inj_add, Z2Nat.id by lia. replace (Z.of_nat k + (w - Z.of_nat k))%Z with w by lia.
   exact N.
@@ -204,13 +193,6 @@ Definition trajectory {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_dat
 Definition endpoint {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) (k : nat) (wmax : Z)
   : Q * list BReal :=
   let '(w, ss) := choose_steps D T k wmax in (time ss, map (point D (Z.to_nat w) ss) (List.seq 0 (S d))).
-
-(* the data from derivative polynomials F computed beforehand with
-     Definition F := Eval vm_compute in Fis (prepare ivp Nmax).
-   the VM checks that F is the result of prepare *)
-Abbreviation checked_data F ivp Nmax :=
-  (@Build_ivp_data Qr _ _ _ BR _ ivp Nmax F (@eq_refl _ F <: F = @Fis Qr Qr_setoid Qr_rawRing Qr_rawRingWithOpp BR _ ivp Nmax
-     (@prepare Qr Qr_setoid Qr_rawRing Qr_rawRingWithOpp BR (@real_coeff_val BRealConstructive) _ ivp Nmax)) (rational_start ivp)).
 
 (* a run reaches time T: it takes a step, and its steps add up to at least T.  Checked by
    vm_compute as reaches T (snd (choose_steps D T k wmax)) = true, which runs choose_steps once *)

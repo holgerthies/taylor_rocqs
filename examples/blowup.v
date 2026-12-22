@@ -14,11 +14,9 @@ Import ListNotations.
 
 Open Scope poly_scope.
 Definition tan_ivp : APIVP (C := Qr) := {| ivp_rhs := t(QrConst 1%Q + vx * vx); ivp_y0 := t(0%Q) |}.
-Definition tan_F := Eval vm_compute in Fis (prepare tan_ivp 12).
-Definition tan_data := checked_data tan_F tan_ivp 12.
+Definition tan_data := prepare (E := BR) tan_ivp 12.
 Definition blow_ivp : APIVP (C := Qr) := {| ivp_rhs := t(QrConst 1%Q; vx * vx + vy * vy); ivp_y0 := t(0%Q; 0%Q) |}.
-Definition blow_F := Eval vm_compute in Fis (prepare blow_ivp 12).
-Definition blow_data := checked_data blow_F blow_ivp 12.
+Definition blow_data := prepare (E := BR) blow_ivp 12.
 Close Scope poly_scope.
 
 (* the runs, with at most 5000 steps and precision at most 28 bits, take at least one
@@ -26,11 +24,11 @@ Close Scope poly_scope.
    match trajectory_correct without unfolding *)
 Lemma blow_reaches : (0 < length (snd (choose_steps blow_data (2 # 1) 5000 28)))%nat /\
   (2 # 1 <= time (snd (choose_steps blow_data (2 # 1) 5000 28)))%Q.
-Proof. apply reaches_spec. vm_compute. reflexivity. Qed.
+Proof. apply reaches_spec. vm_cast_no_check (eq_refl true). Qed.
 
 Lemma tan_reaches : (0 < length (snd (choose_steps tan_data (157 # 100) 5000 28)))%nat /\
   (157 # 100 <= time (snd (choose_steps tan_data (157 # 100) 5000 28)))%Q.
-Proof. apply reaches_spec. vm_compute. reflexivity. Qed.
+Proof. apply reaches_spec. vm_cast_no_check (eq_refl true). Qed.
 
 Section Blowup.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -66,7 +64,7 @@ Proof.
   apply (ivp_solution_change _ (fun x => t(1 + x\_0 * x\_0)) _ _ 0 _ (inject_Q (157 # 100))) in X.
   2: { intros z. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. destruct i as [|i]; [|lia].
        rewrite poly_field_nth by lia. apply tan_rhs. }
-  2: { apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite (y0A_rational tan_data eq_refl) by lia.
+  2: { apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite (start_rational tan_data eq_refl) by lia.
        destruct i as [|i]; [|lia]. apply Q0. }
   2: { apply archimedean.Qle, T. }
   exists (fun t => (x t)\_0). destruct X as [X0 DX]. split.
@@ -84,7 +82,7 @@ Proof.
   exists x. refine (ivp_solution_change _ _ _ _ _ _ _ _ _ _ _ X).
   - intros z. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite poly_field_nth by lia.
     destruct i as [|[|i]]; [apply blow_rhs_0|apply blow_rhs_1|lia].
-  - apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite (y0A_rational blow_data eq_refl) by lia.
+  - apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite (start_rational blow_data eq_refl) by lia.
     destruct i as [|[|i]]; [apply Q0|apply Q0|lia].
   - apply archimedean.Qle, T.
 Qed.

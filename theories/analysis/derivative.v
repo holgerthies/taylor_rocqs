@@ -160,10 +160,6 @@ Proof.
     solve [apply (le_trans _ _ _ A1); auto|apply (le_trans _ b'); auto].
 Qed.
 
-Lemma is_derivative_vadd_const (c : E) (f f' : R -> E) a b :
-  is_derivative f f' a b -> is_derivative (fun t => vadd c (f t)) f' a b.
-Proof. exact (is_derivative_on_vadd_const _ c f f'). Defined.
-
 (* f and f' may be changed on [a, b] *)
 Lemma is_derivative_ext_on (f f' g g' : R -> E) a b : (forall x, in_interval a b x -> f x == g x) ->
   (forall x, in_interval a b x -> f' x == g' x) -> is_derivative f f' a b -> is_derivative g g' a b.

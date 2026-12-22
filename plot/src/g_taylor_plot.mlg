@@ -1,0 +1,135 @@
+(* plot c              draws the points c in a window
+   plot c to "name"    writes the picture to name.png
+
+   c : list (list Z) is evaluated by vm_compute (its format is described in plotting.v),
+   written to a temporary file and drawn by plot/plot.py.  The script draws the window in
+   a process of its own, so Rocq does not wait for it.  SetPlotPython "path" sets the
+   python3 to use.
+
+   plot_fast c, plot_fast c to "name"
+   do the same, but c is extracted to OCaml, compiled with ocamlfind and run, instead of
+   evaluated by vm_compute *)
+
+DECLARE PLUGIN "taylor_plot.plugin"
+
+{
+open Ltac_plugin
+open Stdarg
+
+let python = ref "python3"
+
+let error s = CErrors.user_err (Pp.str ("plot: " ^ s))
+
+(* plot/plot.py in the first directory upwards from the current one that contains it *)
+let script () =
+  let rec up d =
+    let f = Filename.concat d "plot/plot.py" in
+    if Sys.file_exists f then f
+    else let d' = Filename.dirname d in
+      if d' = d then error "plot/plot.py not found in the directories above the current one" else up d' in
+  up (Sys.getcwd ())
+
+(* closed terms in constructor form: constructor number and arguments *)
+let construct sigma c =
+  let h, args = EConstr.decompose_app sigma c in
+  match EConstr.kind sigma h with
+  | Constr.Construct ((_, i), _) -> i, args
+  | _ -> error "the points do not evaluate to a list of integers"
+
+let rec to_list sigma c =
+  match construct sigma c with
+  | 2, [| _; x; l |] -> x :: to_list sigma l
+  | _ -> []
+
+(* the binary digits of a positive: xI = 1, xO = 2, xH = 3 *)
+let digits sigma c =
+  let rec go c acc = match construct sigma c with
+    | 1, [| c |] -> go c ("1" :: acc)
+    | 2, [| c |] -> go c ("0" :: acc)
+    | _ -> "1" :: acc in
+  String.concat "" (go c [])
+
+let integer sigma c = match construct sigma c with
+  | 2, [| p |] -> digits sigma p
+  | 3, [| p |] -> "-" ^ digits sigma p
+  | _ -> "0"
+
+let read_all f =
+  let ic = open_in f in
+  let s = really_input_string ic (in_channel_length ic) in
+  close_in ic; s
+
+(* run a command; its standard error goes to a file *)
+let run what args redirect =
+  let err = Filename.temp_file "taylor" ".err" in
+  let r = Sys.command (String.concat " " (List.map Filename.quote args) ^ redirect ^ " 2> " ^ Filename.quote err) in
+  let msg = read_all err in
+  Sys.remove err;
+  if r <> 0 then error (what ^ " failed:\n" ^ msg);
+  msg
+
+let write f s = let oc = open_out f in output_string oc s; close_out oc
+
+(* draw the points in the file data, which is removed *)
+let draw script data out =
+  let args = !python :: script :: data :: (match out with None -> [] | Some f -> ["-o"; f ^ ".png"]) in
+  let clean () = if Sys.file_exists data then Sys.remove data in
+  let msg = try run "plot.py" args "" with e -> let e = Exninfo.capture e in clean (); Exninfo.iraise e in
+  if out <> None then clean ();
+  if msg <> "" then Feedback.msg_notice (Pp.str ("plot: " ^ String.trim msg))
+
+(* the points by vm_compute *)
+let points_vm env sigma c data =
+  let v = Vnorm.cbv_vm env sigma c (Retyping.get_type_of env sigma c) in
+  let rows = List.map (fun row -> String.concat " " (List.map (integer sigma) (to_list sigma row))) (to_list sigma v) in
+  write data (String.concat "\n" rows ^ "\n")
+
+(* the points by extraction.  The term is declared as a constant, which is removed again *)
+let main = {|
+let bin x = (if Z.sign x < 0 then "-" else "") ^ Z.format "%b" (Z.abs x)
+let () = List.iter (fun row -> print_endline (String.concat " " (List.map bin row))) Points.taylor_plot_points
+|}
+
+let extract env sigma c file =
+  let id = Names.Id.of_string "taylor_plot_points" in
+  Vernacstate.System.protect (fun () ->
+    let info = Declare.Info.make () and cinfo = Declare.CInfo.make ~name:id ~typ:None () in
+    let _ = Flags.silently (fun () -> Declare.declare_definition ~info ~cinfo ~opaque:false ~body:c sigma) () in
+    CWarnings.with_warn "-extraction" (fun () ->
+      Flags.silently (fun () -> Extraction_plugin.Extract_env.full_extraction ~opaque_access:Library.indirect_accessor
+        (Some file) [Libnames.qualid_of_ident id]) ()) ()) ()
+
+let points_ocaml env sigma c data =
+  if not (Names.Id.Set.is_empty (Termops.global_vars_set env sigma c)) then error "plot_fast needs a term without local variables";
+  let dir = Filename.temp_file "taylor" "" in
+  Sys.remove dir; Unix.mkdir dir 0o700;
+  let file f = Filename.concat dir f in
+  let clean () = Array.iter (fun f -> Sys.remove (file f)) (Sys.readdir dir); Unix.rmdir dir in
+  (try
+    extract env sigma c (file "points");
+    write (file "main.ml") main;
+    let _ = run "ocamlfind" (["ocamlfind"; "ocamlopt"; "-package"; "zarith"; "-linkpkg"; "-inline"; "200"; "-w"; "-a"; "-I"; dir] @
+      List.map file ["points.mli"; "points.ml"; "main.ml"] @ ["-o"; file "main"]) "" in
+    let _ = run "the extracted program" [file "main"] (" > " ^ Filename.quote data) in ()
+  with e -> let e = Exninfo.capture e in clean (); Exninfo.iraise e);
+  clean ()
+
+let plot points c out = Proofview.Goal.enter (fun gl ->
+  let env = Proofview.Goal.env gl and sigma = Proofview.Goal.sigma gl in
+  let script = script () in
+  let data = Filename.temp_file "taylor" ".plot" in
+  (try points env sigma c data with e -> let e = Exninfo.capture e in Sys.remove data; Exninfo.iraise e);
+  draw script data out;
+  Proofview.tclUNIT ())
+}
+
+VERNAC COMMAND EXTEND SetPlotPython CLASSIFIED AS SIDEFF
+| [ "SetPlotPython" string(p) ] -> { python := p }
+END
+
+TACTIC EXTEND taylor_plot
+| [ "plot" constr(c) "to" string(f) ] -> { plot points_vm c (Some f) }
+| [ "plot" constr(c) ] -> { plot points_vm c None }
+| [ "plot_fast" constr(c) "to" string(f) ] -> { plot points_ocaml c (Some f) }
+| [ "plot_fast" constr(c) ] -> { plot points_ocaml c None }
+END

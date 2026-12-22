@@ -146,9 +146,6 @@ Proof. apply req_iff, CR_of_Q_mult. Qed.
 Lemma Qneg x : inject_Q (- x)%Q == (- inject_Q x : A).
 Proof. apply req_iff, CR_of_Q_opp. Qed.
 
-Lemma Qinj x y : inject_Q x == (inject_Q y : A) -> (x == y)%Q.
-Proof. intros E. apply req_iff in E. apply (eq_inject_Q (R := R)). exact E. Qed.
-
 Lemma Qle x y : (x <= y)%Q -> inject_Q x <= (inject_Q y : A).
 Proof. apply CR_of_Q_le. Qed.
 
@@ -186,9 +183,6 @@ Proof.
     rewrite CRopp_0 in H2. split; auto.
   - rewrite H. apply CRabs_right. apply CRle_refl.
 Qed.
-
-Lemma distinct_0_1 : ~ ((0 : A) == 1).
-Proof. intros H. apply req_iff in H. apply eq_inject_Q in H. lra. Qed.
 
 Lemma le_plus_compat (x y z : A) : x <= y -> x + z <= y + z.
 Proof. apply CRplus_le_compat_r. Qed.
@@ -388,20 +382,6 @@ Proof.
   simpl.
   ring.
 Qed.
-
-Lemma char0 : forall n, not ((ntimes (S n) (1 : A)) == 0).
-Proof.
-  intros.
-  induction n;simpl;intros Hn.
-  apply distinct_0_1;rewrite <-Hn; ring.
-  contradict IHn.
-  enough (ntimes (S n) 1 <= 0)by (apply le_anti_sym;auto;apply le_0_n).
-  rewrite <- Hn.
-  setoid_replace (ntimes (S n) 1) with (0 + ntimes (S n) 1) at 1 by ring.
-  apply le_plus_compat.
-  apply le_0_1.
-Defined.
-
 
 Lemma npow_pos : forall (x : A) n, (0 <= x) -> 0 <= npow x n.
 Proof.

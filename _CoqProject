@@ -55,6 +55,7 @@ theories/analysis/uniqueness.v
 theories/solver/odecorrect.v
 theories/balls/reach.v
 theories/balls/complexreach.v
+theories/balls/ballrun.v
 
 # The files in examples/ are compiled separately: the benchmarks take a long
 # time, and examples/plot.v starts the plotting script.  See the README.

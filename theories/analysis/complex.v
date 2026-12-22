@@ -70,9 +70,6 @@ Proof. unfold minus. rewrite <- (abs_opp b). apply abs_triangle. Qed.
 (* the l1 norm *)
 Definition cnorm (x : cx) : R := abs (re x) + abs (im x).
 
-Lemma cnorm_nonneg x : 0 <= cnorm x.
-Proof. unfold cnorm. setoid_replace (0 : R) with (0 + 0 : R) by ring. apply le_le_plus_le; apply abs_nonneg. Qed.
-
 #[global] Instance cx_normed_space : NormedSpace cx.
 Proof.
   refine {| norm := cnorm |}.

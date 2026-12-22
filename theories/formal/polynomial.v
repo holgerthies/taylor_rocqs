@@ -111,15 +111,6 @@ Context `{A_semiRing : SemiRing}.
 
 Add Ring ARing: ComSemiRingTheory.
 
-
-Fixpoint eval_poly_rec (a : poly) (x : A) (n : nat) :=
-  match n with
-  | 0 => 0
-  | (S n') => last a 0  * (npow x n') + eval_poly_rec (removelast a) x n'
-  end.
-
-Definition eval_poly2 a x := eval_poly_rec a x (length a).
-
 Lemma sum_polyf_spec p1 p2 x: eval_poly (sum_polyf p1 p2) x == eval_poly p1 x + eval_poly p2 x.
 Proof.
   revert p2.
@@ -932,23 +923,10 @@ Section Composition.
 
 Context `{R_semiRing : SemiRing }.
 
-Definition to_poly_poly (p : @poly A) : (@poly (@poly A)).
-Proof.
-  induction p.
-  apply [].
-  apply ([a] :: IHp).
-Defined.
 (* Instance poly_setoid : Setoid (@poly A). *)
 (* Proof. apply list_A_setoid. Defined. *)
 (* Instance ppoly_setoid : Setoid (@poly (@poly A)). *)
 (* Proof. apply list_A_setoid. Defined. *)
-
-
-Definition composition (p1 p2 : @poly A) : @poly A.
-Proof.
-  pose proof (to_poly_poly p1).
-  apply (eval_poly X p2).
-Defined.
 
 End Composition.  
 
@@ -1121,12 +1099,6 @@ Proof.
 Defined.
 
 Add Ring RRing: ComSemiRingTheory.
-
-Lemma proj1_sig_tuple_cons {R n} (a : R) (x : @tuple n R): proj1_sig (tuple_cons a x) = a :: proj1_sig x.
-Proof.
-  destruct x.
-  simpl;auto.
-Qed.
 
 Lemma const_to_mpoly_zero n : (const_to_mpoly n 0) == 0.
 Proof.

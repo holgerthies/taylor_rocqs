@@ -1,0 +1,3 @@
+-R ../theories TR
+-R ../plot TRPlot
+-I ../plot/src

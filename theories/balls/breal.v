@@ -423,8 +423,6 @@ Proof.
   rewrite T. pose proof (Qle_refl (1 # pw k)). 
   assert (QArith_base.Qle 0 (1 # pw k)) by (unfold QArith_base.Qle; simpl; lia). lra.
 Qed.
-Definition cofC (c : RQ) : BReal := mkB _ (ofC_e c) c (ofC_in c).
-
 End MoreOps.
 
 (* toC is a homomorphism *)
@@ -440,8 +438,6 @@ Lemma toC_opp x : toC (copp x) == - toC x.  Proof. apply toC_mkB. Qed.
 Lemma toC_mul x y : toC (cmul x y) == toC x * toC y. Proof. apply toC_mkB. Qed.
 Lemma toC_abs x : toC (cabs x) == abs (toC x). Proof. apply toC_mkB. Qed.
 Lemma toC_half x : toC (chalf x) == toC x * inject_Q (1 # 2). Proof. apply toC_mkB. Qed.
-Lemma toC_ofC c : toC (cofC c) == c.        Proof. apply toC_mkB. Qed.
-
 Lemma toC_max x y : toC (cmax x y) == (toC x + toC y + abs (toC y - toC x)) * inject_Q (1 # 2).
 Proof. unfold cmax. rewrite toC_half, !toC_add, toC_abs, toC_add, toC_opp. reflexivity. Qed.
 

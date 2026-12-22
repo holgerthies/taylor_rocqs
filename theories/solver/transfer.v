@@ -204,7 +204,7 @@ Hypothesis Rsc : forall k x y, R x y -> R (sc1 k x) (sc2 k y).
 Lemma taylor_coeffs_with_rel d (l : list (@mpoly X (S d))) l' y y' :
   Forall2 (mrel R (S d)) l l' -> trel R y y' -> Forall2 R (taylor_coeffs_with sc1 l y) (taylor_coeffs_with sc2 l' y').
 Proof.
-  intros F Hy. unfold taylor_coeffs_with.
+  intros F Hy. unfold taylor_coeffs_with, rev'. rewrite <- !rev_alt.
   assert (Ev : Forall2 R (map (fun q => eval_tuple q y) l) (map (fun q => eval_tuple q y') l')).
   { induction F; cbn [map]; constructor; auto. apply (eval_tuple_rel R R0 R1 Radd Rmul); auto. }
   assert (Rv : forall a b, Forall2 R a b -> Forall2 R (rev a) (rev b)).
@@ -285,7 +285,7 @@ Qed.
 Lemma taylor_coeffs_rel d (l : list (@mpoly X (S d))) l' y y' :
   Forall2 (mrel R (S d)) l l' -> trel R y y' -> Forall2 R (taylor_coeffs l y) (taylor_coeffs l' y').
 Proof.
-  intros F Hy. unfold taylor_coeffs, taylor_coeffs_with.
+  intros F Hy. unfold taylor_coeffs, taylor_coeffs_with, rev'. rewrite <- !rev_alt.
   assert (Ev : Forall2 R (map (fun q => eval_tuple q y) l) (map (fun q => eval_tuple q y') l')).
   { induction F; cbn [map]; constructor; auto. apply (eval_tuple_rel R R0 R1 Radd Rmul); auto. }
   assert (Rv : forall a b, Forall2 R a b -> Forall2 R (rev a) (rev b)).

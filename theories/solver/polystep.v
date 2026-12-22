@@ -313,11 +313,6 @@ Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- rad) rad t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
 Proof. intros Hj It. apply sol_series, rad_interval, It; exact Hj. Qed.
 
-(* truncation error: with |t| Rc <= th and 2 th <= 1 the first N terms are within 2 rho th^N *)
-Lemma solution_tail_nth t (Ht : abs t <= rad) (th : R) N j : (j < S d)%nat -> 0 <= th -> (1 + 1) * th <= 1 ->
-  abs t * Rc <= th -> `|vsub (tuple_nth j (sol t) vzero) (vsum (tterm (K_act := scalar_module) (gcoeff j) t) N)| <= (1 + 1) * inject_Q rho * npow th N.
-Proof. intros Hj. apply (step_tail (Time := R) sol sol_ball t th N j Hj). exact (le_trans _ _ _ Ht rad_tmax). Qed.
-
 Lemma gcoeff_zero j : (j < S d)%nat -> gcoeff j 0 == 0.
 Proof. intros Hj. unfold gcoeff. simpl Nat.iter. rewrite poly_comp1_eval, vec0_nth. reflexivity. Qed.
 

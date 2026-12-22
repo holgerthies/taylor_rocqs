@@ -102,7 +102,7 @@ Qed.
 
 (* the Taylor coefficients sc k (q_k(y)) of a list q_n, ..., q_0 of polynomials *)
 Definition taylor_coeffs_with (sc : nat -> A -> A) {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
-  scale_coeffs sc 0 (rev (map (fun q => eval_tuple q y) l)).
+  scale_coeffs sc 0 (rev' (map (fun q => eval_tuple q y) l)).
 
 (* their Horner evaluation at t, where t acts on the coefficients by act *)
 Definition taylor_value_with {K : Type} (act : K -> A -> A) (sc : nat -> A -> A) {d}
@@ -110,12 +110,12 @@ Definition taylor_value_with {K : Type} (act : K -> A -> A) (sc : nat -> A -> A)
   eval_poly_act act (taylor_coeffs_with sc l y) t.
 
 Lemma taylor_coeffs_with_length sc {d} (l : list (@mpoly A (S d))) y : length (taylor_coeffs_with sc l y) = length l.
-Proof. unfold taylor_coeffs_with. rewrite scale_coeffs_length, length_rev, length_map. reflexivity. Qed.
+Proof. unfold taylor_coeffs_with, rev'. rewrite <- rev_alt, scale_coeffs_length, length_rev, length_map. reflexivity. Qed.
 
 Lemma taylor_coeffs_with_nth sc {d} (l : list (@mpoly A (S d))) y k :
   (k < length l)%nat -> nth k (taylor_coeffs_with sc l y) 0 = sc k ((nth k (rev l) 0).[y]).
 Proof.
-  intros Hk. unfold taylor_coeffs_with.
+  intros Hk. unfold taylor_coeffs_with, rev'. rewrite <- rev_alt.
   rewrite scale_coeffs_nth by (rewrite length_rev, length_map; exact Hk).
   rewrite <- map_rev, (nth_indep _ _ ((fun q => eval_tuple q y) 0)) by (rewrite length_map, length_rev; exact Hk).
   rewrite (map_nth (fun q => eval_tuple q y)). reflexivity.
@@ -175,6 +175,26 @@ Fixpoint inv_fact (n : nat) :=
 Definition taylor_lists {d} (f : (@mpoly A (S d))^(S d)) n :=
   proj1_sig (seq_to_tuple (def := 0) (fun i => taylor_list (poly_lie_deriv f) (poly_comp1 i) n) (S d)).
 
+Lemma taylor_lists_nth {d} (f : (@mpoly A (S d))^(S d)) n i : (i < S d)%nat ->
+  tuple_nth i (taylor_lists f n) nil = taylor_list (poly_lie_deriv f) (poly_comp1 i) n.
+Proof.
+  intros Hi. unfold taylor_lists. destruct (seq_to_tuple _ _) as [t T]; cbn [proj1_sig].
+  rewrite (tuple_nth_default _ _ _ 0) by exact Hi. apply T, Hi.
+Qed.
+
+(* the lists of order N from the lists F of order n, without computing those of F again *)
+Definition taylor_lists_from {d} (f : (@mpoly A (S d))^(S d)) n (F : (list (@mpoly A (S d)))^(S d)) N :=
+  proj1_sig (seq_to_tuple (def := nil) (fun i =>
+    skipn (n - N) (taylor_extend (poly_lie_deriv f) (poly_comp1 i) (N - n) (tuple_nth i F nil))) (S d)).
+
+Lemma taylor_lists_from_ok {d} (f : (@mpoly A (S d))^(S d)) n N : taylor_lists_from f n (taylor_lists f n) N = taylor_lists f N.
+Proof.
+  apply (tuple_nth_eq _ _ nil). intros i Hi. rewrite taylor_lists_nth by exact Hi.
+  unfold taylor_lists_from. destruct (seq_to_tuple _ _) as [t T]; cbn [proj1_sig]. rewrite T by exact Hi.
+  rewrite taylor_lists_nth, taylor_extend_list by exact Hi.
+  replace (n - N)%nat with (N - n + n - N)%nat by lia. apply taylor_list_skipn. lia.
+Qed.
+
 (* the Taylor coefficients q_k(y) / k! of a list q_n, ..., q_0 of polynomials; for
    l = taylor_list D p n this is solution_coefficients D (eval at y) p n divided by k! *)
 Definition taylor_coeffs {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
@@ -184,20 +204,9 @@ Definition taylor_coeffs {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A
 Definition taylor_value {d} (l : list (@mpoly A (S d))) (y : A^(S d)) (t : A) : A :=
   taylor_value_with mul (fun k c => inv_fact k * c) l y t.
 
-(* the weighted l1 norm  sum_a |c_a| rho^|a| *)
-Definition poly_norm_w {d} (rho : A) (p : A{x^d}) : A := poly_norm_with abs rho p.
-
-Definition poly_vec_bound_w {d} {e} (rho : A) (p : A{x^S d}^e) : A := poly_vec_bound_with abs rho p.
-
 (* max(rho, weighted norm of p shifted to y) *)
 Definition poly_M {d} (rho : A) (p : @mpoly A (S d) ^ (S d)) (y : A^(S d)) := poly_M_with abs rho p y.
 
-Lemma poly_vec_bound_w_cons {d e} rho p0 (pt : (A{x^S d})^e) :
-  poly_vec_bound_w (e := S e) rho (tuple_cons p0 pt) = max (poly_norm_w rho p0) (poly_vec_bound_w rho pt).
-Proof. apply poly_vec_bound_with_cons. Qed.
-
-Lemma taylor_coeffs_length {d} (l : list (@mpoly A (S d))) y : length (taylor_coeffs l y) = length l.
-Proof. apply taylor_coeffs_with_length. Qed.
 End Definitions.
 
 (* polynomial expressions with coefficients in C *)
@@ -266,12 +275,6 @@ Proof.
   rewrite <- inv_fact_inv_factorial. induction n; [simpl; rewrite Q1; reflexivity|].
   simpl inv_fact. rewrite IHn. unfold inject_nat_inv. rewrite <- archimedean.Qmult. apply injectQ_proper.
   change (fact (S n)) with (S n * fact n)%nat. rewrite Nat2Pos.inj_mul by (try lia; apply fact_neq_0). reflexivity.
-Qed.
-
-Lemma taylor_coeffs_nth {d} (l : list (@mpoly A (S d))) y k :
-  (k < length l)%nat -> nth k (taylor_coeffs l y) 0 == inv_fact k * (nth k (rev l) 0).[y].
-Proof.
-  intros Hk. unfold taylor_coeffs. rewrite taylor_coeffs_with_nth by exact Hk. reflexivity.
 Qed.
 
 End Reals.

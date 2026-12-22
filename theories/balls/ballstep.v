@@ -34,22 +34,35 @@ Definition weight_exp {d} (y : Bt^(S d)) : nat :=
 Definition radius {d} (k : nat) (p : (@mpoly Bt (S d))^(S d)) (y : Bt^(S d)) : Q :=
   (4 * sup w (poly_M_with (bt_norm w) (bpow2 k) p y) * Qmake 1 (two_pow k))%Q.
 
+(* the truncation error bound of a step of size 2^-s and order N, with weight exponent k and
+   rate r *)
+Definition trunc N k r s : Q := qpow 2 k * (2 * qpow (r * Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (S N)).
+
 (* one step of size h = 2^-s and order N, from the derivative polynomials Fis (highest
    order first, as taylor_lists computes them, of order >= N).  With q >= h Rb and
    q <= 1/4, h is in the domain |h| <= 1/(4 Rb) of the step and the Taylor polynomial,
    evaluated by Horner with the action of the real ball h, is within 2^k 2 q^(N+1) of
    it (taylor_error_on); one more ulp covers the rounding. *)
-Definition step {d} (p : (@mpoly Bt (S d))^(S d)) (Fis : (list (@mpoly Bt (S d)))^(S d))
+Definition step_at {d} (r tr : Q) (Fis : (list (@mpoly Bt (S d)))^(S d))
   (N : nat) (s : Z) (y : Bt^(S d)) : option (Bt^(S d)) :=
-  let k := weight_exp y in
-  let q := (radius k p y * (Qmake 1 (Z.to_pos (Z.shiftl 1 s))))%Q in
+  let q := (r * (Qmake 1 (Z.to_pos (Z.shiftl 1 s))))%Q in
   if (Qle_bool q (Qmake 1 4) && Z.leb 0 s && Z.leb s w)%bool then
     let h := B (Z.shiftl 1 (w - s)%Z) 0 in
-    let err := (ulps w (qpow 2 k * (2 * qpow q (S N))) + 1)%Z in
+    let err := (ulps w tr + 1)%Z in
     Some (proj1_sig (seq_to_tuple (def := bt_zero w) (fun i =>
       let l := tuple_nth i Fis [] in
       bt_widen w (taylor_value_with (bt_act w) (fun k c => bt_act w (inv_fact k) c) (skipn (length l - S N) l) y h) err) (S d)))
   else None.
+
+(* step_at with the rate r of y and the truncation error bound; the solver computes them once per step *)
+Definition step {d} (p : (@mpoly Bt (S d))^(S d)) Fis N s (y : Bt^(S d)) : option (Bt^(S d)) :=
+  let k := weight_exp y in let r := radius k p y in step_at r (trunc N k r s) Fis N s y.
+
+Lemma step_exp_nonneg {d} p Fis N s (y y' : Bt^(S d)) : step p Fis N s y = Some y' -> (0 <= s)%Z.
+Proof.
+  unfold step, step_at. cbv zeta. destruct andb eqn:C; [|discriminate]. intros _.
+  apply andb_prop in C. destruct C as [C _]. apply andb_prop in C. apply Z.leb_le, C.
+Qed.
 
 Fixpoint run {d} p Fis N (ss : list Z) (y : Bt^(S d)) : option (Bt^(S d)) :=
   match ss with [] => Some y | s :: ss' =>
@@ -184,7 +197,7 @@ Lemma step_sound d (p : (@mpoly E (S d))^(S d)) pb Fb Nmax N s (y : E^(S d)) yb 
   abs h <= rad d p y (qpow 2 k) /\
   forall i, (i < S d)%nat -> I ((sol d p y (qpow 2 k) h) \_ i + y\_i) (tuple_nth i yb' (bt_zero w)).
 Proof.
-  intros Hp HF HN Hy Hs h k. unfold step in Hs. fold k in Hs.
+  intros Hp HF HN Hy Hs h k. unfold step, step_at, trunc in Hs. fold k in Hs.
   set (q := (radius w k pb yb * Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q) in Hs.
   destruct (Qle_bool q (Qmake 1 4) && Z.leb 0 s && Z.leb s w)%bool eqn:C; [|discriminate].
   apply andb_prop in C as [C Cw]. apply andb_prop in C as [Cq Cs].

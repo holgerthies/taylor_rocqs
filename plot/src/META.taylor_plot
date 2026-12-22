@@ -1,0 +1,9 @@
+package "plugin" (
+  directory = "."
+  requires = "rocq-runtime.plugins.ltac rocq-runtime.plugins.extraction unix"
+  archive(byte) = "taylor_plot.cma"
+  archive(native) = "taylor_plot.cmxa"
+  plugin(byte) = "taylor_plot.cma"
+  plugin(native) = "taylor_plot.cmxs"
+)
+directory = "."

@@ -8,13 +8,24 @@ Definition gi : PolyExpr GQ := PConst (mkGQ 0 1).
 Definition rot_ivp : APIVP (C := GQ) := {| ivp_rhs := t(gi * vx); ivp_y0 := t(mkGQ 1 0) |}.
 Definition rot_data := prepare (E := @cx BRealConstructive) rot_ivp 20.
 
+(* y' = y^2, y(0) = i: y(t) = -(t - i)/(t^2 + 1), so y(1) = -1/2 + i/2 *)
+Definition sq_ivp : APIVP (C := GQ) := {| ivp_rhs := t(vx * vx); ivp_y0 := t(mkGQ 0 1) |}.
+Definition sq_data := prepare (E := @cx BRealConstructive) sq_ivp 20.
+
+(* y1' = i y2, y2' = i y1, y(0) = (1, 0): y1 = cos t, y2 = i sin t *)
+Definition hyp_ivp : APIVP (C := GQ) := {| ivp_rhs := t(gi * vy; gi * vx); ivp_y0 := t(mkGQ 1 0; mkGQ 0 0) |}.
+Definition hyp_data := prepare (E := @cx BRealConstructive) hyp_ivp 20.
+
 Open Scope Q_scope.
 (* time, precision and, for each component, the real and imaginary parts of the center and
    the radius of the final ball *)
 Definition cx_at {d} {ivp : APIVP (C := GQ) (d := S d)} {Nmax} (D : ivp_data (E := @cx BRealConstructive) ivp Nmax) T k wmax :=
-  let '(w, ss) := choose_steps (Bt := cball) D T k wmax in
+  let '(w, l) := solve (Bt := cball) D T k wmax in
   let P := Z.to_pos (Z.shiftl 1 w) in
-  (time ss, w, option_map (fun y => map (fun b => (Qred (cr b # P), Qred (ci b # P), ce b # P)) (proj1_sig y))
-     (grun D w (guard wmax) (order Nmax w) ss (ball_y0 D w))).
+  (time (map fst l), w, map (fun b => (Qred (cr b # P), Qred (ci b # P), ce b # P)) (proj1_sig (last_ball (ball_y0 D w) l))).
 
 Time Eval vm_compute in cx_at rot_data 1 1000 40.
+Time Eval vm_compute in cx_at rot_data 4 1000 60.
+Time Eval vm_compute in cx_at sq_data 1 1000 40.
+Time Eval vm_compute in cx_at sq_data 1 1000 60.
+Time Eval vm_compute in cx_at hyp_data 1 1000 40.

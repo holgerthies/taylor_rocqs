@@ -223,17 +223,6 @@ Hypothesis Hi : (i < S d)%nat.
 Lemma inv_fact_scale k (c : A) : inv_fact k * c == vscale ![k] c.
 Proof. rewrite inv_fact_inv_factorial. reflexivity. Qed.
 
-(* over the reals: the solver's taylor_value at real time t *)
-Lemma taylor_value_error t (Ht : abs t <= rad d p y rho) N q : abs t * Rb d p y rho <= q -> (1 + 1) * q <= 1 ->
-  abs ((sol d p y rho t) \_ i + y\_i - taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t) <= (1 + 1) * inject_Q rho * npow q (S N).
-Proof.
-  intros Hq Hq2.
-  pose proof (taylor_error_on d p y i rho Hi (Time := A) (sol d p y rho) (sol_ball d p y rho) _ inv_fact_scale t
-    (le_trans _ _ _ Ht (rad_tmax d p y rho)) N q Hq Hq2) as T.
-  change (abs (y\_i + (sol d p y rho t) \_ i - taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t) <= (1 + 1) * inject_Q rho * npow q (S N)) in T.
-  setoid_replace ((sol d p y rho t) \_ i + y\_i) with (y\_i + (sol d p y rho t) \_ i) by ring. exact T.
-Qed.
-
 Lemma taylor_value_increment t N : (1 + 1) * (abs t * Rb d p y rho) <= 1 ->
   abs (taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t - y\_i) <= (1 + 1) * inject_Q rho * (abs t * Rb d p y rho).
 Proof. exact (taylor_increment_on d p y i rho Hi (Time := A) _ inv_fact_scale t N). Qed.

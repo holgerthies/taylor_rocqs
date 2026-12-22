@@ -207,13 +207,6 @@ Qed.
 Lemma abs_tmax t : in_interval (- Tm) Tm t -> `|t| <= inject_Q tmax.
 Proof. intros [T0 T1]. apply abs_between; assumption. Qed.
 
-(* the series of y_i at t converges geometrically to y_i(t) *)
-Lemma y_geo i t : (i < d)%nat -> in_interval (- Tm) Tm t ->
-  geo_series (tterm (tau (hurwitz_var i)) t) (inject_Q bound_y) (Qmake 1 2) (Yv i t).
-Proof.
-  intros Hi It. rewrite <- (Ypt_nth i t Hi). exact (ball_geo (Time := R) Ypt Ypt_ball i Hi t (abs_tmax t It)).
-Qed.
-
 (* |y_i(t)| <= 8 rho / 27 *)
 Lemma Y_norm i t : `|Yv i t| <= inject_Q bound_y.
 Proof.

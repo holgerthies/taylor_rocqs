@@ -19,15 +19,6 @@ Definition tuple n A := {t : list A | length t = n}.
 Lemma tuple_eq_compat {A} n (x y : list A) (p : length x = n) (q : length y = n) :
    x = y -> exist (fun t => length t = n) x p = exist (fun t => length t = n) y q.
 Proof. intros ->. f_equal. apply Eqdep_dec.UIP_dec, PeanoNat.Nat.eq_dec. Qed.
-Definition destruct_tuple {n} {A}  (t : @tuple (S n) A)  : {h : A & {t0 : @tuple n A | proj1_sig t = h :: (proj1_sig t0)}}.   
-Proof.
-  destruct t.
-  destruct x;[contradict e;simpl;lia|].
-  exists a.
-  assert (length x = n) by (simpl in e;lia).
-  exists (exist _ x H).
-  simpl;auto.
-Defined.
 Definition tuple_cons {A} {n} (x :A ) (t : @tuple n A): @tuple (S n) A.  
 Proof.
   destruct t.
@@ -83,12 +74,6 @@ Proof.
   apply nth_overflow.
   lia.
 Defined.
-
-Lemma proj1_sig_tuple_cons {T n} x (y: @tuple n T) : proj1_sig (tuple_cons x y) = x :: (proj1_sig y).
-Proof.
-  destruct y.
-  simpl;auto.
-Qed.
 
 Lemma destruct_tuple_cons {T n} (y : @tuple (S n) T) : {hd & {tl | y = tuple_cons hd tl}}.
 Proof.
@@ -230,12 +215,6 @@ Proof.
     reflexivity.
 Qed.
 
-Lemma tuple_cons_equiv_equiv {n A} {A_setoid : Setoid A} (a0 b0 : A ) (a b : @tuple n A) : (a0 == b0) -> (a == b) -> (tuple_cons a0 a == tuple_cons b0 b).
-Proof.
-  intros.
-  rewrite H, H0.
-   reflexivity.
-Qed.
 #[global] Instance tuple_map_proper {n A B} {A_setoid : Setoid A} {B_setoid : Setoid B}: forall f, Proper (equiv ==> equiv) f -> Proper (equiv ==> equiv) (@tuple_map n A B f).
 Proof.
   intros f fp a b Heq.
@@ -280,6 +259,12 @@ Qed.
 (* the default value does not matter below the length *)
 Lemma tuple_nth_default {n A} (x : @tuple n A) i d d' : i < n -> tuple_nth i x d = tuple_nth i x d'.
 Proof. intros Hi. destruct x as [l L]. unfold tuple_nth. simpl. apply nth_indep. lia. Qed.
+
+Lemma tuple_nth_eq {n A} (x y : @tuple n A) d : (forall i, i < n -> tuple_nth i x d = tuple_nth i y d) -> x = y.
+Proof.
+  intros H. destruct x as [l L], y as [l' L']. apply tuple_eq_compat, (nth_ext _ _ d d); [congruence|].
+  intros i Hi. apply (H i). simpl in Hi. lia.
+Qed.
 
 Notation "A ^ d" := (tuple d A).
 Notation "t( x ; y ; .. ; z )" := (tuple_cons x (tuple_cons y .. (tuple_cons z nil_tuple) ..)).

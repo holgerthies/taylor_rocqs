@@ -1,0 +1,10 @@
+# the extracted solver; needs the library (make in the repository root) and zarith
+RQ = rocq c -R ../theories TR -R . TRExtraction
+main: solver.ml main.ml
+	ocamlfind ocamlopt -package zarith,unix -linkpkg -inline 200 -w -a solver.mli solver.ml main.ml -o main
+solver.ml: extract.v systems.v ../theories/balls/ballrun.vo
+	$(RQ) systems.v
+	$(RQ) extract.v
+clean:
+	rm -f main solver.ml solver.mli bench_*.txt *.cm* *.o *.vo* *.glob .*.aux
+.PHONY: clean

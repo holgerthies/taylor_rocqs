@@ -59,12 +59,6 @@ Proof.
   constructor;intros;simpl;try ring.
   apply Qopp_comp.
 Defined.
-Definition Q_inv' x : (not (x == 0)) -> Q.
-Proof.
-  intros.
-  apply (Qinv x).
-Defined.
-
 Transparent Qabs.
 
 

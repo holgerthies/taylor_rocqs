@@ -8,9 +8,11 @@ Require Import algebra archimedean normedspace normedalgebra complex ball algebr
 Require Import tuple polyivp odesolution ballsolver breal brealcr reach.
 
 (* sizes: cn b 2^-w is the l1 norm of the center *)
-#[global] Instance complex_ball_size : BallSize cball := {| bt_m := cn; bt_e := ce |}.
+#[global] Instance complex_ball_size : BallSize cball :=
+  {| bt_center := fun w b => cn b # Z.to_pos (Z.shiftl 1 w); bt_radius := fun w b => ce b # Z.to_pos (Z.shiftl 1 w) |}.
 
 Section CBounds.
+Local Open Scope Q_scope.
 Variable w : Z.
 Hypothesis w0 : (0 <= w)%Z.
 
@@ -28,56 +30,53 @@ Proof.
   replace ((A + B) * (C + D))%Z with (A * C + B * D + (A * D + B * C))%Z by ring. lia.
 Qed.
 
-Lemma cbounded_mul a b x y : boundedE w a x -> boundedE w b y -> boundedE w (cb_mul w a b) (maj_mul x y).
+Lemma cmul_rounded a b : 0 <= bt_radius w a -> 0 <= bt_radius w b ->
+  rounded 4 w (cb_mul w a b) (bt_center w a * bt_center w b)
+    (bt_center w a * bt_radius w b + bt_radius w a * bt_center w b + bt_radius w a * bt_radius w b).
 Proof.
-  intros [[? [? ?]] [? [Ca Ra]]] [[? [? ?]] [? [Cb Rb]]]. pose proof (p_ge1 w w0).
-  cbn [bt_m bt_e complex_ball_size] in *.
-  assert (P0 : (0 < Z.shiftl 1 w)%Z) by (rewrite Z.shiftl_1_l; apply Z.pow_pos_nonneg; lia).
-  pose proof (cn_nonneg a). pose proof (cn_nonneg b).
-  set (X := (cn a * ce b + cn b * ce a + ce a * ce b)%Z).
-  assert (X0 : (0 <= X)%Z) by (unfold X; nia).
-  assert (U0 : (0 <= shr_up w X)%Z) by (pose proof (shr_up_spec w w0 X); nia).
-  pose proof (shr_up_lt w w0 X).
-  pose proof (shr_abs w w0 (cr a * cr b - ci a * ci b)). pose proof (shr_abs w w0 (cr a * ci b + ci a * cr b)).
+  intros Ha Hb. cbn [bt_center bt_radius complex_ball_size] in *. apply size_nonneg_inv in Ha, Hb.
+  pose proof (cn_nonneg a) as Na. pose proof (cn_nonneg b) as Nb. pose proof (shiftl_pos w w0).
+  set (X := (cn a * ce b + cn b * ce a + ce a * ce b)%Z). assert (X0 : (0 <= X)%Z) by (unfold X; nia).
+  pose proof (shr_up_spec w w0 X). pose proof (shr_up_lt w w0 X).
+  pose proof (shr_abs w w0 (cr a * cr b - ci a * ci b)) as S1. pose proof (shr_abs w w0 (cr a * ci b + ci a * cr b)) as S2.
   pose proof (cn_mul_Z a b).
-  unfold boundedE, maj_mul; cbn [bt_m bt_e complex_ball_size mc mr mu]. cbn [ce cb_mul]. fold X.
-  assert (Qa : (0 <= inject_Z (cn a))%Q) by (change 0%Q with (inject_Z 0); rewrite <- Zle_Qle; apply cn_nonneg).
-  assert (Qb : (0 <= inject_Z (cn b))%Q) by (change 0%Q with (inject_Z 0); rewrite <- Zle_Qle; apply cn_nonneg).
-  assert (Qea : (0 <= inject_Z (ce a))%Q) by (change 0%Q with (inject_Z 0); rewrite <- Zle_Qle; lia).
-  assert (Qeb : (0 <= inject_Z (ce b))%Q) by (change 0%Q with (inject_Z 0); rewrite <- Zle_Qle; lia).
-  split; [repeat split; nra|]. split; [lia|]. split.
-  - apply (mul_center_Q (inject_Z (Z.shiftl 1 w)) _ _ (mr x) (mr y) _ _ (inject_Z (cn a)) (inject_Z (cn b))); auto;
-      try exact Qa; try exact Qb; try (change 0 with (inject_Z 0); rewrite <- Zle_Qle; lia).
-    change 2 with (inject_Z 2). unfold cn at 1. cbn [cr ci cb_mul].
-    rewrite <- !inject_Z_mult, <- !inject_Z_plus, <- Zle_Qle. lia.
-  - apply (mul_radius_Q (inject_Z (Z.shiftl 1 w)) _ _ _ _ _ _ (inject_Z (cn a)) (inject_Z (cn b)) (inject_Z (ce a)) (inject_Z (ce b)));
-      auto; try exact Qa; try exact Qb; try (change 0 with (inject_Z 0); rewrite <- Zle_Qle; lia).
-    change 3 with (inject_Z 3).
-    rewrite <- !inject_Z_mult, <- !inject_Z_plus, <- Zle_Qle. unfold X in *. lia.
+  unfold rounded. cbn [bt_center bt_radius complex_ball_size ce cb_mul]. fold X.
+  split; [apply size_nonneg; nia|].
+  apply (round_product w w0 _ _ _ _ _ _ Na Nb Ha Hb); [unfold cn at 1; cbn [cr ci cb_mul]; lia|fold X; lia].
 Qed.
 End CBounds.
 
-#[global] Instance complex_ball_bounds : BallBounds cball.
+Section CRounding.
+Local Open Scope Q_scope.
+#[global] Instance complex_rounding : BoundedRounding cball.
 Proof.
-  constructor; cbn [bt_zero bt_one bt_add bt_mul bt_act bt_norm bt_widen complex_ball_ops].
-  - intros w. unfold boundedE. cbn [bt_m bt_e complex_ball_size mc mr mu]. unfold cn. cbn [cb_zero cr ci ce].
-    repeat split; try lra; try lia; change (inject_Z (Z.abs 0 + Z.abs 0)) with 0%Q; change (inject_Z 0) with 0%Q; lra.
-  - intros w w0. pose proof (p_ge1 w w0). unfold boundedE. cbn [bt_m bt_e complex_ball_size mc mr mu]. unfold cn. cbn [cb_one cr ci ce].
-    repeat split; try lra; try lia; [|change (inject_Z 0) with 0%Q; lra].
-    rewrite Z.abs_eq by (rewrite Z.shiftl_1_l; apply Z.pow_nonneg; lia). rewrite inject_Z_plus. change (inject_Z (Z.abs 0)) with 0%Q. lra.
-  - intros w a b x y [[? [? ?]] [? [? ?]]] [[? [? ?]] [? [? ?]]].
-    unfold boundedE, maj_add in *; cbn [bt_m bt_e complex_ball_size cn cb_add cr ci ce mc mr mu] in *.
-    repeat split; try lra; try lia; rewrite ?inject_Z_plus; [|lra].
-    apply (Qle_trans _ (inject_Z (cn a) + inject_Z (cn b))); [|unfold cn in *; lra].
-    rewrite <- inject_Z_plus, <- Zle_Qle. unfold cn. cbn [cb_add cr ci]. lia.
-  - intros w a b x y w0. apply cbounded_mul, w0.
-  - intros w c b x y w0 Hc Hb. apply cbounded_mul; auto.
-    destruct Hc as [? [? [? ?]]]. unfold boundedE. cbn [bt_m bt_e complex_ball_size]. unfold cn. cbn [cb_real cr ci ce].
-    change (Z.abs 0) with 0%Z. rewrite Z.add_0_r. repeat split; try apply H; auto.
-  - intros w b x [? [? [? ?]]]. unfold bounded. cbn [m e cb_norm]. repeat split; try apply H; auto.
-    rewrite Z.abs_eq by (apply cn_nonneg). auto.
-  - intros w b r. split; reflexivity.
-Qed.
+  refine {| bt_loss := 4 |}; cbn [bt_zero bt_one bt_add bt_mul bt_act bt_norm bt_widen complex_ball_ops].
+  - intros w b. apply size_nonneg, cn_nonneg.
+  - intros w w0. apply rounded_exact; discriminate.
+  - intros w w0. apply rounded_exact; try discriminate. cbn [bt_center complex_ball_size]. unfold cn. cbn [cb_one cr ci].
+    rewrite Z.abs_eq by (pose proof (shiftl_pos w w0); lia). change (Z.abs 0) with 0%Z. rewrite Z.add_0_r.
+    rewrite size_ulp, Qmult_comm, ulp_p by auto. apply Qle_refl.
+  - intros w a b w0 Ha Hb. pose proof (cn_nonneg a). pose proof (cn_nonneg b).
+    cbn [bt_center bt_radius complex_ball_size] in *. apply size_nonneg_inv in Ha, Hb.
+    apply rounded_exact; cbn [bt_center bt_radius complex_ball_size cb_add ce]; rewrite <- ?size_add; try discriminate;
+      try apply size_nonneg; try apply size_le; try lia; unfold cn; cbn [cr ci cb_add]; lia.
+  - intros w a b w0. apply cmul_rounded, w0.
+  - intros w a b w0 Ha Hb.
+    pose proof (cmul_rounded w w0 (cb_real a) b Ha Hb) as X. cbn [bt_center bt_radius complex_ball_size real_ball_size] in X |- *.
+    replace (cn (cb_real a)) with (Z.abs (m a)) in X by (unfold cn, cb_real; cbn [cr ci]; lia). exact X.
+  - intros w b w0 Hb. pose proof (cn_nonneg b). cbn [bt_radius complex_ball_size] in Hb. apply size_nonneg_inv in Hb.
+    apply rounded_exact; cbn [bt_center bt_radius complex_ball_size real_ball_size cb_norm m e]; try discriminate;
+      try apply size_nonneg; try apply size_le; lia.
+  - intros w b r w0 r0 Hb. pose proof (cn_nonneg b). cbn [bt_center bt_radius complex_ball_size] in *. apply size_nonneg_inv in Hb.
+    assert (0 <= inject_Z r * ulp w) by (apply Qmult_le_0_compat; [change 0 with (inject_Z 0); rewrite <- Zle_Qle; exact r0|discriminate]).
+    pose proof (size_nonneg w _ Hb).
+    apply rounded_exact; cbn [bt_center bt_radius complex_ball_size ce]; try discriminate; try lra.
+    + apply size_nonneg. lia.
+    + apply size_nonneg. cbn. lia.
+    + apply size_le. unfold cn. cbn. lia.
+    + rewrite <- (size_ulp w r), <- size_add. apply size_le. cbn. lia.
+Defined.
+End CRounding.
 
 (* complex balls of complex numbers over the ball reals: both parts at precision w + 2,
    rounded to precision w (radius <= 2 each) *)
@@ -107,9 +106,12 @@ Qed.
 #[global] Instance complex_size_sound : SizeSound (CR := BRealConstructive) (E := @cx BRealConstructive) (Bt := cball).
 Proof.
   constructor.
-  - intros w x b w0 H. apply (inbC_size w x b H).
-  - intros w x w0. cbv [bt_of complex_approx bt_e complex_ball_size]. cbn [ce].
-    pose proof (round_e _ (bs_e (re x) (Z.to_nat w + 2))). pose proof (round_e _ (bs_e (im x) (Z.to_nat w + 2))). lia.
+  - intros w x b w0 H. destruct (inbC_size w x b H) as [H1 H2]. split; [apply size_nonneg, H1|exact H2].
+  - intros w x q w0 Hq. cbn [bt_radius complex_ball_size bt_loss complex_rounding]. rewrite size_ulp.
+    assert (q0 : (0 <= q)%Q) by (apply (Qle_of (R := BRealConstructive)); rewrite Q0; exact (le_trans _ _ _ (norm_nonneg x) Hq)).
+    pose proof (round_e _ (bs_e (re x) (Z.to_nat w + 2))). pose proof (round_e _ (bs_e (im x) (Z.to_nat w + 2))).
+    apply Qmult_le_compat_r; [|discriminate]. apply (Qle_trans _ (inject_Z 4)); [|change (inject_Z 4) with 4%Q; lra].
+    rewrite <- Zle_Qle. cbv [bt_of complex_approx]. cbn [ce]. lia.
 Qed.
 
 (* Gaussian rationals, kept in lowest terms, as coefficients *)
@@ -220,11 +222,17 @@ Proof.
     setoid_replace ((Qabs (gre a) + Qabs (gim a)) * (Qabs (gre b) + Qabs (gim b)))%Q
       with (Qabs (gre a) * Qabs (gre b) + Qabs (gim a) * Qabs (gim b) + (Qabs (gre a) * Qabs (gim b) + Qabs (gim a) * Qabs (gre b)))%Q
       using relation Qeq by ring. lra.
-  - intros w w0 c. pose proof (p_ge1 w w0). pose proof (Qabs_nonneg (gre c)). pose proof (Qabs_nonneg (gim c)).
-    unfold boundedE. cbv [c_ball complex_coeff_ball]. cbn [bt_m bt_e complex_ball_size mc mr mu]. unfold cn. cbn [cr ci ce].
-    repeat split; try lra; try lia.
-    + rewrite inject_Z_plus. pose proof (rnd_abs w w0 (gre c)). pose proof (rnd_abs w w0 (gim c)). lra.
-    + change (inject_Z 1) with 1%Q. lra.
+  - intros w w0 c. pose proof (Qabs_nonneg (gre c)). pose proof (Qabs_nonneg (gim c)).
+    pose proof (rnd_abs w w0 (gre c)) as R1. pose proof (rnd_abs w w0 (gim c)) as R2. pose proof (ulp_p w w0) as Up.
+    set (p := inject_Z (Z.shiftl 1 w)) in *. set (a := Qabs (gre c)) in *. set (b := Qabs (gim c)) in *.
+    assert (0 <= (a + b) * ulp w)%Q by (apply Qmult_le_0_compat; [lra|discriminate]). assert (0 < ulp w)%Q by reflexivity.
+    unfold rounded. cbv [c_ball complex_coeff_ball]. cbn [bt_center bt_radius complex_ball_size bt_loss complex_rounding ce].
+    rewrite !(size_ulp w). change (inject_Z 1) with 1%Q. unfold cn. cbn [cr ci]. rewrite inject_Z_plus.
+    split; [lra|]. split; [|lra].
+    assert (T : ((inject_Z (Z.abs (rnd w (gre c))) + inject_Z (Z.abs (rnd w (gim c)))) * ulp w <= ((a + b) * p + 1) * ulp w)%Q)
+      by (apply Qmult_le_compat_r; lra).
+    assert (Eu : Qeq (((a + b) * p + 1) * ulp w)%Q ((a + b) * (ulp w * p) + ulp w)%Q) by ring. rewrite Up in Eu.
+    lra.
 Qed.
 
 (* the solver reaches every time T up to which a solution of a complex IVP with

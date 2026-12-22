@@ -22,7 +22,6 @@ Definition cn a := Z.abs (cr a) + Z.abs (ci a).
 Definition cb_zero := CB 0 0 0.
 Definition cb_one := CB (Z.shiftl 1 w) 0 0.
 Definition cb_add a b := CB (cr a + cr b) (ci a + ci b) (ce a + ce b).
-Definition cb_opp a := CB (- cr a) (- ci a) (ce a).
 Definition cb_mul a b :=
   CB (shr w (cr a * cr b - ci a * ci b)) (shr w (cr a * ci b + ci a * cr b))
      (shr_up w (cn a * ce b + cn b * ce a + ce a * ce b) + 2).
@@ -36,7 +35,7 @@ End COps.
 #[global] Instance complex_ball_ops : BallOps cball := {|
   bt_setoid := cball_setoid;
   bt_zero := fun _ => cb_zero; bt_one := cb_one; bt_add := fun _ => cb_add; bt_mul := cb_mul;
-  bt_opp := fun _ => cb_opp; bt_act := cb_act; bt_norm := fun _ => cb_norm; bt_widen := fun _ => cb_widen |}.
+  bt_act := cb_act; bt_norm := fun _ => cb_norm; bt_widen := fun _ => cb_widen |}.
 
 (* rounding facts in Q *)
 Section CRounding.
@@ -50,12 +49,6 @@ Proof. apply (P_spec w w0). Qed.
 
 Lemma Qmake_add a b : Qeq ((a + b)%Z # P) ((a # P) + (b # P)).
 Proof. unfold Qeq, QArith_base.Qplus. simpl. rewrite ?Pos2Z.inj_mul. ring. Qed.
-
-Lemma Qmake_mul a b : Qeq ((a # P) * (b # P)) ((a * b)%Z # (P * P)).
-Proof. reflexivity. Qed.
-
-Lemma Qmake_abs a : Qeq (Qabs (a # P)) (Z.abs a # P).
-Proof. reflexivity. Qed.
 
 (* 0 <= X 2^-2w - shr X 2^-w <= 2^-w *)
 Lemma shr_round X : 0 <= (X # (P * P)) - (shr w X # P) <= 1 # P.
