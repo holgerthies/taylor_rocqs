@@ -1,6 +1,6 @@
 (* How close the ball solver gets to a blow-up time.  For each bound wmax on the
    precision, a run toward a time beyond the blow-up with at most 100000 steps stops when
-   the next step would need more precision than wmax.  Each line prints the number of
+   a radius is larger than 1 at the precision wmax.  Each line prints the number of
    steps, the time reached times 10^9 (rounded down), and the final precision.  Every
    time reached is a lower bound for the blow-up time (trajectory_correct).
 
@@ -8,7 +8,7 @@
    y' = t^2 + y^2, y(0) = 0:       blow-up at 2.0031473...  (the square root of twice the
                                    first zero of the Bessel function J_{-1/4}) *)
 From Stdlib Require Import ZArith QArith List.
-Require Import brealcr tuple polyivp ball breal qr ballsolver ballreal.
+Require Import tuple polyivp ball breal ballsolver ballreal.
 Import ListNotations.
 Open Scope poly_scope.
 

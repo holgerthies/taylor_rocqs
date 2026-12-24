@@ -10,9 +10,9 @@
    the lemmas below relate them to lie_deriv and to coefficients over the reals. *)
 From Stdlib Require Import Psatz List ZArith QArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
-Import ListNotations.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean polynomial tuple combinatorics liederiv formalsolution.
+Require Import tuple algebra archimedean combinatorics formalsolution polynomial.
+Import ListNotations.
 
 (* the Lie derivative of polynomials with only the raw operations, so that the solver can
    compute it on balls; over a semiring it is lie_deriv (poly_lie_deriv_eq) *)
@@ -122,6 +122,72 @@ Proof.
 Qed.
 End TaylorGeneric.
 
+(* coefficientwise map of multivariate polynomials *)
+Fixpoint mpoly_map {X Y} (g : X -> Y) {n} : @mpoly X n -> @mpoly Y n :=
+  match n return @mpoly X n -> @mpoly Y n with
+  | O => g
+  | S n => map (mpoly_map g)
+  end.
+
+(* the list q_n, ..., q_0 with sc k applied to the coefficients of q_k *)
+Fixpoint scale_list {X Y} (sc : nat -> X -> Y) {n} (l : list (@mpoly X n)) : list (@mpoly Y n) :=
+  match l with
+  | nil => nil
+  | p :: l' => mpoly_map (sc (length l')) p :: scale_list sc l'
+  end.
+
+Lemma scale_list_length {X Y} (sc : nat -> X -> Y) {n} (l : list (@mpoly X n)) : length (scale_list sc l) = length l.
+Proof. induction l; simpl; auto. Qed.
+
+Lemma scale_list_skipn {X Y} (sc : nat -> X -> Y) {n} (l : list (@mpoly X n)) j : skipn j (scale_list sc l) = scale_list sc (skipn j l).
+Proof. revert l. induction j as [|j IH]; intros [|p l]; cbn [skipn scale_list]; auto. Qed.
+
+(* scaling the coefficients of the polynomials scales the Taylor coefficients *)
+Section ScaleList.
+Context `{A_semiRing : SemiRing}.
+Variable sc : nat -> A -> A.
+Hypothesis sc_proper : forall k a b, a == b -> sc k a == sc k b.
+Hypothesis sc_0 : forall k, sc k 0 == 0.
+Hypothesis sc_add : forall k a b, sc k (a + b) == sc k a + sc k b.
+Hypothesis sc_mul : forall k a b, sc k (a * b) == a * sc k b.
+
+Lemma eval_mpoly_map k n (p : @mpoly A n) (y : A^n) : (mpoly_map (sc k) p).[y] == sc k (p.[y]).
+Proof.
+  revert p y. induction n as [|n IH]; intros p y; [reflexivity|].
+  destruct (destruct_tuple_cons y) as [hd [tl ->]].
+  induction p as [|p0 p IHp]; cbn [mpoly_map map].
+  - change (@nil (@mpoly A n)) with (0 : @mpoly A (S n)). rewrite !zero_poly_eval, sc_0. reflexivity.
+  - rewrite (sc_proper _ _ _ (eval_tuple_cons p0 p hd tl)), sc_add, sc_mul, <- IH, <- IHp. apply eval_tuple_cons.
+Qed.
+
+Lemma scale_coeffs_snoc k0 l a : scale_coeffs sc k0 (l ++ [a]) = scale_coeffs sc k0 l ++ [sc (k0 + length l)%nat a].
+Proof.
+  revert k0. induction l as [|b l IH]; intros k0; cbn [app scale_coeffs length].
+  - rewrite Nat.add_0_r. reflexivity.
+  - rewrite IH, Nat.add_succ_r. reflexivity.
+Qed.
+
+Lemma scale_coeffs_id k0 (l : list A) : scale_coeffs (fun _ c => c) k0 l = l.
+Proof. revert k0. induction l as [|b l IH]; intros k0; cbn [scale_coeffs]; rewrite ?IH; reflexivity. Qed.
+
+Lemma taylor_coeffs_scale_list {d} (l : list (@mpoly A (S d))) y :
+  Forall2 SetoidClass.equiv (taylor_coeffs_with (fun _ c => c) (scale_list sc l) y) (taylor_coeffs_with sc l y).
+Proof.
+  unfold taylor_coeffs_with, rev'. rewrite <- !rev_alt, scale_coeffs_id.
+  induction l as [|p l IH]; [constructor|]. cbn [scale_list map rev].
+  rewrite scale_coeffs_snoc, length_rev, length_map. apply Forall2_app; [exact IH|].
+  constructor; [apply eval_mpoly_map|constructor].
+Qed.
+
+Lemma taylor_value_scale_list {K} (act : K -> A -> A) {d} (l : list (@mpoly A (S d))) y t :
+  (forall a b, a == b -> act t a == act t b) ->
+  taylor_value_with act (fun _ c => c) (scale_list sc l) y t == taylor_value_with act sc l y t.
+Proof.
+  intros Ha. unfold taylor_value_with. induction (taylor_coeffs_scale_list l y) as [|a b p q E F IH]; cbn [eval_poly_act]; [reflexivity|].
+  rewrite E, (Ha _ _ IH). reflexivity.
+Qed.
+End ScaleList.
+
 (* the weighted l1 norm  sum_a nrm(c_a) rho^|a| of a polynomial with coefficients in X,
    for a norm bound nrm : X -> A; the weighted norm below is nrm = abs *)
 Section NormGeneric.
@@ -170,6 +236,9 @@ Fixpoint inv_fact (n : nat) :=
   | O => 1
   | S n' => inject_nat_inv n * inv_fact n'
   end.
+
+(* k! *)
+Fixpoint fact_pos (k : nat) : positive := match k with O => 1%positive | S k' => (Pos.of_nat k * fact_pos k')%positive end.
 
 (* for each coordinate x_i, the iterated Lie derivatives L_f^n x_i, ..., L_f x_i, x_i *)
 Definition taylor_lists {d} (f : (@mpoly A (S d))^(S d)) n :=
@@ -268,6 +337,12 @@ Lemma inv_fact_inv_factorial (n : nat) : inv_fact n == (![n] : A).
 Proof.
   induction n; [reflexivity|]. simpl. rewrite IHn. unfold inject_nat_inv.
   rewrite Pos.of_nat_succ. apply ring_eq_mult_eq; reflexivity.
+Qed.
+
+Lemma inv_factorial_pos k : (![k] : A) == inject_Q (Qmake 1 (fact_pos k)).
+Proof.
+  rewrite <- inv_fact_inv_factorial. induction k as [|k IH]; [rewrite Q1; reflexivity|].
+  cbn [inv_fact]. rewrite IH. unfold inject_nat_inv. rewrite <- archimedean.Qmult. apply injectQ_proper. reflexivity.
 Qed.
 
 Lemma invfact_Q n : (![n] : A) == inject_Q (Qmake 1 (Pos.of_nat (fact n))).

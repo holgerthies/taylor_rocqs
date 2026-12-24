@@ -51,7 +51,7 @@ You might wish to adjust the parameter settings in the files to reduce runtime i
 - **Exact reals (Cauchy reals):**
 
     ````bash
-    coqc -R theories TR examples/cauchyreal_examples.v
+    coqc -R theories TR examples/ballreal_examples.v
     ````
 
 - **Interval backend and demos (legacy, see below):** from `legacy/`, after `make` in the root and in `legacy/`,
@@ -108,11 +108,11 @@ another `python3`.
 make -C extraction
 ````
 
-builds `extraction/main`.  A run at a fixed precision, here van der Pol with order 24 and 130 bits
-until time 3, every 10th point written, is drawn by the script of the previous section:
+builds `extraction/main`.  A run at a fixed precision, here van der Pol with order 26 and 80 bits
+until time 3, every 10th point written, is drawn by the script of the previous section (0 is the exponent j of the step sizes 2^-j h_max):
 
 ````bash
-extraction/main run vdp 24 130 100 8 3 10 > vdp.txt
+extraction/main run vdp 26 80 0 3 10 > vdp.txt
 ````
 ````bash
 python3 plot/plot.py vdp.txt -o vdp.png
@@ -133,13 +133,13 @@ the interval solver in `legacy/` (`plot_trajectory`).
 - `_CoqProject` — lists the core library files (example files are not included here).
 - `rocq-taylor-rocqs.opam` — the opam package description.
 - `theories/` — the library; it is installed under the logical directory `TR`.
-  - `basics/` — tuples, the algebra classes, constructive reals, rational and real powers, finite sums.
-  - `formal/` — multi-indices, polynomials, Hurwitz series and their composition, the Lie derivative, formal solutions of IVPs.
-  - `analysis/` — normed spaces and algebras, derivatives, series bounds, ODE solutions, uniqueness, gluing of steps.
+  - `basics/` — tuples, the algebra classes, constructive reals, rational and real powers.
+  - `formal/` — multi-indices, polynomials, Hurwitz series and their composition, the Lie derivative, formal solutions of IVPs, relations between instances of the algorithms.
+  - `analysis/` — normed spaces and algebras, complex numbers, derivatives, power series, ODE solutions: gluing and uniqueness.
   - `germs/` — analytic germs, their evaluation, bounds on the formal solution and its analytic correctness.
   - `solver/` — the step of the solver for polynomial IVPs, trajectories and their correctness.
   - `balls/` — ball arithmetic, the reals as sequences of balls, the ball solver and its soundness.
-- `examples/cauchyreal_examples.v` — additional runs and timing measures over exact reals.
+- `examples/ballreal_examples.v` — additional runs and timing measures over exact reals.
 - `plot/` — the tactic `plot` for drawing solutions (see above), with its plugin and Python script; `examples/plot_examples.v` uses it.
 - `extraction/` — the solver extracted to OCaml, with example systems and a benchmark against Rocq (see above).
 - `legacy/` — the coq-interval backend, which is not verified (it works over the axiomatic Stdlib reals), with its own `_CoqProject` built on top of `theories/`:

@@ -1,13 +1,9 @@
-From Stdlib Require Import QArith.QArith.
-From Stdlib Require Import Psatz.
-From Stdlib Require Import List.
-From Stdlib Require Import ZArith.
-Import ListNotations.
-From Stdlib Require Import Setoid.
-From Stdlib Require Import SetoidList.
-From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import QArith.QArith Psatz List ZArith SetoidList.
+From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals Reals.Abstract.ConstructiveAbs Reals.Abstract.ConstructiveMinMax Reals.Abstract.ConstructiveLimits.
-Require Import tuple algebra.
+Require Import algebra.
+
+Import ListNotations.
 Declare Scope algebra_scope.
 Open Scope algebra_scope.
 Declare Scope fun_scope.
@@ -21,7 +17,6 @@ Class RawFieldOps   `{RawRingWithOpp}  := {
       inv_approx: A -> A;
       upper : A -> nat;
 }.
-
 
 #[global] Instance Q_setoid : @Setoid Q.
 Proof.
@@ -413,7 +408,6 @@ Proof.
 Qed.
 End OrderTheory.
 
-
 Section RealProperties.
 Context `{R : ConstructiveReals}.
 Local Notation A := (CRcarrier R).
@@ -460,7 +454,6 @@ Qed.
 (* Qed. *)
 
 End RealProperties.
-
 
 (* Limits of fast Cauchy sequences, from the completeness of R (CR_complete). *)
 Section Completeness.

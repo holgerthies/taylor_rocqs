@@ -1,12 +1,7 @@
-From Stdlib Require Import Psatz.
-From Stdlib Require Import ZArith.
-From Stdlib Require Import Setoid.
-From Stdlib Require Import Classes.SetoidClass.
-From Stdlib Require Import SetoidList.
-Require Import algebra.
-From Stdlib Require Import List.
-Require Import tuple.
-Require Import combinatorics.
+From Stdlib Require Import Psatz ZArith SetoidList List.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+Require Import tuple algebra combinatorics.
+
 Import ListNotations.
 #[global] Instance list_A_setoid {A} {A_setoid : Setoid A} (d : A) : Setoid (list A).
 Proof.
@@ -102,12 +97,9 @@ Proof.
   destruct p; simpl;try reflexivity;lia.
 Qed.
 
-
 End RawPolynomialOps.
 Section Polynomial.
 Context `{A_semiRing : SemiRing}.
-
-
 
 Add Ring ARing: ComSemiRingTheory.
 
@@ -172,7 +164,6 @@ Proof.
  assert (length a + length b - 1 + S n - S m = length a + length b - 1 + n - m)%nat as -> by lia.
  auto;ring.
 Qed.
-
 
 Definition mult_coefficients_spec a b n : (n < length a + length b - 1)%nat -> nth n (mult_coefficients a b) 0 == convolution_coeff a b n.
 Proof.
@@ -746,7 +737,6 @@ Proof.
  reflexivity.
 Qed.
 
-
 Lemma convolution_coeff_add a b c  n : convolution_coeff (sum_polyf a b) c n == convolution_coeff a c n + convolution_coeff b c n.
 Proof.
   rewrite <-!mult_coefficients_convolution.
@@ -757,7 +747,6 @@ Proof.
   rewrite (nth_proper_list n (mult_coefficients c b)); try apply (mult_coefficients_sym c);auto.
   ring.
 Qed.
-
 
 Lemma convolution_coeff_zero_list a n m : convolution_coeff (repeat 0 m) a n == 0. 
 Proof.
@@ -821,7 +810,6 @@ Proof.
      rewrite convolution_coeff_zero_list.
      unfold convolution_coeff; rewrite convolution_coeff_rec_nil;ring.
 Qed.
-
 
 #[global] Instance poly_SemiRing : SemiRing (A := poly).
 Proof.
@@ -908,8 +896,6 @@ End MultiPolySemiRing.
 (*     simpl. *)
 (*     reflexivity. *)
 (*   Defined. *)
-
-
 
 (*   Fixpoint const_to_mpoly n x : (mpoly n) :=  *)
 (*     match n with *)
@@ -1087,7 +1073,6 @@ Proof.
   pose proof (to_mmpoly m p).
   apply (eval_tuple (n:=n) X qs).
 Defined.
-
 
 Definition eval_tuple_rec {n m} (ps : @tuple n (@mpoly A m)) (xs : @tuple m A) : @tuple n A.
 Proof.
@@ -1334,8 +1319,6 @@ Qed.
 
 End MultiPolyComposition.
 
-
-
 (* Infix "\o" := mpoly_composition (at level 2). *)
 Section DifferentialRing.
 Context `{R_semiRing : SemiRing }.
@@ -1564,7 +1547,6 @@ Proof.
   rewrite !sum_coefficient_nth;ring.
 Qed.
 
-
 Lemma poly_product_rule a b :  derive_poly (mult_polyf a b) == sum_polyf (mult_polyf a (derive_poly b)) (mult_polyf b (derive_poly a)).
 Proof.
   revert b.
@@ -1760,7 +1742,6 @@ Proof.
  - rewrite !nth_overflow; try rewrite length_map; auto.
    reflexivity.
 Defined.
-
 
 Lemma poly_pdiff_plus m : forall (p : (mpoly m)) q n, poly_pdiff n (p + q) ==  poly_pdiff n p +  poly_pdiff n q.
 Proof.
@@ -2025,7 +2006,6 @@ Proof.
    rewrite addC.
    reflexivity.
 Qed.
-
 
 Lemma nth_S {T : Type} n a0 (a : list T)  : nth (S n) (cons a0 a) = nth n a.
 Proof.
@@ -2339,8 +2319,5 @@ Proof.
  apply (tuple_map (fun p => mpoly_composition p x) p).
 Defined.
 
-
 End PartialDiffAlgebra.
 Notation "A {x ^ d }" := (@mpoly A d) (at level 1).
-
-

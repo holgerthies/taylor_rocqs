@@ -11,8 +11,8 @@
    at most wmax.  Real and complex balls are supported; another ball type needs an
    instance of BallParts. *)
 From Stdlib Require Import ZArith QArith List.
-Require Import algebra tuple polynomial polyivp ball algebraball ballstep ballsolver ballreal ballrun.
-Require Import complex complexball complexreach.
+Require Import tuple algebra polynomial polyivp ball ballstep ballsolver ballreal ballrun.
+Require Import complex complexball.
 Import ListNotations.
 (* the integers of the extracted code are those of zarith *)
 From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlNatInt ExtrOcamlZBigInt.
@@ -44,7 +44,7 @@ Declare ML Module "taylor_plot.plugin".
 
 (* the ball type is found from the type of the coefficients *)
 Class PlotBall (C Bt : Type) := {}.
-#[global] Instance plot_real : PlotBall qr.Qr ball := {}.
+#[global] Instance plot_real : PlotBall Qr ball := {}.
 #[global] Instance plot_complex : PlotBall GQ cball := {}.
 
 Definition solution {C Bt E : Type} `{PB : PlotBall C Bt} `{RawRingWithOpp (A := C)} `{CB : !CoeffBall C Bt}

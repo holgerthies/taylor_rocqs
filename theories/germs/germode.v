@@ -6,10 +6,8 @@
 From Stdlib Require Import ZArith QArith Qminmax Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import polyivp algebra archimedean combinatorics tuple multiindex indexset hurwitz.
-Require Import normedspace normedalgebra germ germeval psderivative seriesproduct taylorseries.
-Require Import liederiv formalsolution formalbound hurwitzivp hurwitzcomp germcomp.
-Require Import qpower realpowers derivative seriesproduct intervalproj germops.
+Require Import tuple algebra archimedean multiindex hurwitz formalsolution hurwitzcomp.
+Require Import normedspace derivative powerseries germ polygerm germcomp.
 
 Local Open Scope algebra_scope.
 
@@ -223,12 +221,6 @@ Proof.
   apply (Qle_trans _ (rho / 2)); [exact bound_half|].
   unfold Qdiv. apply Qmult_le_compat_r; [exact Hg|discriminate].
 Qed.
-
-(* For a germ g of radius >= rho, the series of tau(g) = g o y at t converges to g(y(t)). *)
-Theorem taylor_series_germ (g : germ (J := multi_index d) (E := E)) t (Hx : in_half_radius (K := E) g (Ypt t)) :
-  (rho <= germ_radius g)%Q -> in_interval (- Tm) Tm t ->
-  vconverges_to (vsum (tterm (tau (germ_coeffs g)) t)) (germ_eval g (Ypt t) Hx).
-Proof. intros Hg It. exact (ball_series_germ (Time := R) Ypt Ypt_ball g t Hx Hg (abs_tmax t It)). Qed.
 
 (* The solution satisfies the ODE:  y_i'(t) = F_i(y(t))  for |t| <= T = 2 rho / (27 M). *)
 Theorem germ_ode_solution i (Hi : (i < d)%nat) :

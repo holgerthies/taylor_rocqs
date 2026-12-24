@@ -1,7 +1,7 @@
 (* The extracted ball solver (balls/ballrun.v) and its example systems.  main.ml runs them. *)
 From Stdlib Require Import String ZArith QArith List.
 From Stdlib Require Import Extraction ExtrOcamlBasic ExtrOcamlNatInt ExtrOcamlNativeString ExtrOcamlZBigInt.
-Require Import tuple polyivp qr brealcr ball ballsolver ballreal complex complexball complexreach ballrun.
+Require Import tuple polyivp complex ball breal ballsolver ballreal complexball ballrun.
 Import ListNotations.
 Open Scope poly_scope.
 Open Scope string_scope.
@@ -29,9 +29,9 @@ Definition rot_ivp : APIVP (C := GQ) := {| ivp_rhs := t(gi * vx); ivp_y0 := t(mk
 Definition spiral_ivp : APIVP (C := GQ) :=
   {| ivp_rhs := t(gi * vy; PConst (mkGQ (-1#4) 1) * vx); ivp_y0 := t(mkGQ 1 0; mkGQ 0 (1#2)) |}.
 
-(* a system: the solver of order N at precision w, and
+(* a system: the solver of order N at precision w with step sizes 2^-j h_max, and
    the run of choose_steps with order N *)
-Record system := { name : string; solver_of : nat -> Z -> solver;
+Record system := { name : string; solver_of : nat -> Z -> Z -> solver;
                    endpoint_of : nat -> Q -> nat -> Z -> Z * nat * Q * list (Z * Z) }.
 Definition real_system (n : string) {d} (ivp : APIVP (C := Qr) (d := S d)) := {| name := n;
   solver_of N := let D := prepare (E := BR) ivp N in make_solver (Bt := ball) D;

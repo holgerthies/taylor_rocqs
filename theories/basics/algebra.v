@@ -4,15 +4,10 @@
     and composition of functions, designed to model spaces of 
     differentiable functions or power series
 *)
-From Stdlib Require Import Psatz.
-From Stdlib Require Import List.
-From Stdlib Require Import ZArith.
-Import ListNotations.
-From Stdlib Require Import Setoid.
-From Stdlib Require Import SetoidList.
-From Stdlib Require Import Classes.SetoidClass.
-From Stdlib Require Import Classical.
+From Stdlib Require Import Psatz List ZArith SetoidList Classical.
+From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import tuple.
+Import ListNotations.
 Declare Scope algebra_scope.
 Open Scope algebra_scope.
 Declare Scope fun_scope.
@@ -154,7 +149,6 @@ Qed.
 (*   rewrite !IHk. *)
 (*   ring. *)
 (* Qed. *)
-
 
 Lemma sum_backwards f n : sum f n == sum (fun j => f (n-(S j))%nat) n.
 Proof.
@@ -423,7 +417,6 @@ Notation "D[ i ] f" := (pdiff i f) (at level 4) : algebra_scope.
 Notation "Dx[ x ] f" := (derive_rec f x) (at level 4) : algebra_scope.
 (* Notation "D[ i ]n f" := (nth_derivative i f n) (at level 4) : algebra_scope. *)
 
-
 (* Class TotalOrder {A} `{Setoid A}:= { *)
 (*       le : A -> A -> Prop; *)
 (*       le_proper :: Proper (equiv ==> equiv ==> equiv) le; *)
@@ -453,11 +446,9 @@ Notation "Dx[ x ] f" := (derive_rec f x) (at level 4) : algebra_scope.
 (*     norm_mult : forall x y, norm (x*y) <= norm x * norm y; *)
 (*   }. *)
 
-
 (* End Norm. *)
 
 (* Notation "|| x ||" := (norm x) (at level 2). *)
-
 
 Section RingTheory.
 Context `{A_Ring : Ring }.
@@ -537,7 +528,6 @@ Proof.
   rewrite IHn.
   ring.
 Qed.
-
 
 Lemma ntimes_spec `{@EmbedNat A _ _} n x:  ntimes n x == embNat n * x.
 Proof.

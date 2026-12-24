@@ -1,14 +1,9 @@
-From Stdlib Require Import Psatz.
-From Stdlib Require Import Setoid.
-From Stdlib Require Import Classes.SetoidClass.
+From Stdlib Require Import Psatz ZArith List.
+From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean.
-From Stdlib Require Import ZArith.
-Require Import tuple.
-From Stdlib Require Import List.
+Require Import tuple algebra archimedean.
 
 Open Scope algebra_scope.
-
 
 (* We define a ring structure on nat to work with multi-indices *)
 
@@ -104,7 +99,6 @@ Proof.
   ring.
 Qed.
 
-
 Lemma ntimes_embed n : #n == ntimes n 1.
 Proof.
   rewrite ntimes_spec.
@@ -141,7 +135,6 @@ Proof.
   apply inv_Sn_pos.
 Qed.
 End FactorialOrderTheorems.
-
 
 Section EmbedNat.
 
@@ -190,4 +183,3 @@ Proof.
   apply (tuple_cons 1 0).
   apply (tuple_cons 0 (IHd i)).
 Defined.
-

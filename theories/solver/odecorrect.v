@@ -10,7 +10,7 @@
    - passes through all computed points, y(t_k) = y_k,
    - is analytic on [t_0, t_n],
    - and is the only solution of the initial value problem on [t_0, t_n].
-   ball_run_correct: for balls over E (algebraball.v), the exact trajectory along the
+   ball_run_correct: for balls over E (ball.v), the exact trajectory along the
    steps of a successful ball run is such a run, and every successful ball run along
    these steps, at any precision, encloses the solution at the step times.
    solve_correct: the balls returned by solve (ballsolver.v) enclose the solution at the
@@ -20,9 +20,8 @@
 From Stdlib Require Import QArith List Arith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple polynomial polyivp coqreals.
-Require Import normedspace normedalgebra derivative odesolution psderivative qpower realpowers seriesproduct intervalproj polystep trajectory gluing uniqueness.
-Require Import qr transfer algebraball ballstep ballsolver breal brealcr ballreal.
+Require Import tuple algebra archimedean powers polynomial polyivp transfer normedspace derivative.
+Require Import powerseries odesolution polystep trajectory ball breal ballstep ballsolver ballreal.
 
 Section Correct.
 Context `{CR : ConstructiveReals}.
@@ -158,15 +157,15 @@ Proof. intros J. rewrite (nth_indep _ x (f 0%nat)) by (rewrite length_map, lengt
 
 Definition step_sizes (l : list Z) j : Q := Qmake 1 (Z.to_pos (Z.shiftl 1 (nth j l 0%Z))).
 
-Lemma run_firstn {Bt} `{BallOps Bt} {d} w (pb : (@mpoly Bt (S d))^(S d)) Fb N ss : forall n yb,
-  run w pb Fb N ss yb <> None -> run w pb Fb N (firstn n ss) yb <> None.
+Lemma run_firstn {Bt} `{BallOps Bt} {d} w (pb : (@mpoly Bt (S d))^(S d)) Fb l : forall n yb,
+  run w pb Fb l yb <> None -> run w pb Fb (firstn n l) yb <> None.
 Proof.
-  induction ss as [|s ss IH]; intros [|n] yb R; cbn [firstn run] in *; try discriminate; auto.
+  induction l as [|[N s] l IH]; intros [|n] yb R; cbn [firstn run] in *; try discriminate; auto.
   destruct (step w pb Fb N s yb); [apply IH; auto|contradiction].
 Qed.
 
 (* ball runs over a complete normed algebra E: the exact trajectory along the steps of a
-   successful ball run is a run of the solver, so it lies on the unique analytic solution
+   successful ball run, each with its own order and size, is a run of the solver, so it lies on the unique analytic solution
    of the initial value problem, and every successful ball run encloses that solution *)
 Section BallRun.
 Context `{CR : ConstructiveReals}.
@@ -178,18 +177,18 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 #[local] Existing Instance bt_setoid.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (Nmax : nat).
 Variables (wc : Z) (Hwc : (0 <= wc)%Z) (pc : (@mpoly Bt (S d))^(S d)) (Fc : (list (@mpoly Bt (S d)))^(S d)).
-Variables (Nc : nat) (HNc : (Nc <= Nmax)%nat) (Hc : encl d p Nmax wc pc Fc).
-Variables (ss : list Z) (y0 : E^(S d)) (yb : Bt^(S d)) (Hy : trel (inbE wc) y0 yb)
-  (Hss : run wc pc Fc Nc ss yb <> None).
+Variables (Hc : encl d p Nmax wc pc Fc) (l : list (nat * Z)) (Hl : orders_ok Nmax l).
+Variables (y0 : E^(S d)) (yb : Bt^(S d)) (Hy : trel (inbE wc) y0 yb) (Hrun : run wc pc Fc l yb <> None).
+Local Notation ss := (map snd l).
 
 (* the exact trajectory after the first n steps *)
-Local Notation xr n := (exact_run d p Nmax wc Hwc pc Fc Nc HNc Hc (firstn n ss) y0 yb Hy).
+Local Notation xr n := (exact_run d p wc pc Fc (firstn n l) y0 yb).
 
-Lemma exact_run_valid : run_valid p (fun n => xr n) (step_sizes ss) (run_weight wc pc Fc Nc ss yb) (length ss).
+Lemma exact_run_valid : run_valid p (fun n => xr n) (step_sizes ss) (run_weight wc pc Fc l yb) (length l).
 Proof.
   intros n J.
-  destruct (exact_run_prefix d p Nmax wc Hwc pc Fc Nc HNc Hc ss y0 yb Hy n J Hss) as [Hh Ex].
-  rewrite Ex. set (y := exact_run _ _ _ _ _ _ _ _ _ _ (firstn n ss) _ _ _) in *.
+  destruct (exact_run_prefix d p Nmax wc Hwc pc Fc Hc l y0 yb n Hl Hy J Hrun) as [Hh Ex].
+  rewrite Ex. set (y := exact_run _ _ _ _ _ (firstn n l) _ _) in *.
   split; [|split].
   - unfold Qlt. simpl. lia.
   - exact (le_trans _ _ _ (le_abs _) Hh).
@@ -197,32 +196,32 @@ Proof.
     rewrite Ht, Ysol_nth by lia. rewrite addC. reflexivity.
 Qed.
 
-Lemma step_sizes_time l : forall j (s : R) q, (j <= length l)%nat -> s == inject_Q q ->
-  run_time (step_sizes l) s j == inject_Q (fold_left (fun t s => t + Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q (firstn j l) q).
+Lemma step_sizes_time zs : forall j (s : R) q, (j <= length zs)%nat -> s == inject_Q q ->
+  run_time (step_sizes zs) s j == inject_Q (fold_left (fun t s => t + Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q (firstn j zs) q).
 Proof.
-  unfold run_time. induction l as [|x l IH]; intros [|n] s q J Es; simpl in J; try lia; cbn [run_end firstn fold_left]; auto.
-  assert (Sh : forall j k (s : R), run_end (step_sizes (x :: l)) j (S k) s = run_end (step_sizes l) j k s)
+  unfold run_time. induction zs as [|x zs IH]; intros [|n] s q J Es; simpl in J; try lia; cbn [run_end firstn fold_left]; auto.
+  assert (Sh : forall j k (s : R), run_end (step_sizes (x :: zs)) j (S k) s = run_end (step_sizes zs) j k s)
     by (intros j0; induction j0; intros; simpl; auto).
   rewrite Sh. apply IH; [lia|]. unfold h. rewrite Es, <- archimedean.Qplus. reflexivity.
 Qed.
 
-Theorem ball_run_correct : (0 < length ss)%nat ->
+Theorem ball_run_correct : (0 < length l)%nat ->
   { y : R -> E^(S d) &
     ivp_solution (poly_field p) (inject_Q 0) y0 (inject_Q (time ss)) y *
-    (forall n, (n <= length ss)%nat -> y (inject_Q (time (firstn n ss))) == xr n) *
-    (forall n w pb Fb N yw r, (0 <= w)%Z -> (N <= Nmax)%nat -> encl d p Nmax w pb Fb -> (n <= length ss)%nat ->
-       trel (inbE w) y0 yw -> run w pb Fb N (firstn n ss) yw = Some r ->
+    (forall n, (n <= length l)%nat -> y (inject_Q (time (firstn n ss))) == xr n) *
+    (forall n w pb Fb l' yw r, (0 <= w)%Z -> encl d p Nmax w pb Fb -> (n <= length l)%nat ->
+       orders_ok Nmax l' -> map snd l' = firstn n ss -> trel (inbE w) y0 yw -> run w pb Fb l' yw = Some r ->
        trel (inbE w) (y (inject_Q (time (firstn n ss)))) r) *
     (forall i, (i <= d)%nat -> analytic_on (fun t => tuple_nth i (y t) 0) (inject_Q 0) (inject_Q (time ss))) *
     (forall z, ivp_solution (poly_field p) (inject_Q 0) y0 (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
 Proof.
-  intros N. set (n := length ss).
-  destruct (run_correct d p _ (step_sizes ss) (run_weight wc pc Fc Nc ss yb) n (inject_Q 0 : R) N exact_run_valid) as [Y [[[[Y0 DY] P] An] U]].
+  intros N. set (n := length l). assert (Ln : length ss = n) by apply length_map.
+  destruct (run_correct d p _ (step_sizes ss) (run_weight wc pc Fc l yb) n (inject_Q 0 : R) N exact_run_valid) as [Y [[[[Y0 DY] P] An] U]].
   set (T := run_time (step_sizes ss) (inject_Q 0 : R) n) in *.
   assert (Ej : forall j, (j <= n)%nat -> run_time (step_sizes ss) (inject_Q 0 : R) j == inject_Q (time (firstn j ss))).
-  { intros m J. unfold time. rewrite (injectQ_proper _ _ (Qred_correct _)). apply step_sizes_time; [auto|reflexivity]. }
-  assert (ET : T == inject_Q (time ss)) by (unfold T; rewrite Ej by lia; unfold n; rewrite firstn_all; reflexivity).
+  { intros m J. unfold time. rewrite (injectQ_proper _ _ (Qred_correct _)). apply step_sizes_time; [lia|reflexivity]. }
+  assert (ET : T == inject_Q (time ss)) by (unfold T; rewrite Ej, <- Ln, firstn_all by lia; reflexivity).
   assert (L1 : T <= inject_Q (time ss)) by (rewrite ET; apply le_refl).
   assert (L2 : inject_Q (time ss) <= T) by (rewrite ET; apply le_refl).
   assert (Ij : forall j, (j <= n)%nat -> in_interval (inject_Q 0 : R) T (run_time (step_sizes ss) (inject_Q 0 : R) j)).
@@ -240,8 +239,10 @@ Proof.
   - exact Y0.
   - exact (solution_restrict _ _ _ _ _ _ (le_refl _) L2 DY).
   - exact Pt.
-  - intros j w pb Fb M yw r W HM He J Hyw Hr i Hi a b.
-    pose proof (run_sound d p Nmax wc Hwc pc Fc Nc HNc Hc w W pb Fb M HM He (firstn j ss) y0 yb Hy yw r Hyw (run_firstn wc pc Fc Nc ss j yb Hss) Hr i Hi a b) as X.
+  - intros j w pb Fb l' yw r W He J O' Es Hyw Hr i Hi a b.
+    assert (Oj : orders_ok Nmax (firstn j l)) by (pose proof Hl as O; rewrite <- (firstn_skipn j l) in O; exact (proj1 (proj1 (Forall_app _ _ _) O))).
+    pose proof (run_sound d p Nmax wc Hwc pc Fc Hc w W pb Fb He (firstn j l) l' y0 yb yw r Oj O'
+                  ltac:(rewrite <- firstn_map; exact Es) Hy Hyw (run_firstn wc pc Fc l j yb Hrun) Hr i Hi a b) as X.
     refine (inbE_proper w _ _ _ _ X). apply tuple_nth_proper; [symmetry; apply Pt; auto|reflexivity].
   - intros i Hi s Is. destruct (An i Hi s (conj (proj1 Is) (le_trans _ _ _ (proj2 Is) L2))) as [c [M [Rb [rho [A1 A2]]]]].
     exists c, M, Rb, rho. split; [exact A1|]. intros h0 Hh I. apply A2; auto. split; [apply I|apply (le_trans _ _ _ (proj2 I) L2)].
@@ -250,7 +251,7 @@ Proof.
 Qed.
 End BallRun.
 
-(* the balls returned by solve enclose the solution at the step times *)
+(* the balls returned by steps and solve enclose the solution at the step times *)
 Section Solve.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -262,22 +263,48 @@ Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB
 #[local] Existing Instance bt_setoid.
 Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
 
+(* the balls of a run at any precision w, order N and step sizes 2^-j h_max enclose the
+   solution at the step times *)
+Lemma is_run_correct w N j l : (0 <= w)%Z -> (N <= Nmax)%nat -> is_run (Bt := Bt) D w N j l -> (0 < length l)%nat ->
+  { y : CRcarrier CR -> E^(S d) &
+    ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
+    (forall i, (i <= length l)%nat ->
+       trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
+Proof.
+  intros W L R N0.
+  assert (Ri : forall i, run w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) (const_order N (map fst (firstn i l))) (ball_y0 D w)
+     = Some (last_ball (ball_y0 D w) (firstn i l))) by (intros i; apply (srun_run D w N j), R).
+  pose proof (Ri (length l)) as Ra. rewrite firstn_all in Ra.
+  destruct (ball_run_correct (CR := CR) d (pE (E := E) d ivp.(ivp_rhs)) Nmax w W _ _
+              (encl_D D w W) (const_order N (map fst l)) (const_order_ok _ _ _ L) (start D) (ball_y0 D w) (y0_inb D w W)
+              ltac:(rewrite Ra; discriminate) ltac:(unfold const_order; rewrite !length_map; exact N0))
+    as [Y [[[[S P] B] An] U]]. rewrite const_order_snd in *.
+  exists Y. split; [exact S|]. intros i J. rewrite <- firstn_map.
+  apply (B i w _ _ (const_order N (firstn i (map fst l))) (ball_y0 D w) _ W (encl_D D w W)
+           ltac:(unfold const_order; rewrite !length_map; exact J) (const_order_ok _ _ _ L) (const_order_snd _ _) (y0_inb D w W)).
+  rewrite firstn_map. apply Ri.
+Qed.
+
+(* the steps at fixed parameters, also if they do not reach T *)
+Theorem steps_correct T w N j k : (0 <= w)%Z -> (N <= Nmax)%nat ->
+  let l := snd (steps (Bt := Bt) D T w N j k nil 0%Z (ball_y0 D w)) in (0 < length l)%nat ->
+  { y : CRcarrier CR -> E^(S d) &
+    ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
+    (forall i, (i <= length l)%nat ->
+       trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
+Proof.
+  intros W L. apply (is_run_correct w N j); auto.
+  apply steps_run; [intros i; rewrite firstn_nil; reflexivity|reflexivity].
+Qed.
+
 Theorem solve_correct T k wmax : let (w, l) := solve (Bt := Bt) D T k wmax in (0 < length l)%nat ->
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
-    (forall j, (j <= length l)%nat ->
-       trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn j l))))) (last_ball (ball_y0 D w) (firstn j l))) }.
+    (forall i, (i <= length l)%nat ->
+       trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
 Proof.
-  pose proof (solve_run (Bt := Bt) D T k wmax) as R. destruct solve as [w l]. destruct R as [W R]. intros N.
-  assert (Rj : forall j, run w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) (order Nmax w) (map fst (firstn j l)) (ball_y0 D w)
-     = Some (last_ball (ball_y0 D w) (firstn j l))) by (intros j; apply (grun_run D w (guard w)), R).
-  pose proof (Rj (length l)) as Ra. rewrite firstn_all in Ra.
-  destruct (ball_run_correct (CR := CR) d (pE (E := E) d ivp.(ivp_rhs)) Nmax w W _ _ (order Nmax w) (order_le _ _)
-              (encl_D D w W) (map fst l) (start D) (ball_y0 D w) (y0_inb D w W) ltac:(rewrite Ra; discriminate) ltac:(rewrite length_map; exact N))
-    as [Y [[[[S P] B] An] U]].
-  exists Y. split; [exact S|]. intros j J. rewrite <- firstn_map.
-  apply (B j w _ _ (order Nmax w) (ball_y0 D w) _ W (order_le _ _) (encl_D D w W) ltac:(rewrite length_map; exact J) (y0_inb D w W)).
-  rewrite firstn_map. apply Rj.
+  pose proof (solve_run (Bt := Bt) D T k wmax) as R. destruct solve as [w l]. destruct R as [W R].
+  exact (is_run_correct w (order Nmax w) (halvings Nmax w) l W (order_le _ _) R).
 Qed.
 End Solve.
 
@@ -288,7 +315,7 @@ Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data 
 
 Section Steps.
 Variables (wp : nat) (ss : list Z)
-  (Hss : run (Z.of_nat wp) (ball_rhs (Z.of_nat wp) d ivp.(ivp_rhs)) (ball_Fis (Z.of_nat wp) d (Fis_at D Nmax)) (order Nmax (Z.of_nat wp)) ss (ball_y0 D (Z.of_nat wp)) <> None).
+  (Hss : run (Z.of_nat wp) (ball_rhs (Z.of_nat wp) d ivp.(ivp_rhs)) (ball_Fis (Z.of_nat wp) d (Fis_at D Nmax)) (const_order (order Nmax (Z.of_nat wp)) ss) (ball_y0 D (Z.of_nat wp)) <> None).
 
 Lemma points_correct : (0 < length ss)%nat ->
   { y : BR -> BR^(S d) &
@@ -300,14 +327,17 @@ Lemma points_correct : (0 < length ss)%nat ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
 Proof.
   intros N.
-  destruct (ball_run_correct (CR := BRealConstructive) d (@pA d ivp) Nmax (Z.of_nat wp) (wp0 wp) _ _ (order Nmax (Z.of_nat wp)) (order_le _ _)
-              (encl_D D (Z.of_nat wp) (wp0 wp)) ss (start D) (ball_y0 D (Z.of_nat wp)) (y0_inb D (Z.of_nat wp) (wp0 wp)) Hss N)
-    as [Y [[[[S P] _] An] U]].
+  destruct (ball_run_correct (CR := BRealConstructive) d (@pA d ivp) Nmax (Z.of_nat wp) (wp0 wp) _ _
+              (encl_D D (Z.of_nat wp) (wp0 wp)) _ (const_order_ok _ _ _ (order_le _ _)) (start D) (ball_y0 D (Z.of_nat wp)) (y0_inb D (Z.of_nat wp) (wp0 wp))
+              Hss ltac:(unfold const_order; rewrite length_map; exact N))
+    as [Y [[[[S P] _] An] U]]. rewrite const_order_snd in *.
+  assert (P' : forall n, (n <= length ss)%nat -> Y (inject_Q (time (firstn n ss))) == z D wp (firstn n ss)).
+  { intros n Hn. unfold z, const_order. rewrite <- firstn_map. apply P. unfold const_order. rewrite length_map. exact Hn. }
   exists Y. split; [split; [split|]|]; auto.
   intros j J i Hi. unfold points. rewrite nth_map_seq by lia. cbn [fst snd].
   rewrite nth_map_seq by lia. rewrite point_spec. unfold zi.
   rewrite (tuple_nth_indep _ i (inject_Q 0 : BR) 0) by lia.
-  apply (tuple_nth_proper i _ _ (P j J)). reflexivity.
+  apply (tuple_nth_proper i _ _ (P' j J)). reflexivity.
 Qed.
 End Steps.
 
@@ -322,10 +352,10 @@ Theorem trajectory_correct T k wmax : let ss := snd (choose_steps D T k wmax) in
     (forall z, ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
 Proof.
-  cbv zeta. unfold trajectory. pose proof (choose_steps_grun D T k wmax) as G.
+  cbv zeta. unfold trajectory. pose proof (choose_steps_run D T k wmax) as G.
   destruct (choose_steps D T k wmax) as [w ss]. cbn [fst snd] in *. destruct G as [W G].
   apply points_correct. rewrite ZArith.Znat.Z2Nat.id by exact W.
-  destruct (grun D w (guard w) (order Nmax w) ss (ball_y0 D w)) as [r|] eqn:E; [|congruence].
-  rewrite (grun_run D w (guard w) (order Nmax w) ss _ r E). discriminate.
+  destruct (srun D w (order Nmax w) (halvings Nmax w) ss (ball_y0 D w)) as [r|] eqn:E; [|congruence].
+  rewrite (srun_run D w (order Nmax w) (halvings Nmax w) ss _ r E). discriminate.
 Qed.
 End BallTrajectory.

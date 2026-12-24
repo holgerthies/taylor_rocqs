@@ -1,5 +1,5 @@
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp ball breal brealcr ballsolver complex complexball complexreach.
+Require Import tuple polyivp complex ball breal ballsolver complexball.
 Import ListNotations.
 Open Scope poly_scope.
 

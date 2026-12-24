@@ -4,7 +4,7 @@
 From Stdlib Require Import QArith Qround Arith Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple maxnorm normedspace normedalgebra realpowers.
+Require Import algebra archimedean powers normedspace.
 
 Section Complex.
 Context `{CR : ConstructiveReals}.

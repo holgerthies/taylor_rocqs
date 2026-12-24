@@ -1,7 +1,7 @@
 (* The runs of bench.sh in Rocq: endpoint_row gives the precision, the number of steps, the
    time and the final balls *)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp qr brealcr ball ballsolver ballreal complex complexball complexreach ballrun systems.
+Require Import tuple polyivp complex ball breal ballsolver ballreal complexball ballrun systems.
 
 Definition exp_data := prepare (E := BR) exp_ivp 40.
 Definition tan_data := prepare (E := BR) tan_ivp 40.

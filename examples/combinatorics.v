@@ -8,7 +8,7 @@
 From Stdlib Require Import List NArith ZArith Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
-Require Import algebra tuple polynomial liederiv formalsolution polyivp.
+Require Import tuple algebra formalsolution polynomial polyivp.
 Open Scope algebra_scope.
 
 #[global] Instance N_setoid : Setoid N.

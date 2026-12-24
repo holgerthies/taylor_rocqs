@@ -6,11 +6,9 @@
      (f * g)(a) = sum_{b + c = a} C(a, b) f(b) g(c),
    which needs no division, so it works over any commutative semiring.
 *)
-From Stdlib Require Import Ring.
-From Stdlib Require Import List Arith.
-From Stdlib Require Import Setoid.
-From Stdlib Require Import Classes.SetoidClass.
-Require Import algebra indexset.
+From Stdlib Require Import Ring List Arith.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+Require Import algebra multiindex.
 Open Scope algebra_scope.
 
 Section Hurwitz.

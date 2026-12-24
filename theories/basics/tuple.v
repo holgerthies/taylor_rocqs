@@ -2,14 +2,9 @@
    Definitions and Lemmas for working with tuples (fixed-length lists)
    and a setoid structure for them.
 *)
+From Stdlib Require Import SetoidList Psatz Classical List ZArith.
+From Stdlib Require Import Setoid Classes.SetoidClass.
 
-From Stdlib Require Import Setoid.
-From Stdlib Require Import SetoidList.
-From Stdlib Require Import Classes.SetoidClass.
-From Stdlib Require Import Psatz.
-From Stdlib Require Import Classical.
-From Stdlib Require Import List.
-From Stdlib Require Import ZArith.
 Import ListNotations.
 
 Definition tuple n A := {t : list A | length t = n}.
@@ -55,7 +50,6 @@ Proof.
   intros [x P] [y P'];simpl;apply eqlistA_equiv;apply setoid_equiv.
   intros [x P] [y P'] [z P''];simpl;apply eqlistA_equiv;apply setoid_equiv.
 Defined.
-
 
 Lemma tuple_nth_cons_hd {T m} (hd : T) (t : (@tuple m T)) d : (tuple_nth 0 (tuple_cons hd t) d) = hd.
 Proof.
@@ -271,4 +265,3 @@ Notation "t( x ; y ; .. ; z )" := (tuple_cons x (tuple_cons y .. (tuple_cons z n
 
 Notation "t( x )" := (tuple_cons x nil_tuple).
 Notation "t()" := nil_tuple.
-

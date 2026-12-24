@@ -1,3 +1,139 @@
+(* Finite sums over lists, germs with their norms, and the evaluation of germs. *)
+From Stdlib Require Import Permutation Qminmax ZArith QArith Qpower Qround Psatz List Arith.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+From Stdlib Require Import Reals.Abstract.ConstructiveReals.
+Require Import tuple algebra archimedean powers multiindex hurwitz normedspace.
+Import ListNotations.
+
+(* Finite sums over lists in a commutative semiring, and their order properties for reals. *)
+Section SemiRingSum.
+Context `{A_semiRing : SemiRing}.
+Add Ring SRing: (ComSemiRingTheory (A := A)).
+Local Open Scope algebra_scope.
+
+(* sum of h over a list *)
+Definition lsum {X} (h : X -> A) (l : list X) : A := fold_right (fun x s => h x + s) 0 l.
+
+Lemma lsum_app {X} (h : X -> A) l1 l2 : lsum h (l1 ++ l2) == lsum h l1 + lsum h l2.
+Proof. induction l1 as [|x l1 IH]; simpl; [ring | rewrite IH; ring]. Qed.
+
+Lemma lsum_map {X Y} (h : Y -> A) (m : X -> Y) l : lsum h (map m l) == lsum (fun x => h (m x)) l.
+Proof. induction l as [|x l IH]; simpl; [reflexivity | rewrite IH; reflexivity]. Qed.
+
+Lemma lsum_mul_l {X} (h : X -> A) x l : x * lsum h l == lsum (fun y => x * h y) l.
+Proof. induction l as [|y l IH]; simpl; [ring | rewrite <- IH; ring]. Qed.
+
+Lemma lsum_list_prod {X Y} (F : X -> A) (G : Y -> A) L1 L2 :
+  lsum (fun p => F (fst p) * G (snd p)) (list_prod L1 L2) == lsum F L1 * lsum G L2.
+Proof.
+  induction L1 as [|x L1 IH]; simpl; [ring|].
+  rewrite lsum_app, IH, lsum_map; simpl; rewrite <- lsum_mul_l; ring.
+Qed.
+
+Lemma lsum_perm {X} (h : X -> A) l l' : Permutation l l' -> lsum h l == lsum h l'.
+Proof.
+  induction 1; simpl; [reflexivity|rewrite IHPermutation; reflexivity|ring|].
+  rewrite IHPermutation1, IHPermutation2; reflexivity.
+Qed.
+
+Lemma lsum_zero {X} (h : X -> A) l : (forall x, In x l -> h x == 0) -> lsum h l == 0.
+Proof.
+  induction l as [|x l IH]; intros Hz; simpl; [reflexivity|].
+  rewrite Hz by (simpl; auto). rewrite IH by (intros y Hy; apply Hz; simpl; auto). ring.
+Qed.
+
+Lemma lsum_ext {X} (h h' : X -> A) l : (forall x, In x l -> h x == h' x) -> lsum h l == lsum h' l.
+Proof.
+  induction l as [|x l IH]; intros E; simpl; [reflexivity|].
+  rewrite (E x (or_introl eq_refl)), IH; [reflexivity|intros y Hy; apply E; right; exact Hy].
+Qed.
+
+Lemma lsum_flat_map {X Y} (h : Y -> A) (m : X -> list Y) l :
+  lsum h (flat_map m l) == lsum (fun x => lsum h (m x)) l.
+Proof. induction l as [|x l IH]; simpl; [reflexivity|rewrite lsum_app, IH; reflexivity]. Qed.
+
+Lemma lsum_list_prod_nested {X Y} (h : X * Y -> A) L1 L2 :
+  lsum h (list_prod L1 L2) == lsum (fun x => lsum (fun y => h (x, y)) L2) L1.
+Proof. induction L1 as [|x L1 IH]; simpl; [reflexivity|rewrite lsum_app, IH, lsum_map; reflexivity]. Qed.
+
+Lemma lsum_swap {X Y} (h : X -> Y -> A) l1 l2 :
+  lsum (fun x => lsum (fun y => h x y) l2) l1 == lsum (fun y => lsum (fun x => h x y) l1) l2.
+Proof.
+  induction l1 as [|x l1 IH]; simpl.
+  - induction l2 as [|y l2 IH2]; simpl; [reflexivity|rewrite <- IH2; ring].
+  - rewrite IH; clear IH; induction l2 as [|y l2 IH2]; simpl; [ring|rewrite <- IH2; ring].
+Qed.
+Lemma lsum_filter {X} (h : X -> A) (f : X -> bool) l :
+  lsum h l == lsum h (filter f l) + lsum h (filter (fun x => negb (f x)) l).
+Proof. induction l as [|x l IH]; simpl; [ring|]; destruct (f x); simpl; rewrite IH; ring. Qed.
+End SemiRingSum.
+
+Section ListSum.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+
+Lemma lsum_nonneg {X} (h : X -> R) l : (forall x, 0 <= h x) -> 0 <= lsum h l.
+Proof.
+  intros Hh; induction l as [|x l IH]; simpl; [apply le_refl|].
+  rewrite <- (add0 0) at 1; apply le_le_plus_le; auto.
+Qed.
+
+Section Remove.
+Context {X : Type} (dec : forall x y : X, {x = y} + {x <> y}) (h : X -> R).
+Hypothesis h_nonneg : forall x, 0 <= h x.
+
+Lemma lsum_remove_le p l : lsum h (remove dec p l) <= lsum h l.
+Proof.
+  induction l as [|q l IH]; simpl; [apply le_refl|].
+  destruct (dec p q) as [->|Hne]; simpl.
+  - rewrite <- (add0 (lsum h (remove dec q l))), addC.
+    apply le_le_plus_le; auto.
+  - apply le_le_plus_le; [apply le_refl|exact IH].
+Qed.
+
+Lemma lsum_remove_in p l : In p l -> h p + lsum h (remove dec p l) <= lsum h l.
+Proof.
+  induction l as [|q l IH]; simpl; [tauto|]; intros Hin.
+  destruct (dec p q) as [->|Hne]; simpl.
+  - apply le_le_plus_le; [apply le_refl|apply lsum_remove_le].
+  - destruct Hin as [->|Hin]; [congruence|].
+    setoid_replace (h p + (h q + lsum h (remove dec p l)))
+      with (h q + (h p + lsum h (remove dec p l))) by ring.
+    apply le_le_plus_le; [apply le_refl|auto].
+Qed.
+
+(* a duplicate-free sublist has a smaller sum *)
+Lemma lsum_incl P Q : NoDup P -> incl P Q -> lsum h P <= lsum h Q.
+Proof.
+  revert Q; induction P as [|p P IH]; intros Q HP Hi; simpl.
+  - apply lsum_nonneg, h_nonneg.
+  - inversion HP as [|? ? Hp HP']; subst.
+    eapply le_trans; [|apply (lsum_remove_in p), Hi; left; reflexivity].
+    apply le_le_plus_le; [apply le_refl|apply IH; auto].
+    intros x Hx; apply in_in_remove; [intros ->; contradiction|apply Hi; right; exact Hx].
+Qed.
+End Remove.
+
+(* a sum over a product of lists is the product of the sums *)
+Definition pair_eq_dec {X Y} (dx : forall a b : X, {a = b} + {a <> b})
+  (dy : forall a b : Y, {a = b} + {a <> b}) (p q : X * Y) : {p = q} + {p <> q}.
+Proof. decide equality. Defined.
+
+Lemma lsum_le {X} (h h' : X -> R) l : (forall x, In x l -> h x <= h' x) -> lsum h l <= lsum h' l.
+Proof.
+  induction l as [|x l IH]; intros E; simpl; [apply le_refl|].
+  apply le_le_plus_le; [apply E; left; reflexivity|apply IH; intros y Hy; apply E; right; exact Hy].
+Qed.
+
+Lemma lsum_inject_Q {X} (c : X -> Q) l :
+  lsum (fun x => inject_Q (c x)) l == inject_Q (fold_right (fun x s => c x + s)%Q 0%Q l).
+Proof. induction l as [|x l IH]; simpl; [rewrite Q0; reflexivity|rewrite IH, archimedean.Qplus; reflexivity]. Qed.
+
+End ListSum.
+
 (* Analytic germs.  A germ is given by its Hurwitz coefficients c_a (the derivatives
    at the center), a radius rho > 0 and a bound M on the weighted l1 norm
      ||c||_rho = sum_a |c_a| rho^|a| / a!  <=  M,
@@ -6,12 +142,6 @@
    directly.  The index set is any graded index set (nat, N^d, ...) and the
    coefficients live in a normed space (e.g. R^d).  The bound is stated for every
    finite set of distinct indices, so no enumeration of the index set is needed. *)
-From Stdlib Require Import ZArith QArith Qpower Qminmax Psatz List Arith.
-From Stdlib Require Import Setoid Classes.SetoidClass.
-From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean tuple indexset hurwitz normedspace normedalgebra qpower listsum.
-Import ListNotations.
-
 
 Section Germ.
 Context `{CR : ConstructiveReals}.
@@ -303,7 +433,6 @@ Definition germ_mul (f g : germ (J := J) (E := E)) : germ (J := J) (E := E) := {
                (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g))) |}.
 End AlgebraProduct.
 
-
 (* the indices a + e_i, a in Ls i, i < idx_dim *)
 Definition shifted_pairs (Ls : nat -> list J) : list (J * nat) :=
   flat_map (fun i => map (fun a => (idx_add a (idx_unit i), i)) (Ls i)) (seq 0 idx_dim).
@@ -483,3 +612,239 @@ Qed.
 End AlgebraBounds.
 
 End GermOperations.
+
+(* Evaluation of germs.
+   A germ g = (c, rho, M) with coefficients in a Banach space E is evaluated at a
+   point x : K^d (d the dimension of the index set), where E is a normed module over the
+   normed algebra K (NormedModule, normedspace.v), and |x_i| <= rho/2, as the limit of
+     germ_partial g x N = sum_{n < N} sum_{|a| = n} x^a c_a / a!,
+   where x^a c_a applies x_i to c_a a_i times.  The block of degree n has norm <= M 2^-n,
+   so the limit exists and |germ_eval g x - germ_partial g x N| <= M 2^-N.
+   For K = R these are real points; for K = E a normed algebra acting on itself, points
+   in E^d.  In one variable at a time t : K the partial sums are those of the series
+   sum_n t^n c_n / n! (germ_partial_tterm, germcomp.v). *)
+
+Section GermEval.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+
+Context {J : Type} `{IndexSet J}.
+Context {K : Type} `{NormedAlgebra (CR := CR) K}.
+Context {E : Type} `{BanachSpace (CR := CR) E} `{!NormedModule (CR := CR) K E}.
+Local Notation point := (K ^ (idx_dim (J := J))).
+
+(* x^a y = x_0^(a_0) (... (x_(d-1)^(a_(d-1)) y)) for the coordinates x_i = f i *)
+Fixpoint act_mono (d : nat) (f : nat -> K) : multi_index d -> E -> E :=
+  match d return multi_index d -> E -> E with
+  | O => fun _ y => y
+  | S d' => fun a y => act_pow (f 0%nat) (fst a) (act_mono d' (fun i => f (S i)) (snd a) y)
+  end.
+
+Lemma act_mono_zero d (f : nat -> K) y : act_mono d f (mi0 d) y == y.
+Proof. revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|]. apply IH. Qed.
+
+Lemma act_mono_scale d (f : nat -> K) (b : multi_index d) (c : R) y :
+  act_mono d f b (vscale c y) == vscale c (act_mono d f b y).
+Proof.
+  revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|].
+  rewrite (act_pow_proper _ _ _ _ (IH _ _)). apply act_pow_vscale.
+Qed.
+
+Lemma act_mono_bound d f a y s : 0 <= s -> (forall i, (i < d)%nat -> `|f i| <= s) ->
+  `|act_mono d f a y| <= npow s (mi_degree d a) * `|y|.
+Proof.
+  revert f; induction d as [|d IH]; intros f Hs Hf; simpl.
+  - rewrite mulC, mul1; apply le_refl.
+  - eapply le_trans; [apply act_pow_bound; [exact Hs|apply Hf; lia]|].
+    rewrite npow_plus, mulA. apply mul_le_compat_pos; [apply npow_pos, Hs|].
+    apply IH; [exact Hs|intros i Hi; apply Hf; lia].
+Qed.
+
+(* the terms c_a x^a / a! and the partial sums *)
+Definition inv_idx_fact (a : J) : R := inject_Q (/ inject_Z (Z.of_nat (idx_fact a))).
+
+Definition germ_term (c : J -> E) (x : point) (a : J) : E :=
+  vscale (inv_idx_fact a) (act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (c a)).
+
+(* all coordinates of x are at most s *)
+Definition coords_le (x : point) (s : R) := forall i, (i < idx_dim (J := J))%nat -> `|tuple_nth i x vzero| <= s.
+
+Definition germ_block (g : germ) (x : point) (n : nat) : E :=
+  vsum_list (germ_term (germ_coeffs g) x) (of_degree n).
+
+Definition germ_partial (g : germ) (x : point) (N : nat) : E :=
+  vsum_list (germ_block g x) (seq 0 N).
+
+Lemma germ_bound_nonneg (g : germ (J := J) (E := E)) : (0 <= germ_bound g)%Q.
+Proof. apply Qle_of; rewrite Q0; apply (germ_l1 g []), NoDup_nil. Qed.
+
+(* the hypothesis |x| <= rho/2 of the evaluation *)
+Definition in_half_radius (g : germ (J := J) (E := E)) (x : point) :=
+  coords_le x (inject_Q (germ_radius g / 2)).
+
+(* a term of degree >= N is bounded by 2^-N times its weight at rho *)
+Lemma germ_term_bound c rho x a N : (0 <= rho)%Q -> coords_le x (inject_Q (rho / 2)) ->
+  (N <= degree a)%nat ->
+  `|germ_term c x a| <= npow inv2 N * (`|c a| * inject_Q (hurwitz_weight rho a)).
+Proof.
+  intros Hr Hx Ha; unfold germ_term; rewrite norm_scale.
+  assert (Hf : 0 <= inv_idx_fact a)
+    by (unfold inv_idx_fact; rewrite <- Q0; apply Qle, Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia).
+  assert (Hrho : 0 <= (inject_Q rho : R)) by (rewrite <- Q0; apply Qle, Hr).
+  (* rho/2 = rho / 2 in R, and the weight rho^|a| / a! in R *)
+  assert (Hhalf : inject_Q (rho / 2) == inv2 * (inject_Q rho : R)).
+  { pose proof (npow_inv2 (R := CR) 1) as I; cbn [npow two_pow] in I; rewrite mul1 in I.
+    rewrite I, <- archimedean.Qmult; apply injectQ_proper; unfold Qdiv; apply Qmult_comm. }
+  assert (W : inject_Q (hurwitz_weight rho a) == npow (inject_Q rho) (degree a) * inv_idx_fact a).
+  { unfold hurwitz_weight, inv_idx_fact, Qdiv; rewrite archimedean.Qmult, npow_inject_Qpower; reflexivity. }
+  assert (B : `|act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (c a)|
+              <= npow inv2 (degree a) * npow (inject_Q rho) (degree a) * `|c a|).
+  { rewrite <- npow_mult. apply act_mono_bound; [apply mul_pos_pos; [apply inv2_pos|exact Hrho]|].
+    intros i Hi; rewrite <- Hhalf; apply Hx, Hi. }
+  rewrite (abs_pos _ Hf), W.
+  apply (le_trans _ (inv_idx_fact a * (npow inv2 N * npow (inject_Q rho) (degree a) * `|c a|))).
+  - apply mul_le_compat_pos; [exact Hf|]. apply (le_trans _ _ _ B).
+    apply mul_le_le_compat_pos; [apply mul_pos_pos; apply npow_pos; [apply inv2_pos|exact Hrho]|apply norm_nonneg| |apply le_refl].
+    apply mul_le_le_compat_pos; [apply npow_pos, inv2_pos|apply npow_pos, Hrho|apply npow_inv2_anti, Ha|apply le_refl].
+  - setoid_replace (inv_idx_fact a * (npow inv2 N * npow (inject_Q rho) (degree a) * `|c a|))
+      with (npow inv2 N * (`|c a| * (npow (inject_Q rho) (degree a) * inv_idx_fact a))) by ring.
+    apply le_refl.
+Qed.
+
+Lemma germ_terms_bound c rho x L N : (0 <= rho)%Q -> coords_le x (inject_Q (rho / 2)) ->
+  (forall a, In a L -> (N <= degree a)%nat) ->
+  `|vsum_list (germ_term c x) L| <= npow inv2 N * weighted_sum c rho L.
+Proof.
+  intros Hr Hx HL; apply (le_trans _ _ _ (norm_vsum_list _ _)).
+  induction L as [|a L IH]; simpl; [rewrite mul0; apply le_refl|].
+  rewrite distrL; apply le_le_plus_le.
+  - apply germ_term_bound; auto; apply HL; left; reflexivity.
+  - apply IH; intros; apply HL; right; assumption.
+Qed.
+
+(* the indices of degrees N, ..., N + m - 1 *)
+Lemma of_degrees_nodup N m : NoDup (flat_map of_degree (seq N m)).
+Proof.
+  apply NoDup_flat_map_disjoint; [apply seq_NoDup|intros; apply of_degree_nodup|].
+  intros i j a _ _ Hi Hj; apply of_degree_spec in Hi, Hj; congruence.
+Qed.
+
+Lemma of_degrees_ge N m a : In a (flat_map of_degree (seq N m)) -> (N <= degree a)%nat.
+Proof.
+  rewrite in_flat_map; intros [n [Hn Ha]]; apply in_seq in Hn; apply of_degree_spec in Ha; lia.
+Qed.
+
+Lemma germ_partial_add g x N m :
+  germ_partial g x (N + m)
+  == vadd (germ_partial g x N) (vsum_list (germ_term (germ_coeffs g) x) (flat_map of_degree (seq N m))).
+Proof.
+  unfold germ_partial; rewrite seq_app, vsum_list_app, vsum_list_flat_map; reflexivity.
+Qed.
+
+Section Bounds.
+Variables (g : germ (J := J) (E := E)) (x : point).
+Hypothesis Hx : in_half_radius g x.
+Local Notation M := (inject_Q (germ_bound g)).
+
+Lemma germ_radius_nonneg : (0 <= germ_radius g)%Q.
+Proof. apply Qlt_le_weak, germ_radius_pos. Qed.
+
+(* the tail beyond degree N is at most M 2^-N *)
+Lemma germ_partial_tail N m :
+  `|vsub (germ_partial g x (N + m)) (germ_partial g x N)| <= npow inv2 N * M.
+Proof.
+  rewrite germ_partial_add, vsub_vadd_l.
+  apply (le_trans _ _ _ (germ_terms_bound _ _ _ _ N germ_radius_nonneg Hx (of_degrees_ge N m))).
+  apply mul_le_compat_pos; [apply npow_pos, inv_Sn_pos|apply germ_l1, of_degrees_nodup].
+Qed.
+
+Lemma germ_partial_bound N : `|germ_partial g x N| <= M.
+Proof.
+  rewrite <- (vadd0_l (germ_partial g x N)), (germ_partial_add g x 0 N); simpl germ_partial.
+  rewrite !vadd0_l; apply (le_trans _ _ _ (germ_terms_bound _ _ _ _ 0 germ_radius_nonneg Hx (of_degrees_ge 0 N))).
+  simpl npow; rewrite mulC, mul1; apply germ_l1, of_degrees_nodup.
+Qed.
+
+(* the partial sums from the shift k on are fast Cauchy *)
+Definition germ_shift : nat := S (Z.to_nat (Qceiling (germ_bound g))).
+
+Lemma germ_partial_fast n :
+  `|vsub (germ_partial g x (germ_shift + S n)) (germ_partial g x (germ_shift + n))|
+  <= npow inv2 (S n).
+Proof.
+  replace (germ_shift + S n)%nat with (germ_shift + n + 1)%nat by lia.
+  apply (le_trans _ _ _ (germ_partial_tail _ _)); unfold germ_shift.
+  replace (S (Z.to_nat (Qceiling (germ_bound g))) + n)%nat
+    with (Z.to_nat (Qceiling (germ_bound g)) + S n)%nat by lia.
+  rewrite npow_plus.
+  setoid_replace (npow inv2 (Z.to_nat (Qceiling (germ_bound g))) * npow inv2 (S n) * M)
+    with (npow inv2 (S n) * (npow inv2 (Z.to_nat (Qceiling (germ_bound g))) * M)) by ring.
+  rewrite <- (mul1 (npow inv2 (S n))) at 2.
+  apply mul_le_compat_pos; [apply npow_pos, inv_Sn_pos|apply inv2_ceiling].
+Qed.
+
+Definition germ_eval_sig :
+  { v : E | forall n, `|vsub v (germ_partial g x (germ_shift + n))| <= npow inv2 n } :=
+  limit _ germ_partial_fast.
+End Bounds.
+
+(* a time t as a point of K^1 *)
+Definition time_point (t : K) : K^1 := tuple_cons t nil_tuple.
+
+(* the value of g at x *)
+Definition germ_eval g x (Hx : in_half_radius g x) : E := proj1_sig (germ_eval_sig g x Hx).
+
+Theorem germ_eval_spec g x Hx N :
+  `|vsub (germ_eval g x Hx) (germ_partial g x N)| <= npow inv2 N * inject_Q (germ_bound g).
+Proof.
+  apply le_of_inv2; intros m.
+  apply (le_trans _ _ _ (norm_vsub_triangle _ (germ_partial g x (germ_shift g + (N + m))%nat) _)).
+  rewrite addC; apply le_le_plus_le.
+  - replace (germ_shift g + (N + m))%nat with (N + (germ_shift g + m))%nat by lia.
+    apply germ_partial_tail, Hx.
+  - apply (le_trans _ _ _ (proj2_sig (germ_eval_sig g x Hx) (N + m)%nat)), npow_inv2_anti; lia.
+Qed.
+
+Theorem germ_eval_bound g x Hx : `|germ_eval g x Hx| <= inject_Q (germ_bound g).
+Proof.
+  apply le_of_inv2; intros m.
+  rewrite (vadd_vsub (germ_eval g x Hx) (germ_partial g x (germ_shift g + m))).
+  apply (le_trans _ _ _ (norm_triangle _ _)); rewrite addC; apply le_le_plus_le.
+  - apply germ_partial_bound, Hx.
+  - apply (proj2_sig (germ_eval_sig g x Hx)).
+Qed.
+
+End GermEval.
+
+(* One variable: the partial sums are the usual partial sums of sum_n t^n c_n / n!,
+   so germ_eval is the usual evaluation of the power series, for coefficients in a
+   Banach space E. *)
+Section OneVariable.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+
+Lemma inv_idx_fact_nat n : inv_idx_fact n == (inject_Q (1 # Pos.of_nat (fact n)) : R).
+Proof.
+  unfold inv_idx_fact; rewrite nat_fact; apply injectQ_proper.
+  rewrite <- (Nat2Pos.id (fact n)) at 1 by apply fact_neq_0; rewrite positive_nat_Z.
+  reflexivity.
+Qed.
+
+Context {E : Type} `{BanachSpace (CR := CR) E}.
+
+(* a time t with |t| <= rho/2 is in the domain of a germ in one variable *)
+Lemma in_half_radius_time {K : Type} `{NormedAlgebra (CR := CR) K} `{!NormedModule K E}
+  (g : germ (J := nat) (E := E)) (t : K) :
+  `|t| <= inject_Q (germ_radius g / 2) -> in_half_radius g (time_point t).
+Proof.
+  intros Ht [|i] Hi; [|cbn in Hi; lia]. unfold time_point. cbn [idx_dim nat_IndexSet].
+  rewrite tuple_nth_cons_hd. exact Ht.
+Qed.
+
+End OneVariable.

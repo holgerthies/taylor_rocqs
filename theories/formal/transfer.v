@@ -3,8 +3,8 @@
    Used for enclosures: a ball computation encloses the computation on reals. *)
 From Stdlib Require Import Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
+Require Import tuple algebra archimedean formalsolution polynomial polyivp.
 Import ListNotations.
-Require Import algebra archimedean tuple polynomial liederiv formalsolution polyivp.
 
 Section Transfer.
 Context {X Y : Type} `{SX : Setoid X} `{SY : Setoid Y}
@@ -105,7 +105,6 @@ Qed.
 
 Lemma const_to_mpoly_rel n x y : R x y -> mrel R n (const_to_mpoly n x) (const_to_mpoly n y).
 Proof. intros. induction n; simpl; auto. Qed.
-
 
 Lemma eval_tuple_rel n (p : @mpoly X n) q t u : mrel R n p q -> trel R t u -> R (eval_tuple p t) (eval_tuple q u).
 Proof.

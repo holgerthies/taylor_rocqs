@@ -1,3 +1,35 @@
+(* The solver for real problems with rational coefficients, and the points of a trajectory. *)
+From Stdlib Require Import ZArith QArith Qround Qabs Qminmax Qpower List Psatz.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+From Stdlib Require Import ConstructiveCauchyReals ConstructiveCauchyAbs ConstructiveRcomplete ConstructiveMinMax Reals.Abstract.ConstructiveReals.
+Require Import tuple algebra archimedean polynomial polyivp transfer ball.
+Require Import breal ballstep ballsolver.
+
+(* Rationals kept in lowest terms, so that coefficients computed from them stay small.
+   They are the coefficient type of the real solver; a rational q is read as the
+   coefficient or initial value Qred q. *)
+Record Qr := mkQr { qr : Q }.
+#[global] Instance Qr_setoid : Setoid Qr.
+Proof. exists (@eq Qr). split; auto. intros a b c -> ->; auto. Defined.
+#[global] Instance Qr_rawRing : @RawRing Qr _ :=
+  {| zero := mkQr 0; one := mkQr 1;
+     add := fun a b => mkQr (Qred (QArith_base.Qplus (qr a) (qr b)));
+     mul := fun a b => mkQr (Qred (QArith_base.Qmult (qr a) (qr b))) |}.
+#[global] Instance Qr_rawRingWithOpp : @RawRingWithOpp Qr _ _ :=
+  {| opp := fun a => mkQr (QArith_base.Qopp (qr a)) |}.
+#[global] Instance Qr_rawFieldOps : @RawFieldOps Qr _ _ _ :=
+  {| inject_Q := fun q => mkQr (Qred q); abs := fun a => mkQr (Qabs (qr a));
+     max := fun a b => mkQr (Qmax (qr a) (qr b)); inv_approx := fun a => mkQr (Qinv (qr a));
+     upper := fun a => Z.to_nat (Qceiling (qr a)) |}.
+
+Definition toQr (q : Q) : Qr := mkQr (Qred q).
+Coercion toQr : Q >-> Qr.
+Definition QrConst (q : Q) : PolyExpr Qr := PConst (toQr q).
+Coercion QrConst : Q >-> PolyExpr.
+
+(* rationals in tuples t(q; ...) of expected type Qr^n are read as Qr *)
+Arguments tuple_cons {A n} & x t.
+
 (* Trajectories of polynomial IVPs as constructive reals.
 
    This is the real instance of the generic ball solver (ballsolver.v): coefficients are
@@ -10,19 +42,12 @@
    or, if no run gives a small enough ball, a ball of the framework value itself.
    Either way the framework value lies in the ball, so the value of the point is the
    framework value without any assumption on the ball computation (point_spec). *)
-From Stdlib Require Import ZArith QArith Qround Qabs Qminmax Qpower List Psatz.
-From Stdlib Require Import Setoid Classes.SetoidClass.
-From Stdlib.Reals Require Import ConstructiveCauchyReals ConstructiveCauchyAbs ConstructiveRcomplete.
-From Stdlib.Reals.Abstract Require Import ConstructiveReals ConstructiveMinMax.
-From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import qpower algebra archimedean tuple polynomial polyivp liederiv formalsolution coqreals.
-Require Import qr transfer ball algebraball ballstep ballsolver breal brealcr.
 Import ListNotations.
 
 (* the real instance of the ball solver (ballsolver.v): coefficients Qr, values in the
    reals, real balls *)
 #[global] Instance real_coeff_val `{CR : ConstructiveReals} : CoeffVal Qr (CRcarrier CR) := fun c => inject_Q (qr c).
-#[global] Instance real_coeff_ball : CoeffBall Qr ball := fun w c => of_Q w (qr c).
+#[global] Instance real_coeff_ball : CoeffBall Qr ball := fun w c n => of_Q w (qr c * (1 # n))%Q.
 
 Section RealCoeffs.
 Context `{CR : ConstructiveReals}.
@@ -37,7 +62,8 @@ Proof.
   - simpl. rewrite Q1. reflexivity.
   - intros a b. cbn [qr add Qr_rawRing]. rewrite Qred_correct, archimedean.Qplus. reflexivity.
   - intros a b. cbn [qr mul Qr_rawRing]. rewrite Qred_correct, archimedean.Qmult. reflexivity.
-  - intros w w0 c. apply inb_of_Q, w0.
+  - intros w w0 c n. apply (inb_proper w (inject_Q (qr c * (1 # n))%Q)); [|apply inb_of_Q, w0].
+    rewrite Qmult_comm, archimedean.Qmult. reflexivity.
 Qed.
 End RealCoeffs.
 
@@ -59,8 +85,8 @@ Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data 
 Definition small w (b : ball) n :=
   Qle_bool (Qmake (e b) (Z.to_pos (Z.shiftl 1 w))) (2 ^ (n - 2)).
 
-(* the run at the first precision w, w raised by the factor 3/2 at most fuel times as
-   in raise_prec, after which all radii are <= 2^(n-2) *)
+(* the run at the first precision w, w raised by the factor 3/2 at most fuel times,
+   after which all radii are <= 2^(n-2) *)
 Fixpoint approx ss (n w : Z) (fuel : nat) : option (Z * ball^(S d)) :=
   match brun (Bt := ball) D w (order Nmax w) ss with
   | Some r =>
@@ -96,17 +122,19 @@ Qed.
 
 Lemma wp0 : (0 <= Z.of_nat wp)%Z. Proof. lia. Qed.
 
-(* the framework trajectory after the steps ss; the run at precision wp supplies the proofs
-   that the steps are inside the domain of the framework solution *)
+(* the framework trajectory after the steps ss; if the run at precision wp succeeds, the
+   steps are inside the domain of the framework solution *)
 Definition z : BR^(S d) :=
-  exact_run (CR := BRealConstructive) d pA Nmax (Z.of_nat wp) wp0 _ _ (order Nmax (Z.of_nat wp)) (order_le _ _) (encl_D D (Z.of_nat wp) wp0) ss (start D) (ball_y0 D (Z.of_nat wp)) (y0_inb D (Z.of_nat wp) wp0).
+  exact_run (CR := BRealConstructive) d pA (Z.of_nat wp) (ball_rhs (Z.of_nat wp) d ivp.(ivp_rhs)) (ball_Fis (Z.of_nat wp) d (Fis_at D Nmax))
+    (const_order (order Nmax (Z.of_nat wp)) ss) (start D) (ball_y0 D (Z.of_nat wp)).
 
 Lemma z_inb w N r : (0 <= w)%Z -> (N <= Nmax)%nat -> brun (Bt := ball) D (Z.of_nat wp) (order Nmax (Z.of_nat wp)) ss <> None ->
   brun (Bt := ball) D w N ss = Some r -> trel (inb w) z r.
 Proof.
   intros W HN Hc E. rewrite (brun_run _ _ _ _ (order_le _ _)) in Hc. rewrite (brun_run _ _ _ _ HN) in E.
-  exact (run_sound (CR := BRealConstructive) (Bt := ball) d pA Nmax (Z.of_nat wp) wp0 _ _ (order Nmax (Z.of_nat wp)) (order_le _ _) (encl_D D (Z.of_nat wp) wp0) w W _ _ N HN (encl_D D w W)
-           ss (start D) _ (y0_inb D (Z.of_nat wp) wp0) _ r (y0_inb D w W) Hc E).
+  refine (run_sound (CR := BRealConstructive) (Bt := ball) d pA Nmax (Z.of_nat wp) wp0 _ _ (encl_D D (Z.of_nat wp) wp0) w W _ _ (encl_D D w W)
+           _ _ (start D) _ _ r (const_order_ok _ _ _ (order_le _ _)) (const_order_ok _ _ _ HN) _ (y0_inb D (Z.of_nat wp) wp0) (y0_inb D w W) Hc E).
+  rewrite !const_order_snd. reflexivity.
 Qed.
 
 Definition zi i := tuple_nth i z (inject_Q 0).

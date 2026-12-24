@@ -1,3 +1,43 @@
+(* The Lie derivative, and formal solutions of ODEs by the Taylor map. *)
+From Stdlib Require Import Psatz Arith List.
+From Stdlib Require Import Setoid Classes.SetoidClass.
+Require Import tuple algebra multiindex hurwitz.
+
+(* The Lie derivative along y' = F(y): for a vector field F over a partial differential
+   semiring, lie_deriv F p = sum_i F_i * pdiff i p is a derivation.  The polynomial
+   instance is in polyivp.v. *)
+Open Scope algebra_scope.
+
+Section LieDerivative.
+Context {P : Type} `{P_pdiff : PartialDifferentialRing (A := P)}.
+Add Ring PRing : (ComSemiRingTheory (A := P)).
+Context {d : nat}.
+
+Definition lie_deriv (F : P^d) (p : P) : P := sum (fun i => F\_i * pdiff i p) d.
+
+Lemma lie_deriv_derivation (F : P^d) : Derivation (lie_deriv F).
+Proof.
+  unfold lie_deriv; constructor.
+  - intros p q Hpq; apply sum_ext; intros i _; rewrite Hpq; reflexivity.
+  - intros p q; rewrite sum_plus; apply sum_ext; intros i _.
+    rewrite pdiff_plus; ring.
+  - intros p q; rewrite (mulC (sum _ d) q), !sum_mult, sum_plus.
+    apply sum_ext; intros i _.
+    rewrite pdiff_mult; ring.
+  - apply sum_zero; intros i _; rewrite pdiff_one; apply mul0.
+Qed.
+
+(* the Lie derivative of the i-th variable v, i.e. pdiff i v = 1 and pdiff j v = 0 for
+   j <> i, is the i-th component of F *)
+Lemma lie_deriv_variable (F : P^d) v i : (i < d)%nat -> pdiff i v == 1 ->
+  (forall j, (j < d)%nat -> j <> i -> pdiff j v == 0) -> lie_deriv F v == F\_i.
+Proof.
+  intros Hi H1 H0. unfold lie_deriv. rewrite (sum_single _ i); auto.
+  - rewrite H1; ring.
+  - intros j Hj N. rewrite H0; auto; ring.
+Qed.
+End LieDerivative.
+
 (*
    Formal solutions of ODEs in differential algebra.
    An ODE  y' = F(y), y(0) = y0  is described algebraically by a
@@ -9,12 +49,6 @@
    solution.  In other words, Hurwitz series over K form the cofree
    differential semiring over K (Keigher).
 *)
-From Stdlib Require Import Psatz.
-From Stdlib Require Import Arith.
-From Stdlib Require Import List.
-From Stdlib Require Import Setoid.
-From Stdlib Require Import Classes.SetoidClass.
-Require Import tuple algebra indexset hurwitz.
 Open Scope algebra_scope.
 
 (* Semiring homomorphisms. *)
@@ -30,7 +64,6 @@ Class SemiRingHom {R K : Type} `{SemiRing (A := R)} `{SemiRing (A := K)} (f : R 
 Section TimeSeries.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Add Ring KRing : (ComSemiRingTheory (A := K)).
-
 
 (* value at time 0 *)
 Definition hhead (a : H[nat, K]) : K := a 0%nat.
@@ -151,7 +184,6 @@ Context {R K : Type} `{R_semiRing : SemiRing (A := R)} `{K_semiRing : SemiRing (
 Add Ring KRing : (ComSemiRingTheory (A := K)).
 Context (D : R -> R) `{D_derivation : !Derivation D}.
 Context (eps : R -> K) `{eps_hom : !SemiRingHom eps}.
-
 
 (* phi is a homomorphism of differential semirings with initial value eps *)
 Record formal_solution (phi : R -> H[nat, K]) : Prop := {

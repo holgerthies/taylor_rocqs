@@ -8,7 +8,7 @@
 From Stdlib Require Import ZArith QArith List Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import brealcr algebra archimedean tuple polynomial polyivp coqreals ball breal qr ballsolver ballreal.
+Require Import tuple algebra archimedean polynomial polyivp ball breal ballsolver ballreal.
 Require Import derivative odesolution odecorrect.
 Import ListNotations.
 
@@ -19,15 +19,15 @@ Definition blow_ivp : APIVP (C := Qr) := {| ivp_rhs := t(QrConst 1%Q; vx * vx + 
 Definition blow_data := prepare (E := BR) blow_ivp 12.
 Close Scope poly_scope.
 
-(* the runs, with at most 5000 steps and precision at most 28 bits, take at least one
+(* the runs, with at most 5000 steps and precision at most 36 bits, take at least one
    step and reach time 2 and 1.57; the statements repeat the runs literally, so that they
    match trajectory_correct without unfolding *)
-Lemma blow_reaches : (0 < length (snd (choose_steps blow_data (2 # 1) 5000 28)))%nat /\
-  (2 # 1 <= time (snd (choose_steps blow_data (2 # 1) 5000 28)))%Q.
+Lemma blow_reaches : (0 < length (snd (choose_steps blow_data (2 # 1) 5000 36)))%nat /\
+  (2 # 1 <= time (snd (choose_steps blow_data (2 # 1) 5000 36)))%Q.
 Proof. apply reaches_spec. vm_cast_no_check (eq_refl true). Qed.
 
-Lemma tan_reaches : (0 < length (snd (choose_steps tan_data (157 # 100) 5000 28)))%nat /\
-  (157 # 100 <= time (snd (choose_steps tan_data (157 # 100) 5000 28)))%Q.
+Lemma tan_reaches : (0 < length (snd (choose_steps tan_data (157 # 100) 5000 36)))%nat /\
+  (157 # 100 <= time (snd (choose_steps tan_data (157 # 100) 5000 36)))%Q.
 Proof. apply reaches_spec. vm_cast_no_check (eq_refl true). Qed.
 
 Section Blowup.
@@ -60,7 +60,7 @@ Qed.
 Theorem tan_blowup_after_157 : { y : BR -> BR & ivp_solution (fun y => 1 + y * y) 0 0 (inject_Q (157 # 100)) y }.
 Proof.
   destruct tan_reaches as [L T].
-  destruct (trajectory_correct tan_data (157 # 100) 5000 28 L) as [x [[[X _] _] _]].
+  destruct (trajectory_correct tan_data (157 # 100) 5000 36 L) as [x [[[X _] _] _]].
   apply (ivp_solution_change _ (fun x => t(1 + x\_0 * x\_0)) _ _ 0 _ (inject_Q (157 # 100))) in X.
   2: { intros z. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. destruct i as [|i]; [|lia].
        rewrite poly_field_nth by lia. apply tan_rhs. }
@@ -78,7 +78,7 @@ Theorem blowup_after_2 : { x : BR -> BR^2 &
   ivp_solution (fun x => t(1; x\_0 * x\_0 + x\_1 * x\_1)) 0 0 (inject_Q (2 # 1)) x }.
 Proof.
   destruct blow_reaches as [L T].
-  destruct (trajectory_correct blow_data (2 # 1) 5000 28 L) as [x [[[X _] _] _]].
+  destruct (trajectory_correct blow_data (2 # 1) 5000 36 L) as [x [[[X _] _] _]].
   exists x. refine (ivp_solution_change _ _ _ _ _ _ _ _ _ _ _ X).
   - intros z. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite poly_field_nth by lia.
     destruct i as [|[|i]]; [apply blow_rhs_0|apply blow_rhs_1|lia].
