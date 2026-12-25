@@ -251,7 +251,7 @@ Proof.
 Qed.
 End BallRun.
 
-(* the balls returned by steps and solve enclose the solution at the step times *)
+(* the balls returned by approx_run and solve enclose the solution at the step times *)
 Section Solve.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -265,7 +265,7 @@ Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (
 
 (* the balls of a run at any precision w, order N and step sizes 2^-j h_max enclose the
    solution at the step times *)
-Lemma is_run_correct w N j l : (0 <= w)%Z -> (N <= Nmax)%nat -> is_run (Bt := Bt) D w N j l -> (0 < length l)%nat ->
+Lemma is_run_correct w N l : (0 <= w)%Z -> (N <= Nmax)%nat -> (exists j, is_run (Bt := Bt) D w N j l) -> (0 < length l)%nat ->
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
     (forall i, (i <= length l)%nat ->
@@ -273,7 +273,7 @@ Lemma is_run_correct w N j l : (0 <= w)%Z -> (N <= Nmax)%nat -> is_run (Bt := Bt
 Proof.
   intros W L R N0.
   assert (Ri : forall i, run w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) (const_order N (map fst (firstn i l))) (ball_y0 D w)
-     = Some (last_ball (ball_y0 D w) (firstn i l))) by (intros i; apply (srun_run D w N j), R).
+     = Some (last_ball (ball_y0 D w) (firstn i l))) by (destruct R as [j R]; intros i; apply (srun_run D w N j), R).
   pose proof (Ri (length l)) as Ra. rewrite firstn_all in Ra.
   destruct (ball_run_correct (CR := CR) d (pE (E := E) d ivp.(ivp_rhs)) Nmax w W _ _
               (encl_D D w W) (const_order N (map fst l)) (const_order_ok _ _ _ L) (start D) (ball_y0 D w) (y0_inb D w W)
@@ -286,15 +286,15 @@ Proof.
 Qed.
 
 (* the steps at fixed parameters, also if they do not reach T *)
-Theorem steps_correct T w N j k : (0 <= w)%Z -> (N <= Nmax)%nat ->
-  let l := snd (steps (Bt := Bt) D T w N j k nil 0%Z (ball_y0 D w)) in (0 < length l)%nat ->
+Theorem approx_run_correct T w N j k : (0 <= w)%Z -> (N <= Nmax)%nat ->
+  let l := snd (approx_run (Bt := Bt) D T w N j k nil 0%Z (ball_y0 D w)) in (0 < length l)%nat ->
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
     (forall i, (i <= length l)%nat ->
        trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
 Proof.
-  intros W L. apply (is_run_correct w N j); auto.
-  apply steps_run; [intros i; rewrite firstn_nil; reflexivity|reflexivity].
+  intros W L. apply (is_run_correct w N); auto. exists j.
+  apply approx_run_is_run; [intros i; rewrite firstn_nil; reflexivity|reflexivity].
 Qed.
 
 Theorem solve_correct T k wmax : let (w, l) := solve (Bt := Bt) D T k wmax in (0 < length l)%nat ->
@@ -304,7 +304,7 @@ Theorem solve_correct T k wmax : let (w, l) := solve (Bt := Bt) D T k wmax in (0
        trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
 Proof.
   pose proof (solve_run (Bt := Bt) D T k wmax) as R. destruct solve as [w l]. destruct R as [W R].
-  exact (is_run_correct w (order Nmax w) (halvings Nmax w) l W (order_le _ _) R).
+  exact (is_run_correct w (order Nmax w) l W (order_le _ _) R).
 Qed.
 End Solve.
 
@@ -355,7 +355,7 @@ Proof.
   cbv zeta. unfold trajectory. pose proof (choose_steps_run D T k wmax) as G.
   destruct (choose_steps D T k wmax) as [w ss]. cbn [fst snd] in *. destruct G as [W G].
   apply points_correct. rewrite ZArith.Znat.Z2Nat.id by exact W.
-  destruct (srun D w (order Nmax w) (halvings Nmax w) ss (ball_y0 D w)) as [r|] eqn:E; [|congruence].
-  rewrite (srun_run D w (order Nmax w) (halvings Nmax w) ss _ r E). discriminate.
+  destruct G as [j G]. destruct (srun D w (order Nmax w) j ss (ball_y0 D w)) as [r|] eqn:E; [|congruence].
+  rewrite (srun_run D w (order Nmax w) j ss _ r E). discriminate.
 Qed.
 End BallTrajectory.

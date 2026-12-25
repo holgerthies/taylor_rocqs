@@ -4,6 +4,8 @@
 usage: plot.py FILE              opens a window (in a process of its own) and deletes FILE
        plot.py FILE -o OUT.png   writes the picture
        --phase                   only the phase space, large and colored by time
+       --steps                   the solution, the radii of the balls and the step sizes
+       --ymax 30                 with --steps: cut off the solution at this value
        --shift 0,0,27            adds these numbers to the components (for a shifted system)
 
 FILE holds integers in binary, one row per line.  First row: w and the number of real parts
@@ -38,6 +40,8 @@ class Solution:
         rows = [[int(x, 2) for x in line.split()] for line in open(path)]
         (w, self.parts, *k), rows = rows[0], rows[1:]
         self.every = k[0] if k else 1
+        if len(rows) > 1 and rows[-1] == rows[-2]:     # the last point can be written twice
+            rows.pop()
         scale = 1 << w
         self.t = np.array([r[0] / r[1] for r in rows])
         vals = np.array([[x / scale for x in r[2:]] for r in rows]).reshape(len(rows), -1, self.parts, 3)
@@ -206,18 +210,28 @@ def set_style():
 
 def picture(s):
     import matplotlib.pyplot as plt
-    fig = plt.figure(figsize=(12, 7.5), layout='constrained')
-    fig.get_layout_engine().set(wspace=0.05, hspace=0.06)
-    grid = fig.add_gridspec(2, 2, height_ratios=[2, 1])
-    tt, yy = s.curve()
     plane = s.parts == 2 or s.dim > 1
-    draw_time(fig.add_subplot(grid[0, 0] if plane else grid[0, :]), s, tt, yy)
+    fig = plt.figure(figsize=(12, 5) if plane else (8, 5), layout='constrained')
+    grid = fig.add_gridspec(1, 2 if plane else 1, wspace=0.05)
+    tt, yy = s.curve()
+    draw_time(fig.add_subplot(grid[0]), s, tt, yy)
     if s.parts == 2:
-        draw_plane(fig.add_subplot(grid[0, 1]), s, yy)
+        draw_plane(fig.add_subplot(grid[1]), s, yy)
     elif s.dim > 1:
-        draw_phase(fig.add_subplot(grid[0, 1], **({'projection': '3d'} if s.dim > 2 else {})), s, yy)
-    draw_radius(fig.add_subplot(grid[1, 0]), s)
-    draw_steps(fig.add_subplot(grid[1, 1]), s)
+        draw_phase(fig.add_subplot(grid[1], **({'projection': '3d'} if s.dim > 2 else {})), s, yy)
+    fig.suptitle(caption(s), fontsize=10, color=MUTED, x=0.01, ha='left')
+    return fig
+
+
+def steps_picture(s, ymax=None):
+    """the solution, the radii of the balls and the step sizes against time"""
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(1, 3, figsize=(12, 4), layout='constrained')
+    draw_time(ax[0], s, *s.curve())
+    if ymax:
+        ax[0].set_ylim(-0.03 * ymax, ymax)
+    draw_radius(ax[1], s)
+    draw_steps(ax[2], s)
     fig.suptitle(caption(s), fontsize=10, color=MUTED, x=0.01, ha='left')
     return fig
 
@@ -227,11 +241,13 @@ def main():
     ap.add_argument('file')
     ap.add_argument('-o')
     ap.add_argument('--phase', action='store_true')
+    ap.add_argument('--steps', action='store_true')
+    ap.add_argument('--ymax', type=float)
     ap.add_argument('--shift', type=lambda x: [float(v) for v in x.split(',')])
     ap.add_argument('--window', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args()
     s = Solution(a.file, a.shift)
-    draw = phase_picture if a.phase else picture
+    draw = phase_picture if a.phase else (lambda s: steps_picture(s, a.ymax)) if a.steps else picture
     if a.o:
         matplotlib.use('Agg')
         set_style()

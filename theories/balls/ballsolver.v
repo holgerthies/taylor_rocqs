@@ -116,11 +116,10 @@ Definition ball_Fis w d (F : (list (@mpoly C (S d)))^(S d)) : (list (@mpoly Bt (
 End Data.
 
 (* The choices of the solver.  None of them matters for correctness; solver_reaches (reach.v)
-   shows that every run succeeds at a large enough precision w.
+   shows that the solver reaches T if the solution exists until then.
    - order: the Taylor polynomials have order w / 3 (rounded up), but at most Nmax;
-   - halvings: the step sizes are h = 2^-j h_max with j = halvings Nmax w.  j = 0 as long as the
-     order is w / 3 and w >= 11 (halvings_nonneg).  If the order is only Nmax, h is halved for
-     every Nmax + 1 further bits. *)
+   - the step sizes are h = 2^-j h_max, where j = 0 as long as the order is less than Nmax, and j
+     is increased by 1 after every attempt with the order Nmax (raise_prec). *)
 Definition order Nmax w := Nat.min (Z.to_nat (- (- w / 3))) Nmax.
 
 Lemma order_le Nmax w : (order Nmax w <= Nmax)%nat.
@@ -128,17 +127,6 @@ Proof. unfold order. lia. Qed.
 
 Lemma order_pos Nmax w : (1 <= Nmax)%nat -> (0 < w)%Z -> (1 <= order Nmax w)%nat.
 Proof. intros HN W. unfold order. pose proof (Z.div_lt_upper_bound (- w) 3 0 ltac:(lia) ltac:(lia)). lia. Qed.
-
-Definition halvings Nmax (w : Z) : Z := (- (- w / (Z.of_nat (order Nmax w) + 1)) - 3)%Z.
-
-Lemma halvings_nonneg Nmax w : (11 <= w)%Z -> (0 <= halvings Nmax w)%Z.
-Proof.
-  intros W. unfold halvings. set (n := Z.of_nat (order Nmax w)).
-  assert (n0 : (0 <= n)%Z) by lia.
-  assert (n3 : (3 * n <= w + 2)%Z).
-  { pose proof (Z.div_mod (- w) 3 ltac:(lia)). pose proof (Z.mod_pos_bound (- w) 3 ltac:(lia)). unfold n, order. lia. }
-  pose proof (Z.div_lt_upper_bound (- w) (n + 1) (- 2) ltac:(lia) ltac:(lia)). lia.
-Qed.
 
 (* the exponent s of the step size 2^-s = 2^-j h_max, where r = 4 M / rho and h_max = rho / (16 M)
    (4 r <= 1 / h) is rounded down to a power of 2 *)
@@ -294,24 +282,24 @@ Qed.
    and the ball after it; t is the time in units of 2^-w, a the ball at this time, and k the
    number of steps that are left.  The result is true if the steps reach T, and false if there
    are no steps left or a step fails. *)
-Fixpoint steps_with p F (T : Q) (w : Z) (N : nat) (j : Z) (k : nat) (l : list (Z * Bt^(S d))) (t : Z) (a : Bt^(S d))
+Fixpoint approx_run_with p F (T : Q) (w : Z) (N : nat) (j : Z) (k : nat) (l : list (Z * Bt^(S d))) (t : Z) (a : Bt^(S d))
   : bool * list (Z * Bt^(S d)) :=
   if Qle_bool T (t # Z.to_pos (Z.shiftl 1 w)) then (true, rev' l) else
   match k with
   | O => (false, rev' l)
   | S k' =>
     match next_step p F w N j a with
-    | Some (s, a') => steps_with p F T w N j k' ((s, a') :: l) (t + Z.shiftl 1 (w - s)) a'
+    | Some (s, a') => approx_run_with p F T w N j k' ((s, a') :: l) (t + Z.shiftl 1 (w - s)) a'
     | None => (false, rev' l) end
   end.
 
-Definition steps T w N j := steps_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) T w N j.
+Definition approx_run T w N j := approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) T w N j.
 
 (* the polynomials up to the order N are enough *)
-Lemma steps_with_order (D' : ivp_data (E := Ev) ivp Nmax) T w N j k : (N <= Nmax)%nat -> forall l t a,
-  steps_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D' N)) T w N j k l t a = steps T w N j k l t a.
+Lemma approx_run_order (D' : ivp_data (E := Ev) ivp Nmax) T w N j k : (N <= Nmax)%nat -> forall l t a,
+  approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D' N)) T w N j k l t a = approx_run T w N j k l t a.
 Proof.
-  intros L. unfold steps. rewrite !Fis_at_ok. induction k as [|k IH]; intros l t a; cbn [steps_with]; [reflexivity|].
+  intros L. unfold approx_run. rewrite !Fis_at_ok. induction k as [|k IH]; intros l t a; cbn [approx_run_with]; [reflexivity|].
   destruct Qle_bool; [reflexivity|]. rewrite !next_step_ok. destruct narrow; [|reflexivity]. cbv zeta.
   rewrite (step_lists _ _ _ _ _ _ _ L). destruct step; [apply IH|reflexivity].
 Qed.
@@ -320,35 +308,34 @@ Qed.
 Definition time (ss : list Z) : Q :=
   Qred (fold_left (fun t s => t + Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q ss 0%Q).
 
-(* the precision after a run at precision w that only reached time t: 3/2 w, or more if the
-   part t / T of the way suggests that a run until T needs more (x / 0 = 0 in Q) *)
-Definition next_prec (T t : Q) (w : Z) : Z := Z.max (3 * w / 2) (Qceiling (inject_Z w * T / t) + 5).
-
 (* The outer loop (the second algorithm in the paper): the steps from time 0 at precision w, with
-   the order and the step sizes chosen by order and halvings; if they do not reach T, again at the
-   precision next_prec, at most wmax.  D' contains the derivative polynomials computed so far *)
-Fixpoint raise_prec (D' : ivp_data (E := Ev) ivp Nmax) (T : Q) (k : nat) (wmax : Z) (n : nat) (w : Z)
+   the order given by order and step sizes 2^-j h_max; if they do not reach T, again at the
+   precision 3/2 w, at most wmax, and with j + 1 if the order was already Nmax.  D' contains the
+   derivative polynomials computed so far *)
+Definition next_j (w j : Z) : Z := if Nat.eqb (order Nmax w) Nmax then (j + 1)%Z else j.
+
+Fixpoint raise_prec (D' : ivp_data (E := Ev) ivp Nmax) (T : Q) (k : nat) (wmax : Z) (n : nat) (w j : Z)
   : Z * list (Z * Bt^(S d)) :=
   let N := order Nmax w in
   let D1 := extend D' N in
-  let '(b, l) := steps_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D1 N)) T w N (halvings Nmax w) k [] 0 (ball_y0 D w) in
+  let '(b, l) := approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D1 N)) T w N j k [] 0 (ball_y0 D w) in
   match n with
   | O => (w, l)
   | S n' => if (b || Z.leb wmax w)%bool then (w, l)
-            else raise_prec D1 T k wmax n' (Z.min wmax (next_prec T (time (map fst l)) w))
+            else raise_prec D1 T k wmax n' (Z.min wmax (3 * w / 2)) (next_j w j)
   end.
 
 (* the precision of the first attempt: 20 bits, and one more for every 32 steps of the first
    step size h = 2^-s that fit into T, as an estimate of the bits lost until T *)
 Definition start_prec (T : Q) : Z :=
   let y := ball_y0 D 20 in
-  let s := step_size (halvings Nmax 20) (radius 20 (weight_exp 20 y) (ball_rhs 20 d ivp.(ivp_rhs)) y) in
+  let s := step_size 0 (radius 20 (weight_exp 20 y) (ball_rhs 20 d ivp.(ivp_rhs)) y) in
   (20 + Z.max 0 (Qceiling (T * inject_Z (Z.shiftl 1 s) / 32)))%Z.
 
 (* the precision and the steps until time T with their balls, with at most k steps and
    precision at most wmax *)
 Definition solve T k wmax : Z * list (Z * Bt^(S d)) :=
-  raise_prec D T k wmax (Z.to_nat wmax) (Z.max 0 (Z.min (start_prec T) wmax)).
+  raise_prec D T k wmax (Z.to_nat wmax) (Z.max 0 (Z.min (start_prec T) wmax)) 0.
 
 (* only the precision and the exponents of the steps *)
 Definition choose_steps T k wmax : Z * list Z :=
@@ -377,37 +364,37 @@ Proof.
     rewrite map_app, last_ball_snoc. cbn [map fst]. rewrite srun_snoc, (is_run_all w N j l R). exact G.
 Qed.
 
-Lemma steps_run T w N j : forall k l t a,
-  is_run w N j (rev l) -> a = last_ball (ball_y0 D w) (rev l) -> is_run w N j (snd (steps T w N j k l t a)).
+Lemma approx_run_is_run T w N j : forall k l t a,
+  is_run w N j (rev l) -> a = last_ball (ball_y0 D w) (rev l) -> is_run w N j (snd (approx_run T w N j k l t a)).
 Proof.
-  unfold steps. induction k as [|k IH]; intros l t a R A; cbn [steps_with]; unfold rev'; rewrite <- !rev_alt;
+  unfold approx_run. induction k as [|k IH]; intros l t a R A; cbn [approx_run_with]; unfold rev'; rewrite <- !rev_alt;
     destruct Qle_bool; try exact R.
   destruct next_step as [[s a']|] eqn:G; [|exact R]. rewrite A in G.
   apply IH; cbn [rev]; [|symmetry; apply last_ball_snoc].
   apply is_run_snoc; [exact R|]. cbn [srun]. rewrite G, Z.eqb_refl. reflexivity.
 Qed.
 
-Lemma raise_prec_run T k wmax : forall n D' w, (0 <= w)%Z ->
-  let '(w', l) := raise_prec D' T k wmax n w in (0 <= w')%Z /\ is_run w' (order Nmax w') (halvings Nmax w') l.
+Lemma raise_prec_run T k wmax : forall n D' w j, (0 <= w)%Z ->
+  let '(w', l) := raise_prec D' T k wmax n w j in (0 <= w')%Z /\ exists j', is_run w' (order Nmax w') j' l.
 Proof.
-  induction n as [|n IH]; intros D' w W; cbn [raise_prec]; cbv zeta; rewrite steps_with_order by apply order_le;
-    pose proof (steps_run T w (order Nmax w) (halvings Nmax w) k [] 0 (ball_y0 D w) (fun j => ltac:(rewrite firstn_nil; reflexivity)) eq_refl) as R;
-    destruct (steps T w _ _ k [] 0 (ball_y0 D w)) as [b l]; cbn [snd] in R; [split; auto|].
-  destruct (b || Z.leb wmax w)%bool eqn:E; [split; auto|].
+  induction n as [|n IH]; intros D' w j W; cbn [raise_prec]; cbv zeta; rewrite approx_run_order by apply order_le;
+    pose proof (approx_run_is_run T w (order Nmax w) j k [] 0 (ball_y0 D w) (fun i => ltac:(rewrite firstn_nil; reflexivity)) eq_refl) as R;
+    destruct (approx_run T w _ _ k [] 0 (ball_y0 D w)) as [b l]; cbn [snd] in R; [split; eauto|].
+  destruct (b || Z.leb wmax w)%bool eqn:E; [split; eauto|].
   apply orb_false_elim in E. destruct E as [_ E]. apply Z.leb_gt in E.
-  apply IH, Z.min_glb; [lia|]. unfold next_prec. pose proof (Z.div_pos (3 * w) 2). lia.
+  apply IH, Z.min_glb; [lia|apply Z.div_pos; lia].
 Qed.
 
 (* the balls of solve are those of the run of its steps at its precision *)
-Lemma solve_run T k wmax : let '(w, l) := solve T k wmax in (0 <= w)%Z /\ is_run w (order Nmax w) (halvings Nmax w) l.
+Lemma solve_run T k wmax : let '(w, l) := solve T k wmax in (0 <= w)%Z /\ exists j, is_run w (order Nmax w) j l.
 Proof. unfold solve. apply raise_prec_run. lia. Qed.
 
 (* the steps of choose_steps run at its precision *)
 Lemma choose_steps_run T k wmax : let '(w, ss) := choose_steps T k wmax in
-  (0 <= w)%Z /\ srun w (order Nmax w) (halvings Nmax w) ss (ball_y0 D w) <> None.
+  (0 <= w)%Z /\ exists j, srun w (order Nmax w) j ss (ball_y0 D w) <> None.
 Proof.
   unfold choose_steps. pose proof (solve_run T k wmax) as R. destruct solve as [w l].
-  destruct R as [W R]. split; [exact W|]. rewrite (is_run_all _ _ _ l R). discriminate.
+  destruct R as [W [j R]]. split; [exact W|]. exists j. rewrite (is_run_all _ _ _ l R). discriminate.
 Qed.
 
 End Runs.

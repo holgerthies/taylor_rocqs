@@ -106,6 +106,30 @@ Proof. induction n as [|n IH]; [reflexivity|]. rewrite Qpow_S, IH. reflexivity. 
 Lemma qpow_one n : (qpow 1 n == 1)%Q.
 Proof. induction n; simpl; [reflexivity|]. rewrite IHn. reflexivity. Qed.
 
+(* Bernoulli's inequality, and the form in which it bounds 1 + x *)
+Local Open Scope Q_scope.
+Lemma bernoulli x n : 0 <= x -> 1 + inject_Z (Z.of_nat n) * x <= qpow (1 + x) n.
+Proof.
+  intros X. induction n; [change (1 + 0 * x <= 1); lra|]. change (qpow (1 + x) (S n)) with ((1 + x) * qpow (1 + x) n).
+  rewrite Nat2Z.inj_succ, <- Z.add_1_r, inject_Z_plus. assert (0 <= inject_Z (Z.of_nat n)) by (unfold QArith_base.Qle; simpl; lia).
+  change (inject_Z 1) with 1. nra.
+Qed.
+
+Lemma bernoulli_inv x n : (1 <= n)%nat -> 0 <= x -> x <= inject_Z (Z.of_nat n) ->
+  (1 + x) * qpow (1 - x / inject_Z (Z.of_nat n)) n <= 1.
+Proof.
+  intros N X Xn. set (z := inject_Z (Z.of_nat n)) in *.
+  assert (Z1 : 1 <= z) by (unfold z, QArith_base.Qle; simpl; lia).
+  set (y := x / z). assert (Ex : Qeq x (z * y)) by (unfold y; field; intros E; rewrite E in Z1; lra).
+  assert (0 <= y /\ y <= 1) as [Y0 Y1].
+  { split; apply (Qmult_le_l _ _ z); lra || (rewrite <- Ex; lra). }
+  pose proof (bernoulli y n Y0) as Bn. fold z in Bn.
+  pose proof (qpow_le1 ((1 + y) * (1 - y)) n ltac:(nra) ltac:(nra)) as P1. rewrite qpow_mul in P1.
+  pose proof (qpow_nonneg (1 - y) n ltac:(lra)).
+  rewrite Ex. nra.
+Qed.
+Local Close Scope Q_scope.
+
 (* natural numbers as rationals *)
 Definition qnat (n : nat) : Q := inject_Z (Z.of_nat n).
 

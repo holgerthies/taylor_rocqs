@@ -2,7 +2,7 @@
 RQ = rocq c -R ../theories TR -R . TRExtraction
 main: solver.ml main.ml
 	ocamlfind ocamlopt -package zarith,unix -linkpkg -inline 200 -w -a solver.mli solver.ml main.ml -o main
-solver.ml: extract.v systems.v ../theories/balls/ballrun.vo
+solver.ml: extract.v systems.v ../theories/balls/ballrun.vo ../theories/examples/testsystems.vo
 	$(RQ) systems.v
 	$(RQ) extract.v
 clean:

@@ -1,11 +1,9 @@
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp complex ball breal ballsolver complexball.
+Require Import tuple polyivp complex ball breal ballsolver complexball testsystems.
 Import ListNotations.
 Open Scope poly_scope.
 
 (* y' = i y, y(0) = 1: y(t) = cos t + i sin t *)
-Definition gi : PolyExpr GQ := PConst (mkGQ 0 1).
-Definition rot_ivp : APIVP (C := GQ) := {| ivp_rhs := t(gi * vx); ivp_y0 := t(mkGQ 1 0) |}.
 Definition rot_data := prepare (E := @cx BRealConstructive) rot_ivp 20.
 
 (* y' = y^2, y(0) = i: y(t) = -(t - i)/(t^2 + 1), so y(1) = -1/2 + i/2 *)

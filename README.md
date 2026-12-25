@@ -94,7 +94,7 @@ plot_fast (solution D T k wmax).        (* the same with extracted OCaml code *)
 than the run, which is a few hundred times faster than in Rocq.
 
 The picture shows the components against time, the phase space (real) or the curves in the
-complex plane (complex), the radii of the balls and the step sizes.  The computed points are
+complex plane (complex).  The computed points are
 rigorous; the curve between them is interpolated.  The script `plot/plot.py` is looked up in the
 current directory and the directories above it.  `SetPlotPython "/path/to/python3".` selects
 another `python3`.
@@ -118,7 +118,7 @@ extraction/main run vdp 26 80 0 3 10 > vdp.txt
 python3 plot/plot.py vdp.txt -o vdp.png
 ````
 
-`--phase` draws only the phase space.  The systems are in `extraction/systems.v`.  Every step is a
+`--phase` draws only the phase space, `--steps` the solution, the radii of the balls and the step sizes.  The systems are in `theories/examples/testsystems.v`.  Every step is a
 verified step of the solver (`iter_run` in `theories/balls/ballrun.v`); one also has to trust the
 extraction, `zarith` and `main.ml`, which adds up the times and writes the points.
 
@@ -139,6 +139,7 @@ the interval solver in `legacy/` (`plot_trajectory`).
   - `germs/` — analytic germs, their evaluation, bounds on the formal solution and its analytic correctness.
   - `solver/` — the step of the solver for polynomial IVPs, trajectories and their correctness.
   - `balls/` — ball arithmetic, the reals as sequences of balls, the ball solver and its soundness.
+  - `examples/testsystems.v` — the initial value problems of the examples and benchmarks.
 - `examples/ballreal_examples.v` — additional runs and timing measures over exact reals.
 - `plot/` — the tactic `plot` for drawing solutions (see above), with its plugin and Python script; `examples/plot_examples.v` uses it.
 - `extraction/` — the solver extracted to OCaml, with example systems and a benchmark against Rocq (see above).
