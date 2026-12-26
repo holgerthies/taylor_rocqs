@@ -52,12 +52,12 @@ Section Module.
 Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `{!NormedModule A E}.
 
 Definition deriv_bound_on (D : A -> Prop) (f f' : A -> E) (eps delta : Q) : Prop :=
-  forall x y, D x -> D y -> `|vsub y x| <= inject_Q delta ->
-    `|vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))| <= inject_Q eps * `|vsub y x|.
+  forall x y, D x -> D y -> `|y - x| <= inject_Q delta ->
+    `|f y - f x - (y - x) · f' x| <= inject_Q eps * `|y - x|.
 
 Definition is_derivative_on (D : A -> Prop) (f f' : A -> E) : Type :=
   forall eps, Qlt 0%Q eps -> {delta : Q | Qlt 0%Q delta /\ forall x y, D x -> D y ->
-    `|vsub y x| <= inject_Q delta -> `|vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))| <= inject_Q eps * `|vsub y x|}.
+    `|y - x| <= inject_Q delta -> `|f y - f x - (y - x) · f' x| <= inject_Q eps * `|y - x|}.
 
 Lemma is_derivative_on_mono (D D' : A -> Prop) (f f' : A -> E) :
   (forall x, D' x -> D x) -> is_derivative_on D f f' -> is_derivative_on D' f f'.
@@ -67,7 +67,7 @@ Proof.
 Defined.
 
 Lemma deriv_vsub (D : A -> Prop) (f f' g g' : A -> E) : is_derivative_on D f f' -> is_derivative_on D g g' ->
-  is_derivative_on D (fun t => vsub (f t) (g t)) (fun t => vsub (f' t) (g' t)).
+  is_derivative_on D (fun t => (f t - g t)%V) (fun t => (f' t - g' t)%V).
 Proof.
   intros Df Dg eps Heps.
   destruct (Df _ (half_pos eps Heps)) as [d1 [H1 S1]]. destruct (Dg _ (half_pos eps Heps)) as [d2 [H2 S2]].
@@ -100,15 +100,15 @@ Proof.
 Qed.
 
 Lemma deriv_bound_swap_on (D : A -> Prop) (f f' : A -> E) eps delta x y : deriv_bound_on D f f' eps delta ->
-  D x -> D y -> `|vsub y x| <= inject_Q delta ->
-  `|vsub (vsub (f y) (f x)) (act (vsub y x) (f' y))| <= inject_Q eps * `|vsub y x|.
+  D x -> D y -> `|y - x| <= inject_Q delta ->
+  `|f y - f x - (y - x) · f' y| <= inject_Q eps * `|y - x|.
 Proof.
   intros Db Ix Iy Hr. rewrite norm_vsub_sym in Hr. pose proof (Db y x Iy Ix Hr) as S. rewrite (norm_vsub_sym x y) in S.
   rewrite <- norm_vopp, <- vsub_vopp, !vopp_vsub, <- act_vopp_l, vopp_vsub. exact S.
 Qed.
 
 Lemma deriv_reflect_on (D : A -> Prop) (g g' : A -> E) : is_derivative_on D g g' ->
-  is_derivative_on (fun t => D (vopp t)) (fun t => g (vopp t)) (fun t => vopp (g' (vopp t))).
+  is_derivative_on (fun t => D (- t)%V) (fun t => g (- t)%V) (fun t => (- g' (- t))%V).
 Proof.
   intros Dg eps He. destruct (Dg eps He) as [del [Pd Sd]]. exists del. split; [exact Pd|].
   intros x y X Y Hxy. cbv beta.
@@ -118,7 +118,7 @@ Proof.
 Qed.
 
 Lemma is_derivative_on_vadd_const (D : A -> Prop) (c : E) (f f' : A -> E) :
-  is_derivative_on D f f' -> is_derivative_on D (fun t => vadd c (f t)) f'.
+  is_derivative_on D f f' -> is_derivative_on D (fun t => (c + f t)%V) f'.
 Proof.
   intros Df eps Eps. destruct (Df eps Eps) as [delta [Dl B]]. exists delta. split; auto.
   intros x y X Y XY. cbv beta. rewrite vsub_vadd, vsub_diag, vadd0_l. apply B; auto.
@@ -144,12 +144,12 @@ Definition is_derivative (f f' : R -> E) (a b : R) : Type :=
 
 Lemma deriv_bound_elim (f f' : R -> E) a b eps delta : deriv_bound f f' a b eps delta ->
   forall x y, in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
-    `|vsub (vsub (f y) (f x)) (vscale (y - x) (f' x))| <= inject_Q eps * abs (y - x).
+    `|f y - f x - (y - x) *: f' x| <= inject_Q eps * abs (y - x).
 Proof. exact id. Qed.
 
 Lemma deriv_bound_intro (f f' : R -> E) a b eps delta :
   (forall x y, in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
-    `|vsub (vsub (f y) (f x)) (vscale (y - x) (f' x))| <= inject_Q eps * abs (y - x)) ->
+    `|f y - f x - (y - x) *: f' x| <= inject_Q eps * abs (y - x)) ->
   deriv_bound f f' a b eps delta.
 Proof. exact id. Qed.
 
@@ -174,7 +174,7 @@ Proof. exact (deriv_proper_on _ f f' D x y). Qed.
 
 Lemma deriv_bound_swap (f f' : R -> E) a b eps delta x y : deriv_bound f f' a b eps delta ->
   in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
-  `|vsub (vsub (f y) (f x)) (vscale (y - x) (f' y))| <= inject_Q eps * abs (y - x).
+  `|f y - f x - (y - x) *: f' y| <= inject_Q eps * abs (y - x).
 Proof. exact (deriv_bound_swap_on _ f f' eps delta x y). Qed.
 End General.
 
@@ -220,7 +220,7 @@ Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `
 
 Lemma is_derivative_on_components {d} (D : A -> Prop) (f f' : A -> E^d) :
   iffT (is_derivative_on D f f')
-    (forall i, (i < d)%nat -> is_derivative_on D (fun t => tuple_nth i (f t) vzero) (fun t => tuple_nth i (f' t) vzero)).
+    (forall i, (i < d)%nat -> is_derivative_on D (fun t => tuple_nth i (f t) 0%V) (fun t => tuple_nth i (f' t) 0%V)).
 Proof.
   assert (C : forall x y i, (i < d)%nat ->
     tuple_nth i (vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))) vzero ==
@@ -247,7 +247,7 @@ Context {E} `{NormedSpace (CR := CR) E}.
 
 Lemma is_derivative_components {d} (f f' : R -> E^d) a b :
   iffT (is_derivative f f' a b)
-    (forall i, (i < d)%nat -> is_derivative (fun t => tuple_nth i (f t) vzero) (fun t => tuple_nth i (f' t) vzero) a b).
+    (forall i, (i < d)%nat -> is_derivative (fun t => tuple_nth i (f t) 0%V) (fun t => tuple_nth i (f' t) 0%V) a b).
 Proof. exact (is_derivative_on_components (NormedModule0 := scalar_module) (in_interval a b) f f'). Defined.
 End RealComponents.
 End Derivative.

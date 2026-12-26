@@ -114,14 +114,14 @@ Hypothesis HY : forall t, `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) H
   tuple_nth j (Y t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
 
 Lemma ball_geo j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax ->
-  geo_series (tterm (tau (hurwitz_var j)) t) (inject_Q bound_y) (Qmake 1 2) (tuple_nth j (Y t) vzero).
+  geo_series (tterm (tau (hurwitz_var j)) t) (inject_Q bound_y) (Qmake 1 2) (tuple_nth j (Y t) 0%V).
 Proof.
   intros Ht. pose proof (ball_half j Hj t Ht) as Hx.
   apply (geo_ext _ _ _ _ _ _ (fun n => reflexivity _) (symmetry (HY t Ht j Hj Hx))).
   apply (germ_geo (ygerm j Hj)); [discriminate|apply Qle_refl|]. cbn [ygerm germ_radius]. rewrite <- (iq_eq _ _ tmax_eq). exact Ht.
 Qed.
 
-Lemma ball_norm j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax -> `|tuple_nth j (Y t) vzero| <= inject_Q bound_y.
+Lemma ball_norm j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax -> `|tuple_nth j (Y t) 0| <= inject_Q bound_y.
 Proof. intros Ht. exact (geo_value_norm _ _ _ _ (y_zero j Hj) (ball_geo j Hj t Ht)). Qed.
 
 Lemma ball_dom (g : germ (J := multi_index d) (E := E)) t : `|t| <= inject_Q tmax -> (rho <= germ_radius g)%Q ->
@@ -147,7 +147,7 @@ Qed.
 
 Theorem germ_ode_solution_on i (Hi : (i < d)%nat) (G : Time -> E) :
   (forall t Hx, `|t| <= inject_Q tmax -> G t == germ_eval (F_germ i Hi) (Y t) Hx) ->
-  is_derivative_on (fun t => `|t| <= inject_Q tmax) (fun t => tuple_nth i (Y t) vzero) G.
+  is_derivative_on (fun t => `|t| <= inject_Q tmax) (fun t => tuple_nth i (Y t) 0%V) G.
 Proof.
   intros HG.
   set (f' := {| germ_coeffs := tau (F\_i); germ_radius := rad_t; germ_bound := 2 * M; germ_radius_pos := rad_t_pos; germ_l1 := dy_l1 i Hi |}).
@@ -173,12 +173,12 @@ Definition Yv (i : nat) (t : R) : E :=
   match lt_dec i d with
   | left Hi => germ_eval (ygerm i Hi)
                  (time_point (K := R) (sym_proj (inject_Q tmax) t)) (Yhalf i Hi t)
-  | right _ => vzero
+  | right _ => 0%V
   end.
 
-Definition Ypt (t : R) : E^d := proj1_sig (seq_to_tuple (def := vzero) (fun i => Yv i t) d).
+Definition Ypt (t : R) : E^d := proj1_sig (seq_to_tuple (def := 0%V) (fun i => Yv i t) d).
 
-Lemma Ypt_nth i t : (i < d)%nat -> tuple_nth i (Ypt t) vzero = Yv i t.
+Lemma Ypt_nth i t : (i < d)%nat -> tuple_nth i (Ypt t) 0%V = Yv i t.
 Proof. intros Hi. unfold Ypt. destruct (seq_to_tuple _ d) as [y Hy]. apply Hy, Hi. Qed.
 
 Local Abbreviation Tm := (inject_Q tmax : R).
@@ -196,7 +196,7 @@ Lemma y_geo_at i (Hi : (i < d)%nat) t :
 Proof. apply (germ_geo (ygerm i Hi)); [discriminate|apply Qle_refl|apply abs_sym_proj_tmax]. Qed.
 
 Lemma Ypt_ball t : `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
-  tuple_nth j (Ypt t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
+  tuple_nth j (Ypt t) 0%V == germ_eval (ygerm j Hj) (time_point t) Hx.
 Proof.
   intros Ht j Hj Hx. rewrite Ypt_nth by exact Hj. unfold Yv. destruct (lt_dec j d) as [Hj'|C]; [|contradiction].
   assert (Hj' = Hj) by apply Peano_dec.le_unique. subst Hj'.

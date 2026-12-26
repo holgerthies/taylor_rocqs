@@ -255,7 +255,6 @@ Section Sound.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Local Notation "`| x |" := (norm x) (at level 0, x at level 99).
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 Context {Bt : Type} `{BO : BallOps Bt}.
 
@@ -266,10 +265,10 @@ Class BallSound := {
   inbE_one w : (0 <= w)%Z -> inbE w 1 (bt_one w);
   inbE_add w x y a b : (0 <= w)%Z -> inbE w x a -> inbE w y b -> inbE w (x + y) (bt_add w a b);
   inbE_mul w x y a b : (0 <= w)%Z -> inbE w x a -> inbE w y b -> inbE w (x * y) (bt_mul w a b);
-  inbE_act w c x cb b : (0 <= w)%Z -> inb w c cb -> inbE w x b -> inbE w (vscale c x) (bt_act w cb b);
+  inbE_act w c x cb b : (0 <= w)%Z -> inb w c cb -> inbE w x b -> inbE w (c *: x)%V (bt_act w cb b);
   inbE_norm w x b : (0 <= w)%Z -> inbE w x b -> upb w `|x| (bt_norm w b);
   inbE_widen w x x' b r : (0 <= w)%Z -> inbE w x b ->
-    `|vsub x' x| <= inject_Q (Qmake r (Z.to_pos (Z.shiftl 1 w))) -> (0 <= r)%Z -> inbE w x' (bt_widen w b r)
+    `|x' - x| <= inject_Q (Qmake r (Z.to_pos (Z.shiftl 1 w))) -> (0 <= r)%Z -> inbE w x' (bt_widen w b r)
 }.
 End Sound.
 

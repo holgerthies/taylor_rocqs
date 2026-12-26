@@ -52,9 +52,9 @@ Add Ring KRing : (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 Context {A : Type} `{NormedAlgebra (CR := CR) A}.
 
-Definition line (t0 o : A) (r : R) : A := vadd t0 (vscale r o).
+Definition line (t0 o : A) (r : R) : A := (t0 + r *: o)%V.
 
-Lemma line_sub t0 o r r' : vsub (line t0 o r') (line t0 o r) == vscale (r' - r) o.
+Lemma line_sub t0 o r r' : (line t0 o r' - line t0 o r)%V == ((r' - r) *: o)%V.
 Proof.
   unfold line. rewrite vsub_vadd. rewrite vsub_diag, vadd0_l. unfold vsub. rewrite vopp_scale, <- vscale_mul.
   rewrite <- vscale_addl. apply vscale_proper; [ring|reflexivity].
@@ -65,7 +65,7 @@ Proof. intros r r' Er. unfold line. apply vadd_proper; [reflexivity|]. apply vsc
 
 Lemma is_derivative_line {E} `{NormedSpace (CR := CR) E} `{!NormedModule A E} (D : A -> Prop) (f f' : A -> E) t0 o a b :
   is_derivative_on D f f' -> (forall r, in_interval a b r -> D (line t0 o r)) ->
-  is_derivative (fun r => f (line t0 o r)) (fun r => act o (f' (line t0 o r))) a b.
+  is_derivative (fun r => f (line t0 o r)) (fun r => (o · f' (line t0 o r))%V) a b.
 Proof.
   intros Df I eps He. set (U := qnat (S (upper `|o|))).
   assert (U0 : (0 < U)%Q) by (unfold U, qnat, Qlt; simpl; lia).
@@ -107,11 +107,11 @@ Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB
 Fixpoint on_path (D : E -> Prop) (t0 : E) (os : list C) : Prop :=
   match os with
   | [] => D t0
-  | o :: os' => (forall r : R, in_interval 0 1 r -> D (line t0 (c_val o) r)) /\ on_path D (vadd t0 (c_val o)) os'
+  | o :: os' => (forall r : R, in_interval 0 1 r -> D (line t0 (c_val o) r)) /\ on_path D (t0 + c_val o)%V os'
   end.
 
 Fixpoint path_end (t0 : E) (os : list C) : E :=
-  match os with [] => t0 | o :: os' => path_end (vadd t0 (c_val o)) os' end.
+  match os with [] => t0 | o :: os' => path_end (t0 + c_val o)%V os' end.
 
 Lemma time_repeat s : (0 <= s)%Z -> (time (repeat s (2 ^ Z.to_nat s)) == 1)%Q.
 Proof.
@@ -128,7 +128,7 @@ Variables (d : nat) (rhs : tuple (S d) (PolyExpr C)).
 Local Notation p := (pE (E := E) d rhs).
 
 Lemma scale_rhs_field o (x : E^(S d)) :
-  poly_field (pE (E := E) d (scale_rhs o rhs)) x == act (NormedModule := tuple_module (S d)) (c_val o) (poly_field p x).
+  (poly_field (pE (E := E) d (scale_rhs o rhs)) x == act (NormedModule := tuple_module (S d)) (c_val o) (poly_field p x))%V.
 Proof.
   apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite poly_field_nth by exact Hi.
   transitivity (c_val o * tuple_nth i (poly_field p x) 0).
@@ -144,7 +144,7 @@ Hypothesis (Dy : ode_solution_on D (poly_field p) y).
 
 Lemma segment_correct w N s o t0 a r : (0 <= w)%Z -> (0 <= s)%Z ->
   (forall r : R, in_interval 0 1 r -> D (line t0 (c_val o) r)) -> trel (inbE w) (y t0) a ->
-  segment_run w N s (scale_rhs o rhs) a = Some r -> trel (inbE w) (y (vadd t0 (c_val o))) r.
+  segment_run w N s (scale_rhs o rhs) a = Some r -> trel (inbE w) (y (t0 + c_val o)%V) r.
 Proof.
   intros W S0 I Ha Hr. set (ss := repeat s (2 ^ Z.to_nat s)).
   assert (T1 : (inject_Q (time ss) : R) == 1) by (rewrite <- Q1; apply injectQ_proper, time_repeat, S0).

@@ -136,18 +136,18 @@ Section VectorSeries.
 Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `{!NormedModule A E}.
 
 Definition vps_sum (c : nat -> E) (x : A) N : E := vsum (fun n => act_pow x n (c n)) N.
-Definition vps_deriv (c : nat -> E) n : E := vscale (ntimes (S n) 1) (c (S n)).
+Definition vps_deriv (c : nat -> E) n : E := (ntimes (S n) 1 *: c (S n))%V.
 Definition vconverges_to (u : nat -> E) (l : E) :=
-  forall eps, Qlt 0%Q eps -> exists N0, forall N, (N0 <= N)%nat -> `|vsub l (u N)| <= inject_Q eps.
+  forall eps, Qlt 0%Q eps -> exists N0, forall N, (N0 <= N)%nat -> `|l - u N| <= inject_Q eps.
 
-Lemma cancel_mid (p q r w : E) : vsub (vsub p q) (vadd (vsub r q) w) == vsub (vsub p r) w.
+Lemma cancel_mid (p q r w : E) : (p - q - (r - q + w) == p - r - w)%V.
 Proof.
   unfold vsub. rewrite !vopp_vadd, vopp_vopp, vaddA, (vaddC (vopp r) q).
   rewrite <- (vaddA (vopp q) (vadd q (vopp r))), <- (vaddA (vopp q) q), (vaddC (vopp q) q), vaddI, vadd0_l.
   symmetry. apply vaddA.
 Qed.
 
-Lemma cancel_end (p r t w : E) : vadd (vsub (vsub p r) t) (vsub t w) == vsub (vsub p r) w.
+Lemma cancel_end (p r t w : E) : (p - r - t + (t - w) == p - r - w)%V.
 Proof.
   unfold vsub. rewrite vaddA, <- (vaddA (vopp t) t (vopp w)), (vaddC (vopp t) t), vaddI, vadd0_l.
   reflexivity.
@@ -174,9 +174,9 @@ Hypothesis (Hx : `|x| <= rho) (Hy : `|y| <= rho).
 Lemma rho_nonneg : 0 <= rho.
 Proof. apply (le_trans _ _ _ (norm_nonneg x) Hx). Qed.
 
-Fixpoint dact n (c : E) : E := match n with O => vzero | S n => vadd (act_pow x n c) (act x (dact n c)) end.
+Fixpoint dact n (c : E) : E := match n with O => 0%V | S n => (act_pow x n c + x · dact n c)%V end.
 
-Lemma dact_S n c : dact (S n) c == vscale (ntimes (S n) 1) (act_pow x n c).
+Lemma dact_S n c : dact (S n) c == (ntimes (S n) 1 *: act_pow x n c)%V.
 Proof.
   induction n as [|n IH].
   - cbn [dact act_pow ntimes]. rewrite act_vzero_r, vadd0, add0. symmetry. apply vscale1.
@@ -196,8 +196,8 @@ Proof.
 Qed.
 
 Lemma err_bound n c :
-  `|vsub (vsub (act_pow y n c) (act_pow x n c)) (act (vsub y x) (dact n c))|
-  <= ebound rho n * (`|vsub y x| * `|vsub y x|) * `|c|.
+  `|act_pow y n c - act_pow x n c - (y - x) · dact n c|
+  <= ebound rho n * (`|y - x| * `|y - x|) * `|c|.
 Proof.
   pose proof rho_nonneg as R0. set (h := vsub y x).
   induction n as [|n IH].
@@ -230,8 +230,8 @@ Hypothesis Hc : forall n, `|c n| <= K * npow z n.
 Definition ps_lip := K * ((1 + 1) * (1 + 1) * (1 + 1) * (z * z)).
 
 Lemma partial_err x y N : `|x| <= rho -> `|y| <= rho ->
-  `|vsub (vsub (vps_sum c y (S N)) (vps_sum c x (S N))) (act (vsub y x) (vps_sum (vps_deriv c) x N))|
-  <= ps_lip * (`|vsub y x| * `|vsub y x|).
+  `|vps_sum c y (S N) - vps_sum c x (S N) - (y - x) · vps_sum (vps_deriv c) x N|
+  <= ps_lip * (`|y - x| * `|y - x|).
 Proof.
   intros Bx By.
   assert (D : vps_sum (vps_deriv c) x N == vsum (fun n => dact x n (c n)) (S N)).
@@ -469,7 +469,7 @@ Context {E : Type} `{NormedSpace (CR := CR) E}.
 Definition geo_series (a : nat -> E) (K : R) (q : Q) (v : E) :=
   (0 <= q)%Q /\ (q < 1)%Q /\ 0 <= K /\
   (forall n, `|a n| <= K * inject_Q (qpow q n)) /\
-  (forall M, `|vsub v (vsum a M)| <= K * inject_Q (qpow q M * cq q)%Q).
+  (forall M, `|v - vsum a M| <= K * inject_Q (qpow q M * cq q)%Q).
 
 Lemma geo_ext a b K q v w : (forall n, a n == b n) -> v == w -> geo_series a K q v -> geo_series b K q w.
 Proof.
@@ -503,7 +503,7 @@ Proof.
 Qed.
 
 Lemma geo_const c q : (0 <= q)%Q -> (q < 1)%Q ->
-  geo_series (fun n => match n with O => c | S _ => vzero end) (`|c|) q c.
+  geo_series (fun n => match n with O => c | S _ => 0%V end) (`|c|) q c.
 Proof.
   intros Q0 Q1'. pose proof (cq_ge1 q Q0 Q1'). repeat split; auto; [apply norm_nonneg| |].
   - intros [|n].
@@ -521,7 +521,7 @@ Proof.
 Qed.
 
 Lemma geo_add a b K1 K2 q va vb : geo_series a K1 q va -> geo_series b K2 q vb ->
-  geo_series (fun n => vadd (a n) (b n)) (K1 + K2) q (vadd va vb).
+  geo_series (fun n => (a n + b n)%V) (K1 + K2) q (va + vb)%V.
 Proof.
   intros [Q0 [Q1' [K10 [C1 T1]]]] [_ [_ [K20 [C2 T2]]]].
   repeat split; auto.
@@ -661,7 +661,7 @@ Context {E : Type} `{BanachSpace (CR := CR) E}.
 
 Lemma geometric_partial_diff (a : nat -> E) (K th : R) N m :
   0 <= th -> (1 + 1) * th <= 1 -> (forall n, `|a n| <= K * npow th n) -> (N <= m)%nat ->
-  `|vsub (vsum a m) (vsum a N)| <= (1 + 1) * K * npow th N - (1 + 1) * K * npow th m.
+  `|vsum a m - vsum a N| <= (1 + 1) * K * npow th N - (1 + 1) * K * npow th m.
 Proof.
   intros Th0 Th1 Hc HNm.
   assert (K0 : 0 <= K).
@@ -683,7 +683,7 @@ Qed.
 
 Theorem series_geometric_tail (a : nat -> E) v (K th : R) N :
   0 <= th -> (1 + 1) * th <= 1 -> (forall n, `|a n| <= K * npow th n) -> vconverges_to (vsum a) v ->
-  `|vsub v (vsum a N)| <= (1 + 1) * K * npow th N.
+  `|v - vsum a N| <= (1 + 1) * K * npow th N.
 Proof.
   intros Th0 Th1 Hc Hv.
   assert (K0 : 0 <= K).
@@ -730,7 +730,7 @@ Add Ring ERing : (ComSemiRingTheory (A := E)).
 Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K} `{K_act : !NormedModule (CR := CR) K E}
   `{!AlgebraModule K E}.
 
-Definition tterm (f : H[nat, E]) (t : K) n : E := vscale ![n] (act_pow t n (f n)).
+Definition tterm (f : H[nat, E]) (t : K) n : E := (![n] *: act_pow t n (f n))%V.
 
 Lemma sum_vsum (f : nat -> E) N : sum f N == vsum f N.
 Proof.
@@ -743,13 +743,13 @@ Proof. intros Hfg. unfold tterm. rewrite (Hfg n). reflexivity. Qed.
 Lemma tterm_proper_t (c : H[nat, E]) (t t' : K) n : t == t' -> tterm c t n == tterm c t' n.
 Proof. intros Et. unfold tterm. rewrite (act_pow_proper_k _ _ n _ Et). reflexivity. Qed.
 
-Lemma tterm_add (f g : H[nat, E]) (t : K) n : tterm (f + g) t n == vadd (tterm f t n) (tterm g t n).
+Lemma tterm_add (f g : H[nat, E]) (t : K) n : tterm (f + g) t n == (tterm f t n + tterm g t n)%V.
 Proof.
   unfold tterm. change ((f + g) n) with (f n + g n). rewrite alg_add, act_pow_vadd, vscale_addr. reflexivity.
 Qed.
 
 Lemma tterm_const (e : E) (t : K) n :
-  tterm (fun m => match m with O => e | S _ => 0 end) t n == match n with O => e | S _ => vzero end.
+  tterm (fun m => match m with O => e | S _ => 0 end) t n == match n with O => e | S _ => 0%V end.
 Proof.
   unfold tterm. destruct n.
   - cbn [act_pow]. change (![0]) with (1 : R). apply vscale1.
@@ -788,7 +788,7 @@ Local Open Scope algebra_scope.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
 Lemma tterm_real (f : H[nat, E]) (t : R) n :
-  tterm (K_act := scalar_module) f t n == vscale (npow t n * ![n]) (f n).
+  tterm (K_act := scalar_module) f t n == ((npow t n * ![n]) *: f n)%V.
 Proof. unfold tterm. rewrite act_pow_real, <- vscale_mul. apply vscale_proper; [ring|reflexivity]. Qed.
 End RealTime.
 
@@ -829,7 +829,7 @@ Proof.
   split; [apply (geo_weaken _ _ q1)|apply (geo_weaken _ _ q2)]; auto; [apply Q.le_max_l|apply Q.le_max_r].
 Qed.
 
-Lemma taylor_conv_add g h v w : taylor_conv g v -> taylor_conv h w -> taylor_conv (g + h) (vadd v w).
+Lemma taylor_conv_add g h v w : taylor_conv g v -> taylor_conv h w -> taylor_conv (g + h) (v + w)%V.
 Proof.
   intros [K1 [q1 G1]] [K2 [q2 G2]]. destruct (geo_common _ _ _ _ _ _ _ _ G1 G2) as [G1' G2'].
   eexists; eexists. refine (geo_ext _ _ _ _ _ _ _ (reflexivity _) (geo_add _ _ _ _ _ _ _ G1' G2')).

@@ -563,7 +563,7 @@ Proof.
 Qed.
 
 Lemma mpoly_vec_norm_nth {d e} w (p : (@mpoly E (S d))^e) i : (i < e)%nat ->
-  mpoly_norm (S d) w (tuple_nth i p 0) <= mpoly_vec_norm w p.
+  mpoly_norm (S d) w (p\_i) <= mpoly_vec_norm w p.
 Proof.
   revert i; induction e as [|e IH]; intros i Hi; [lia|].
   destruct (destruct_tuple_cons p) as [p0 [pt ->]]; rewrite mpoly_vec_norm_cons.
@@ -659,7 +659,7 @@ Qed.
 Theorem poly_iter_bound (fs : (@mpoly E (S d))^(S d)) j w rho M n : (j < S d)%nat -> (0 < rho)%Q -> 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= M)%Q ->
   mpoly_vec_norm w fs <= inject_Q M ->
-  `|(Nat.iter (S n) (lie_deriv fs) (poly_comp1 j)).[0]|
+  `|(Nat.iter (S n) (lie_deriv fs) (poly_comp1 j)).[0%alg]|
   <= inject_Q (M * (inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n).
 Proof.
   intros Hj Hr Hw0 Hw HM HF; pose proof (eval_at_hom (K := E) (0 : E^(S d))) as Hev.
@@ -682,7 +682,7 @@ Qed.
 Corollary poly_coeff_rate (fs : (@mpoly E (S d))^(S d)) j w rho q n : (j < S d)%nat -> (0 < rho)%Q -> 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= q)%Q ->
   mpoly_vec_norm w fs <= inject_Q q ->
-  `|vscale (![n]) ((Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0])| <= inject_Q rho * npow (inject_Q (Qmake 27 8 * q / rho)) n.
+  `|![n] *: (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0%alg]| <= inject_Q rho * npow (inject_Q (Qmake 27 8 * q / rho)) n.
 Proof.
   intros Hj Hr Hw0 Hw Hq HF. rewrite norm_scale, (abs_pos (![n])) by apply invfact_pos.
   assert (R0 : 0 <= (inject_Q rho : R)) by (apply inject_Q_nonneg, Qlt_le_weak, Hr).
@@ -859,7 +859,7 @@ Proof.
 Qed.
 
 Lemma eval_box e (q : @mpoly A e) (x : A^e) B : (pbound e q <= B)%nat ->
-  q.[x] == lsum (fun a => poly_coeff q (to_tuple e a) * mono e (fun i => tuple_nth i x 0) a) (mi_box e B).
+  q.[x] == lsum (fun a => poly_coeff q (to_tuple e a) * mono e (fun i => x\_i) a) (mi_box e B).
 Proof.
   revert q x; induction e as [|e IH]; intros q x Hq.
   { cbn [mi_box lsum fold_right mono]. rewrite mul1, add0. reflexivity. }
@@ -901,7 +901,7 @@ Qed.
 
 Lemma poly_term (c : multi_index (S d) -> E) (q : @mpoly E (S d)) (x : E^(S d)) a : c a == T q a ->
   germ_term (J := multi_index (S d)) c x a
-  == poly_coeff q (to_tuple (S d) a) * mono (S d) (fun i => tuple_nth i x 0) a.
+  == poly_coeff q (to_tuple (S d) a) * mono (S d) (fun i => x\_i) a.
 Proof.
   intros Hc. unfold germ_term; cbn [to_mi idx_dim multi_index_IndexSet].
   rewrite act_mono_mul, Hc, derivatives_coeff.

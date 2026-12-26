@@ -397,7 +397,7 @@ Qed.
 
 Lemma mono_split (b : multi_index d) i e : (i < d)%nat ->
   mono (mi_add d b (mi_unit d i)) e
-  == hurwitz_var i * mono b (vscale (inject_Q (/ inject_Z (Z.of_nat (S (idx_coord (J := multi_index d) i b))))) e).
+  == hurwitz_var i * mono b (inject_Q (/ inject_Z (Z.of_nat (S (idx_coord (J := multi_index d) i b)))) *: e)%V.
 Proof.
   intros Hi. symmetry. etransitivity; [apply var_mul_mono, Hi|]. apply mono_proper.
   rewrite ntimes_vscale, <- vscale_mul, inv_nat_cancel by lia. apply vscale1.
@@ -649,9 +649,9 @@ Hypothesis Hv : forall j, (j < d)%nat -> geo_series (tterm (y j) t) (inject_Q m)
 Local Abbreviation comp := (hcomp (d := d) y).
 
 Definition mval (a : multi_index d) (e : E) : E :=
-  vscale (inv_idx_fact a) (act_mono d (fun i => tuple_nth i v vzero) a e).
+  (inv_idx_fact a *: act_mono d (fun i => tuple_nth i v 0) a e)%V.
 
-Lemma comp_conv_var i : (i < d)%nat -> taylor_conv comp t (hurwitz_var i) (tuple_nth i v vzero).
+Lemma comp_conv_var i : (i < d)%nat -> taylor_conv comp t (hurwitz_var i) (tuple_nth i v 0%V).
 Proof.
   intros Hi. exists (inject_Q m), (Qmake 1 2). refine (geo_ext _ _ _ _ _ _ _ (reflexivity _) (Hv i Hi)).
   intros n. apply tterm_proper. symmetry. apply hcomp_var; [exact Hi|apply Hy0, Hi].
@@ -789,7 +789,7 @@ Qed.
 Variable a : nat -> E.
 Local Abbreviation y := (fun i => lin (a i)).
 
-Definition lin_mval (b : multi_index d) (e : E) : E := vscale (inv_idx_fact b) (act_mono d a b e).
+Definition lin_mval (b : multi_index d) (e : E) : E := (inv_idx_fact b *: act_mono d a b e)%V.
 
 Lemma invfact_ntimes_S n : ![Datatypes.S n] * ntimes (Datatypes.S n) (1 : R) == ![n].
 Proof.
@@ -798,7 +798,7 @@ Proof.
 Qed.
 
 Lemma hcomp_lin_mono b : forall e n,
-  vscale ![n] (hcomp y (mono b e) n) == if Nat.eqb n (mi_degree d b) then lin_mval b e else vzero.
+  (![n] *: hcomp y (mono b e) n)%V == if Nat.eqb n (mi_degree d b) then lin_mval b e else 0%V.
 Proof.
   remember (mi_degree d b) as m eqn:Hm. revert b Hm.
   induction m as [|m IH]; intros b Hm e n.
@@ -830,7 +830,7 @@ Proof.
   rewrite (Hfg x (or_introl eq_refl)), IH by (intros z Hz; apply Hfg; right; exact Hz). reflexivity.
 Qed.
 
-Lemma vsum_list_zero_in {X} (f : X -> E) l : (forall x, In x l -> f x == vzero) -> vsum_list f l == vzero.
+Lemma vsum_list_zero_in {X} (f : X -> E) l : (forall x, In x l -> f x == 0%V) -> vsum_list f l == 0%V.
 Proof.
   induction l as [|x l IH]; intros Hf; [reflexivity|]. simpl.
   rewrite (Hf x (or_introl eq_refl)), IH by (intros z Hz; apply Hf; right; exact Hz). apply vadd0.
@@ -839,14 +839,14 @@ Qed.
 Lemma asum_app {X} (h : X -> E) l1 l2 : asum h (l1 ++ l2) == asum h l1 + asum h l2.
 Proof. induction l1 as [|x l IH]; simpl; [ring|]. rewrite IH. ring. Qed.
 
-Lemma vscale_asum {X} (c : R) (h : X -> E) l : vscale c (asum h l) == vsum_list (fun x => vscale c (h x)) l.
+Lemma vscale_asum {X} (c : R) (h : X -> E) l : (c *: asum h l == vsum_list (fun x => (c *: h x)) l)%V.
 Proof.
   induction l as [|x l IH]; simpl; [rewrite alg_zero; apply vscale_vzero|].
   rewrite alg_add, vscale_addr, IH. reflexivity.
 Qed.
 
 Lemma hcomp_lin_coeff (g : P) n :
-  vscale ![n] (hcomp y g n) == vsum_list (fun b => lin_mval b (g b)) (of_degree (J := multi_index d) n).
+  (![n] *: hcomp y g n == vsum_list (fun b => lin_mval b (g b)) (of_degree (J := multi_index d) n))%V.
 Proof.
   assert (S1 : hcomp y g n == hcomp y (trunc g (low_indices (S n))) n + hcomp y (high_part g (S n)) n).
   { rewrite (hcomp_proper y _ _ (split_coeffs g (S n)) n). exact (hcomp_add y _ _ n). }
@@ -931,13 +931,13 @@ Proof.
     rewrite <- germ_partial_tterm. apply HN, HN'.
 Qed.
 
-Lemma act_pow_alg (k : K) n x : act_pow k n x == act_pow (NormedModule0 := algebra_module) (act k 1) n x.
+Lemma act_pow_alg (k : K) n x : act_pow k n x == act_pow (NormedModule0 := algebra_module) (k · 1)%V n x.
 Proof.
   induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH, (act_mul_one k). reflexivity.
 Qed.
 
 Lemma act_mono_alg dd (f : nat -> K) (b : multi_index dd) x :
-  act_mono dd f b x == act_mono (NormedModule0 := algebra_module) dd (fun i => act (f i) 1) b x.
+  act_mono dd f b x == act_mono (NormedModule0 := algebra_module) dd (fun i => (f i · 1)%V) b x.
 Proof.
   revert f; induction dd as [|dd IH]; intros f; simpl; [reflexivity|].
   rewrite act_pow_alg. apply act_pow_proper. apply IH.
@@ -946,10 +946,10 @@ Qed.
 Context {d : nat}.
 Local Abbreviation G := (germ (J := multi_index d) (E := E)).
 
-Definition coord_values (x : K ^ d) (i : nat) : E := act (tuple_nth i x vzero) 1.
+Definition coord_values (x : K ^ d) (i : nat) : E := (tuple_nth i x 0 · 1)%V.
 Local Abbreviation lin_comp x := (hcomp (fun i => lin (coord_values x i))).
 
-Lemma germ_block_hcomp (g : G) x n : germ_block g x n == vscale ![n] (lin_comp x (germ_coeffs g) n).
+Lemma germ_block_hcomp (g : G) x n : (germ_block g x n == ![n] *: lin_comp x (germ_coeffs g) n)%V.
 Proof.
   rewrite (hcomp_lin_coeff (coord_values x)). unfold germ_block. apply vsum_list_ext_in. intros b _.
   unfold germ_term, lin_mval. cbn [to_mi multi_index_IndexSet idx_dim]. rewrite act_mono_alg. reflexivity.
@@ -973,7 +973,7 @@ Proof.
 Qed.
 
 Theorem germ_eval_add (f g : G) (x : K ^ d) Hf Hg Hfg :
-  germ_eval (germ_add f g) x Hfg == vadd (germ_eval f x Hf) (germ_eval g x Hg).
+  (germ_eval (germ_add f g) x Hfg == germ_eval f x Hf + germ_eval g x Hg)%V.
 Proof.
   apply (taylor_conv_unique (lin_comp x) (1 : R) (germ_coeffs f + germ_coeffs g)).
   - apply (taylor_conv_proper (lin_comp x) (1 : R) (germ_coeffs (germ_add f g)) _ (germ_eval (germ_add f g) x Hfg)); [|reflexivity|apply germ_eval_conv].
@@ -1024,7 +1024,7 @@ Definition germ_comp : germ (J := nat) (E := E) := {|
 
 Theorem germ_eval_comp (t : Time) Ht (v : E ^ d) Hv : (m <= germ_radius g / 2)%Q ->
   (forall j, (j < d)%nat -> germ_coeffs (y j) 0%nat == 0) ->
-  (forall j Hyt, (j < d)%nat -> tuple_nth j v vzero == germ_eval (y j) (time_point t) Hyt) ->
+  (forall j Hyt, (j < d)%nat -> tuple_nth j v 0%V == germ_eval (y j) (time_point t) Hyt) ->
   germ_eval germ_comp (time_point t) Ht == germ_eval g v Hv.
 Proof.
   intros Hmr2 Hy0 Ev.
@@ -1062,7 +1062,7 @@ Lemma half_radius_nonneg (g : G) : (0 <= germ_radius g / 2)%Q.
 Proof. pose proof (germ_radius_pos g). apply Qle_shift_div_l; lra. Qed.
 
 Lemma eval_series (g : G) (t : K) Hx :
-  vconverges_to (vps_sum (fun n => vscale ![n] (germ_coeffs g n)) t) (germ_eval g (time_point t) Hx).
+  vconverges_to (vps_sum (fun n => (![n] *: germ_coeffs g n)%V) t) (germ_eval g (time_point t) Hx).
 Proof.
   intros eps He. destruct (germ_partial_converges g _ Hx eps He) as [N0 HN]. exists N0. intros N HNN.
   unfold vps_sum. rewrite (vsum_ext _ (tterm (germ_coeffs g) t)) by (intros n _; apply act_pow_vscale).

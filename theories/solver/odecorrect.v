@@ -44,7 +44,7 @@ Definition analytic_on (f : R -> E) (a b : R) : Type :=
          (forall h, abs h <= inject_Q rho -> in_interval a b (s + h) -> vconverges_to (ps_sum c h) (f (s + h))) }}}}.
 
 Lemma ps_sum_shift (c : nat -> E) v h N :
-  ps_sum (fun n => match n with O => v + c 0%nat | S m => c (S m) end) h (S N) == vadd v (ps_sum c h (S N)).
+  ps_sum (fun n => match n with O => v + c 0%nat | S m => c (S m) end) h (S N) == (v + ps_sum c h (S N))%V.
 Proof.
   unfold vps_sum. rewrite !vsum_S_fun. cbn [act_pow]. set (X := vsum _ N). rewrite <- !alg_add. ring.
 Qed.
@@ -53,7 +53,7 @@ Section Run.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
 Theorem solution_analytic t0 T (Y : R -> E^(S d)) i : ode_solution (poly_field p) t0 T Y -> (i <= d)%nat ->
-  analytic_on (fun t => tuple_nth i (Y t) 0) t0 T.
+  analytic_on (fun t => (Y t)\_i) t0 T.
 Proof.
   intros DY Hi s Is.
   set (ys := Y s). set (r := max_step d p ys (qpow 2 0)). set (Z := step_solution d p 0 s ys).
@@ -84,7 +84,7 @@ Proof.
       apply G. }
   assert (Rb0 : 0 <= Rc d p ys (qpow 2 0)) by apply (Rc_nonneg d p ys (qpow 2 0)).
   exists (fun m => match m with O => tuple_nth i ys 0 + coeff d p ys i 0 | S m => coeff d p ys i (S m) end).
-  exists (`|tuple_nth i ys 0| + inject_Q (qpow 2 0)), (Rc d p ys (qpow 2 0)), rho. split; [split; [|split]|].
+  exists (`|ys\_i| + inject_Q (qpow 2 0)), (Rc d p ys (qpow 2 0)), rho. split; [split; [|split]|].
   - apply rad_lower_pos.
   - intros [|m].
     + cbn [npow]. rewrite mul1, alg_add. apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le; [apply le_refl|].
@@ -116,7 +116,7 @@ End Run.
 Definition run_valid {d} (p : (@mpoly E (S d))^(S d)) (y : nat -> E^(S d)) (h : nat -> Q) (ks : nat -> nat) n : Prop :=
   forall k, (k < n)%nat ->
     Qlt 0 (h k) /\ inject_Q (h k) <= max_step d p (y k) (qpow 2 (ks k)) /\
-    forall i, (i <= d)%nat -> tuple_nth i (y (S k)) 0 == tuple_nth i (local_solution d p (y k) (qpow 2 (ks k)) (inject_Q (h k))) 0.
+    forall i, (i <= d)%nat -> (y (S k))\_i == (local_solution d p (y k) (qpow 2 (ks k)) (inject_Q (h k)))\_i.
 
 Definition run_time (hs : nat -> Q) t0 k := run_end hs k 0 t0.
 
@@ -124,7 +124,7 @@ Theorem run_correct d (p : (@mpoly E (S d))^(S d)) pt hs ks n t0 : (0 < n)%nat -
   { y : R -> E^(S d) &
     ivp_solution (poly_field p) t0 (pt 0%nat) (run_time hs t0 n) y *
     (forall k, (k <= n)%nat -> y (run_time hs t0 k) == pt k) *
-    (forall i, (i <= d)%nat -> analytic_on (fun t => tuple_nth i (y t) 0) t0 (run_time hs t0 n)) *
+    (forall i, (i <= d)%nat -> analytic_on (fun t => (y t)\_i) t0 (run_time hs t0 n)) *
     (forall z, ivp_solution (poly_field p) t0 (pt 0%nat) (run_time hs t0 n) z ->
        forall t, in_interval t0 (run_time hs t0 n) t -> z t == y t) }.
 Proof.
@@ -204,7 +204,7 @@ Theorem ball_run_correct : (0 < length l)%nat ->
     (forall n w pb Fb l' yw r, (0 <= w)%Z -> encl d p Nmax w pb Fb -> (n <= length l)%nat ->
        orders_ok Nmax l' -> map snd l' = firstn n ss -> trel (inbE w) y0 yw -> run w pb Fb l' yw = Some r ->
        trel (inbE w) (y (inject_Q (time (firstn n ss)))) r) *
-    (forall i, (i <= d)%nat -> analytic_on (fun t => tuple_nth i (y t) 0) (inject_Q 0) (inject_Q (time ss))) *
+    (forall i, (i <= d)%nat -> analytic_on (fun t => (y t)\_i) (inject_Q 0) (inject_Q (time ss))) *
     (forall z, ivp_solution (poly_field p) (inject_Q 0) y0 (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
 Proof.
@@ -309,7 +309,7 @@ Lemma points_correct : (0 < length ss)%nat ->
     ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) y *
     (forall n, (n <= length ss)%nat -> forall i, (i <= d)%nat ->
        tuple_nth i (y (inject_Q (fst (nth n (points D wp ss) (0%Q, nil))))) 0 == nth i (snd (nth n (points D wp ss) (0%Q, nil))) czero) *
-    (forall i, (i <= d)%nat -> analytic_on (fun t => tuple_nth i (y t) 0) (inject_Q 0) (inject_Q (time ss))) *
+    (forall i, (i <= d)%nat -> analytic_on (fun t => (y t)\_i) (inject_Q 0) (inject_Q (time ss))) *
     (forall z, ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
 Proof.
@@ -333,7 +333,7 @@ Theorem trajectory_correct T k wmax : let ss := snd (choose_steps D T k wmax) in
     ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) y *
     (forall n, (n <= length ss)%nat -> forall i, (i <= d)%nat ->
        tuple_nth i (y (inject_Q (fst (nth n (trajectory D T k wmax) (0%Q, nil))))) 0 == nth i (snd (nth n (trajectory D T k wmax) (0%Q, nil))) czero) *
-    (forall i, (i <= d)%nat -> analytic_on (fun t => tuple_nth i (y t) 0) (inject_Q 0) (inject_Q (time ss))) *
+    (forall i, (i <= d)%nat -> analytic_on (fun t => (y t)\_i) (inject_Q 0) (inject_Q (time ss))) *
     (forall z, ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
 Proof.

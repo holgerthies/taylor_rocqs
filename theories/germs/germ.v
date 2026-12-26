@@ -227,7 +227,7 @@ Proof.
   intros Hr0 Hr Hb L HL; eapply le_trans; [apply weighted_sum_le; eassumption|]; apply Hb, HL.
 Qed.
 Lemma weighted_sum_add (f g : J -> E) rho L : (0 <= rho)%Q ->
-  weighted_sum (fun a => vadd (f a) (g a)) rho L <= weighted_sum f rho L + weighted_sum g rho L.
+  weighted_sum (fun a => (f a + g a)%V) rho L <= weighted_sum f rho L + weighted_sum g rho L.
 Proof.
   intros Hr; induction L as [|a L IH]; simpl.
   - setoid_replace (0 + 0 : R) with (0 : R) by ring; apply le_refl.
@@ -243,7 +243,7 @@ Proof.
 Qed.
 
 Lemma l1_bounded_add (f g : J -> E) rho A B : (0 <= rho)%Q ->
-  l1_bounded f rho A -> l1_bounded g rho B -> l1_bounded (fun a => vadd (f a) (g a)) rho (A + B).
+  l1_bounded f rho A -> l1_bounded g rho B -> l1_bounded (fun a => (f a + g a)%V) rho (A + B).
 Proof.
   intros Hr Hf Hg L HL; eapply le_trans; [apply weighted_sum_add, Hr|].
   rewrite archimedean.Qplus; apply le_le_plus_le; [apply Hf|apply Hg]; exact HL.
@@ -260,7 +260,7 @@ Proof.
   split; (eapply l1_bounded_radius_le; [exact Hmin| |apply germ_bounded]); [apply Q.le_min_l|apply Q.le_min_r].
 Qed.
 
-Lemma germ_add_l1 (f g : germ) : l1_bounded (fun a => vadd (germ_coeffs f a) (germ_coeffs g a))
+Lemma germ_add_l1 (f g : germ) : l1_bounded (fun a => (germ_coeffs f a + germ_coeffs g a)%V)
   (Qmin (germ_radius f) (germ_radius g)) (germ_bound f + germ_bound g).
 Proof.
   destruct (germ_l1_min f g) as [Hf Hg].
@@ -268,7 +268,7 @@ Proof.
 Qed.
 
 Definition germ_add (f g : germ) : germ := {|
-  germ_coeffs := fun a => vadd (germ_coeffs f a) (germ_coeffs g a);
+  germ_coeffs := fun a => (germ_coeffs f a + germ_coeffs g a)%V;
   germ_radius := Qmin (germ_radius f) (germ_radius g);
   germ_bound := germ_bound f + germ_bound g;
   germ_radius_pos := Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g);
@@ -329,7 +329,7 @@ Variable beta : E1 -> E2 -> E3.
 Hypothesis beta_bound : forall x y, `|beta x y| <= `|x| * `|y|.
 
 Definition split_term (f : J -> E1) (g : J -> E2) (p : J * J * nat) : E3 :=
-  vscale (inject_Q (inject_Z (Z.of_nat (snd p)))) (beta (f (fst (fst p))) (g (snd (fst p)))).
+  (inject_Q (inject_Z (Z.of_nat (snd p))) *: beta (f (fst (fst p))) (g (snd (fst p))))%V.
 
 Definition bilinear_product (f : J -> E1) (g : J -> E2) (a : J) : E3 :=
   vsum_list (split_term f g) (splits a).
@@ -481,7 +481,7 @@ Section Shift.
 Context {E : Type} `{NormedSpace (CR := CR) E}.
 
 Definition series_shift (i : nat) (f : J -> E) : J -> E :=
-  fun a => if Nat.ltb i idx_dim then f (idx_add a (idx_unit i)) else vzero.
+  fun a => if Nat.ltb i idx_dim then f (idx_add a (idx_unit i)) else 0%V.
 
 Lemma cauchy_estimate (q : J -> E) r r' (Ls : nat -> list J) :
   (0 <= r')%Q -> (r' <= r)%Q -> (forall i, NoDup (Ls i)) ->
@@ -637,7 +637,7 @@ Lemma act_mono_zero d (f : nat -> K) y : act_mono d f (mi0 d) y == y.
 Proof. revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|]. apply IH. Qed.
 
 Lemma act_mono_scale d (f : nat -> K) (b : multi_index d) (c : R) y :
-  act_mono d f b (vscale c y) == vscale c (act_mono d f b y).
+  (act_mono d f b (c *: y) == c *: act_mono d f b y)%V.
 Proof.
   revert f; induction d as [|d IH]; intros f; simpl; [reflexivity|].
   rewrite (act_pow_proper _ _ _ _ (IH _ _)). apply act_pow_vscale.
@@ -656,16 +656,16 @@ Qed.
 Definition inv_idx_fact (a : J) : R := inject_Q (/ inject_Z (Z.of_nat (idx_fact a))).
 
 Definition germ_term (c : J -> E) (x : point) (a : J) : E :=
-  vscale (inv_idx_fact a) (act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (c a)).
+  (inv_idx_fact a *: act_mono idx_dim (fun i => tuple_nth i x 0) (to_mi a) (c a))%V.
 
-Definition coords_le (x : point) (s : R) := forall i, (i < idx_dim (J := J))%nat -> `|tuple_nth i x vzero| <= s.
+Definition coords_le (x : point) (s : R) := forall i, (i < idx_dim (J := J))%nat -> `|tuple_nth i x 0| <= s.
 
 Definition germ_block (g : germ) (x : point) (n : nat) : E :=
   vsum_list (germ_term (germ_coeffs g) x) (of_degree n).
 
 Definition germ_partial (g : germ) (x : point) (N : nat) : E :=
   vsum_list (fun n => vsum_list (fun a =>
-    vscale (inv_idx_fact a) (act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (germ_coeffs g a)))
+    (inv_idx_fact a *: act_mono idx_dim (fun i => tuple_nth i x 0) (to_mi a) (germ_coeffs g a))%V)
       (of_degree n)) (seq 0 N).
 
 Lemma germ_bound_nonneg (g : germ (J := J) (E := E)) : (0 <= germ_bound g)%Q.
@@ -725,7 +725,7 @@ Qed.
 
 Lemma germ_partial_add g x N m :
   germ_partial g x (N + m)
-  == vadd (germ_partial g x N) (vsum_list (germ_term (germ_coeffs g) x) (flat_map of_degree (seq N m))).
+  == (germ_partial g x N + vsum_list (germ_term (germ_coeffs g) x) (flat_map of_degree (seq N m)))%V.
 Proof.
   unfold germ_partial; rewrite seq_app, vsum_list_app, vsum_list_flat_map; reflexivity.
 Qed.
@@ -739,7 +739,7 @@ Lemma germ_radius_nonneg : (0 <= germ_radius g)%Q.
 Proof. apply Qlt_le_weak, germ_radius_pos. Qed.
 
 Lemma germ_partial_tail N m :
-  `|vsub (germ_partial g x (N + m)) (germ_partial g x N)| <= npow inv2 N * M.
+  `|germ_partial g x (N + m) - germ_partial g x N| <= npow inv2 N * M.
 Proof.
   rewrite germ_partial_add, vsub_vadd_l.
   apply (le_trans _ _ _ (germ_terms_bound _ _ _ _ N germ_radius_nonneg Hx (of_degrees_ge N m))).
@@ -756,7 +756,7 @@ Qed.
 Definition germ_shift : nat := S (Z.to_nat (Qceiling (germ_bound g))).
 
 Lemma germ_partial_fast n :
-  `|vsub (germ_partial g x (germ_shift + S n)) (germ_partial g x (germ_shift + n))|
+  `|germ_partial g x (germ_shift + S n) - germ_partial g x (germ_shift + n)|
   <= npow inv2 (S n).
 Proof.
   replace (germ_shift + S n)%nat with (germ_shift + n + 1)%nat by lia.
@@ -771,7 +771,7 @@ Proof.
 Qed.
 
 Definition germ_eval_sig :
-  { v : E | forall n, `|vsub v (germ_partial g x (germ_shift + n))| <= npow inv2 n } :=
+  { v : E | forall n, `|v - germ_partial g x (germ_shift + n)| <= npow inv2 n } :=
   limit _ germ_partial_fast.
 End Bounds.
 
@@ -780,7 +780,7 @@ Definition time_point (t : K) : K^1 := tuple_cons t nil_tuple.
 Definition germ_eval g x (Hx : in_half_radius g x) : E := proj1_sig (germ_eval_sig g x Hx).
 
 Theorem germ_eval_spec g x Hx N :
-  `|vsub (germ_eval g x Hx) (germ_partial g x N)| <= npow inv2 N * inject_Q (germ_bound g).
+  `|germ_eval g x Hx - germ_partial g x N| <= npow inv2 N * inject_Q (germ_bound g).
 Proof.
   apply le_of_inv2; intros m.
   apply (le_trans _ _ _ (norm_vsub_triangle _ (germ_partial g x (germ_shift g + (N + m))%nat) _)).

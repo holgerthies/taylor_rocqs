@@ -61,7 +61,7 @@ Qed.
 Definition poly_field {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) (x : A^d) : A^d := tuple_map (fun q => q.[x]) p.
 
 Lemma poly_field_nth {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) x i : (i < d)%nat ->
-  tuple_nth i (poly_field p x) 0 = (tuple_nth i p 0).[x].
+  (poly_field p x)\_i = (p\_i).[x].
 Proof. intros Hi. exact (tuple_map_nth (fun q => q.[x]) p i 0 0 Hi). Qed.
 
 Lemma poly_field_proper {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) x y : x == y -> poly_field p x == poly_field p y.
@@ -73,7 +73,7 @@ Qed.
 Lemma poly_solution_on {K E} `{NormedAlgebra (CR := CR) K} `{NormedAlgebra (CR := CR) E} `{!NormedModule K E}
   {d} (p : (@mpoly E (S d))^(S d)) (D : K -> Prop) y :
   iffT (ode_solution_on D (poly_field p) y)
-    (forall i, (i <= d)%nat -> is_derivative_on D (fun t => tuple_nth i (y t) 0) (fun t => (tuple_nth i p 0).[y t])).
+    (forall i, (i <= d)%nat -> is_derivative_on D (fun t => (y t)\_i) (fun t => (p\_i).[y t])).
 Proof.
   unfold ode_solution_on. split; intros Dy.
   - intros i Hi. pose proof (fst (is_derivative_on_components D y (fun t => poly_field p (y t))) Dy i ltac:(lia)) as Di.
@@ -88,7 +88,7 @@ Defined.
 
 Lemma poly_solution {E} `{NormedAlgebra (CR := CR) E} {d} (p : (@mpoly E (S d))^(S d)) a b y :
   iffT (ode_solution (poly_field p) a b y)
-    (forall i, (i <= d)%nat -> is_derivative (fun t => tuple_nth i (y t) 0) (fun t => (tuple_nth i p 0).[y t]) a b).
+    (forall i, (i <= d)%nat -> is_derivative (fun t => (y t)\_i) (fun t => (p\_i).[y t]) a b).
 Proof. exact (poly_solution_on (NormedModule0 := scalar_module) p (in_interval a b) y). Defined.
 End ODESolution.
 
@@ -135,7 +135,7 @@ Context {E} `{NormedSpace (CR := CR) E}.
 
 Lemma deriv_swap f f' a b e d (D : deriv_bound f f' a b e d) x y :
   in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q d ->
-  `|vsub (f' y) (f' x)| * abs (y - x) <= (inject_Q e + inject_Q e) * abs (y - x).
+  `|f' y - f' x| * abs (y - x) <= (inject_Q e + inject_Q e) * abs (y - x).
 Proof.
   intros Hx Hy Hr. pose proof (deriv_bound_elim _ _ _ _ _ _ D) as D'.
   rewrite (mulC (`|vsub (f' y) (f' x)|)), <- norm_scale, vscale_vsub, (vsub_split _ (vsub (f y) (f x))).
@@ -146,14 +146,14 @@ Qed.
 
 Lemma swap_div f f' a b e d (D : deriv_bound f f' a b e d) k u w : Qlt 0 k ->
   in_interval a b u -> in_interval a b w -> inject_Q k <= abs (u - w) ->
-  abs (u - w) <= inject_Q d -> `|vsub (f' u) (f' w)| <= inject_Q (e + e).
+  abs (u - w) <= inject_Q d -> `|f' u - f' w| <= inject_Q (e + e).
 Proof.
   intros K Hu Hw Lk Ld. rewrite archimedean.Qplus.
   apply (le_div _ _ (abs (u - w)) k); auto. apply (deriv_swap f f' a b e d D); auto.
 Qed.
 
 Lemma deriv_cont_end f f' a b (D : is_derivative f f' a b) h e : Qlt 0 h -> Qlt 0 e -> inject_Q h <= b - a ->
-  {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> b - x <= inject_Q c -> `|vsub (f' x) (f' b)| <= inject_Q e}.
+  {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> b - x <= inject_Q c -> `|f' x - f' b| <= inject_Q e}.
 Proof.
   intros Hh He Lab.
   set (e' := (e * Qmake 1 4)%Q). assert (E' : Qlt 0 e') by (unfold e'; lra).
@@ -192,7 +192,7 @@ Proof.
   apply le_le_plus_le; auto.
 Qed.
 Lemma deriv_cont_start f f' a b (D : is_derivative f f' a b) h e : Qlt 0 h -> Qlt 0 e -> inject_Q h <= b - a ->
-  {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> x - a <= inject_Q c -> `|vsub (f' x) (f' a)| <= inject_Q e}.
+  {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> x - a <= inject_Q c -> `|f' x - f' a| <= inject_Q e}.
 Proof.
   intros Hh He Lab.
   set (e' := (e * Qmake 1 4)%Q). assert (E' : Qlt 0 e') by (unfold e'; lra).
@@ -232,8 +232,8 @@ Proof.
 Qed.
 
 Lemma glue_split (fx fy fb gx gb : E) (s1 s2 : R) :
-  vsub (vsub fy fx) (vscale (s1 + s2) gx) ==
-  vadd (vsub (vsub fb fx) (vscale s1 gx)) (vadd (vsub (vsub fy fb) (vscale s2 gb)) (vscale s2 (vsub gb gx))).
+  (fy - fx - (s1 + s2) *: gx)%V ==
+  (fb - fx - s1 *: gx + (fy - fb - s2 *: gb + s2 *: (gb - gx)))%V.
 Proof.
   rewrite vscale_addl, (vsub_split fy fb fx), (vaddC (vsub fy fb)), vsub_vadd. apply vadd_proper; [reflexivity|].
   rewrite vscale_vsub. apply vsub_split.
@@ -241,7 +241,7 @@ Qed.
 
 Lemma glue_bound (u v w : E) (t s : R) e : `|u| <= inject_Q e * s -> `|v| <= inject_Q e * s ->
   `|w| <= inject_Q e -> abs t <= s -> 0 <= inject_Q e ->
-  `|vadd u (vadd v (vscale t w))| <= inject_Q (e + e + e) * s.
+  `|u + (v + t *: w)| <= inject_Q (e + e + e) * s.
 Proof.
   intros U V W T E0. rewrite !archimedean.Qplus.
   apply (le_trans _ _ _ (norm_triangle _ _)).
@@ -253,9 +253,9 @@ Qed.
 
 Lemma deriv_glue f f' a b c (Dl : is_derivative f f' a b) (Dr : is_derivative f f' b c) :
   (forall e, Qlt 0 e -> {cl : Q | Qlt 0 cl /\
-     forall x, in_interval a b x -> b - x <= inject_Q cl -> `|vsub (f' x) (f' b)| <= inject_Q e}) ->
+     forall x, in_interval a b x -> b - x <= inject_Q cl -> `|f' x - f' b| <= inject_Q e}) ->
   (forall e, Qlt 0 e -> {cr : Q | Qlt 0 cr /\
-     forall x, in_interval b c x -> x - b <= inject_Q cr -> `|vsub (f' x) (f' b)| <= inject_Q e}) ->
+     forall x, in_interval b c x -> x - b <= inject_Q cr -> `|f' x - f' b| <= inject_Q e}) ->
   is_derivative f f' a c.
 Proof.
   intros Cl' Cr' e He. set (e3 := (e * Qmake 1 3)%Q).
@@ -317,7 +317,7 @@ Proof.
 Qed.
 
 Definition glue (y1 y2 : R -> E) (a b c t : R) : E :=
-  vsub (vadd (y1 (a + interval_proj (b - a) (t - a))) (y2 (b + interval_proj (c - b) (t - b)))) (y1 b).
+  (y1 (a + interval_proj (b - a) (t - a))%alg + y2 (b + interval_proj (c - b) (t - b))%alg - y1 b)%V.
 
 Lemma gap_lt (x y : R) (h : Q) : Qlt 0 h -> inject_Q h <= y - x -> CRlt CR x y.
 Proof.
@@ -404,12 +404,12 @@ Local Open Scope algebra_scope.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
 Definition comp_close {n} (B : Q) (x y : E^n) (e : R) := forall k, (k < n)%nat ->
-  `|tuple_nth k x 0| <= inject_Q B /\ `|tuple_nth k y 0| <= inject_Q B /\
-  `|vsub (tuple_nth k x 0) (tuple_nth k y 0)| <= e.
+  `|x\_k| <= inject_Q B /\ `|y\_k| <= inject_Q B /\
+  `|x\_k - y\_k| <= e.
 
 Lemma poly_lip n (h : @mpoly E n) (B : Q) : (0 <= B)%Q ->
   { L : Q | (0 <= L)%Q /\ forall x y e, 0 <= e -> comp_close B x y e ->
-      `|h.[x]| <= inject_Q L /\ `|vsub h.[x] h.[y]| <= inject_Q L * e }.
+      `|h.[x]| <= inject_Q L /\ `|h.[x] - h.[y]| <= inject_Q L * e }.
 Proof.
   intros HB. revert h. induction n; intros h.
   - exists (qupper (`|h|)). split; [apply nat_Q_nonneg|]. intros x y e He _. simpl. split.
@@ -471,7 +471,7 @@ Context {E} `{NormedSpace (CR := CR) E}.
 
 Lemma mean_value (f f' : R -> E) a b (D : is_derivative f f' a b) (C x y : R) :
   in_interval a b x -> in_interval a b y -> x <= y ->
-  (forall s, in_interval x y s -> `|f' s| <= C) -> `|vsub (f y) (f x)| <= C * (y - x).
+  (forall s, in_interval x y s -> `|f' s| <= C) -> `|f y - f x| <= C * (y - x).
 Proof.
   intros [Ax Xb] [Ay Yb] Xy HC. apply le_closed. intros eps' He'.
   set (U := qupper (y - x)).
@@ -579,10 +579,10 @@ Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-Definition close (B : Q) (x y : E) (e : R) := `|x| <= inject_Q B /\ `|y| <= inject_Q B /\ `|vsub x y| <= e.
+Definition close (B : Q) (x y : E) (e : R) := `|x| <= inject_Q B /\ `|y| <= inject_Q B /\ `|x - y| <= e.
 
 Definition box_lipschitz (F : E -> E) (B L : Q) := (0 <= L)%Q /\
-  forall x y e, 0 <= e -> close B x y e -> `|F x| <= inject_Q L /\ `|vsub (F x) (F y)| <= inject_Q L * e.
+  forall x y e, 0 <= e -> close B x y e -> `|F x| <= inject_Q L /\ `|F x - F y| <= inject_Q L * e.
 
 Variable F : E -> E.
 Variable F_lip : forall B : Q, (0 <= B)%Q -> { L : Q | box_lipschitz F B L }.
@@ -593,7 +593,7 @@ Local Notation solves w := (ode_solution F a b w).
 Definition lip (B : Q) : Q := proj1_sig (F_lip (Qmax 0 B) (Q.le_max_l 0 B)).
 
 Lemma lip_spec B x y e : 0 <= e -> close B x y e ->
-  `|F x| <= inject_Q (lip B) /\ `|vsub (F x) (F y)| <= inject_Q (lip B) * e.
+  `|F x| <= inject_Q (lip B) /\ `|F x - F y| <= inject_Q (lip B) * e.
 Proof.
   intros He [Cx [Cy Cxy]]. unfold lip. destruct (F_lip (Qmax 0 B) (Q.le_max_l 0 B)) as [L [L0 HL]]. cbn [proj1_sig].
   pose proof (archimedean.Qle _ _ (Q.le_max_r 0 B)) as M.
@@ -680,7 +680,7 @@ Lemma local_unique y z (Dy : solves y) (Dz : solves z) (B h : Q) :
   (forall t, in_interval a b t -> `|y t| <= inject_Q B) ->
   (forall t, in_interval a b t -> `|z t| <= inject_Q B) ->
   forall s t, in_interval a b s -> in_interval a b t -> s <= t -> t - s <= inject_Q h ->
-  y s == z s -> `|vsub (y t) (z t)| <= 0.
+  y s == z s -> `|y t - z t| <= 0.
 Proof.
   intros HB Hh Lh By Bz s t Is It St Th Es.
   assert (Iab : forall u, in_interval s t u -> in_interval a b u).
@@ -754,7 +754,7 @@ Local Open Scope algebra_scope.
 Context {E} `{NormedSpace (CR := CR) E}.
 
 Lemma deriv_reflect (g g' : R -> E) a b : is_derivative g g' a b ->
-  is_derivative (fun t => g (- t)) (fun t => vopp (g' (- t))) (- b) (- a).
+  is_derivative (fun t => g (- t)) (fun t => (- g' (- t)%alg)%V) (- b) (- a).
 Proof.
   intros D. refine (is_derivative_on_mono _ _ _ _ _ (deriv_reflect_on _ g g' D)).
   intros u [U0 U1]. split.
@@ -765,7 +765,7 @@ Qed.
 Variable F : E -> E.
 Variable F_lip : forall B : Q, (0 <= B)%Q -> { L : Q | box_lipschitz F B L }.
 
-Definition neg_field (x : E) : E := vopp (F x).
+Definition neg_field (x : E) : E := (- F x)%V.
 
 Lemma neg_field_lip B : (0 <= B)%Q -> { L : Q | box_lipschitz neg_field B L }.
 Proof.
@@ -832,8 +832,8 @@ Qed.
 
 Theorem solution_unique a b y z
   (Dy : ode_solution (poly_field p) a b y) (Dz : ode_solution (poly_field p) a b z) :
-  (forall k, (k <= d)%nat -> tuple_nth k (y a) 0 == tuple_nth k (z a) 0) ->
-  forall t k, in_interval a b t -> (k <= d)%nat -> tuple_nth k (y t) 0 == tuple_nth k (z t) 0.
+  (forall k, (k <= d)%nat -> (y a)\_k == (z a)\_k) ->
+  forall t k, in_interval a b t -> (k <= d)%nat -> (y t)\_k == (z t)\_k.
 Proof.
   intros E0 t k It Hk. apply tuple_nth_ext2; [|lia].
   apply (ode_unique (poly_field p) poly_field_lip a b y z Dy Dz); auto.
@@ -842,8 +842,8 @@ Qed.
 
 Theorem solution_unique_back a b y z
   (Dy : ode_solution (poly_field p) a b y) (Dz : ode_solution (poly_field p) a b z) :
-  (forall k, (k <= d)%nat -> tuple_nth k (y b) 0 == tuple_nth k (z b) 0) ->
-  forall t k, in_interval a b t -> (k <= d)%nat -> tuple_nth k (y t) 0 == tuple_nth k (z t) 0.
+  (forall k, (k <= d)%nat -> (y b)\_k == (z b)\_k) ->
+  forall t k, in_interval a b t -> (k <= d)%nat -> (y t)\_k == (z t)\_k.
 Proof.
   intros Eb t k It Hk. apply tuple_nth_ext2; [|lia].
   apply (ode_unique_back (poly_field p) poly_field_lip a b y z Dy Dz); auto.

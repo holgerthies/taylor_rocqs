@@ -27,6 +27,7 @@ From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import tuple.
 Import ListNotations.
 Declare Scope algebra_scope.
+Delimit Scope algebra_scope with alg.
 Open Scope algebra_scope.
 Declare Scope fun_scope.
 

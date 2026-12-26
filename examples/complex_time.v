@@ -47,7 +47,7 @@ Qed.
 Lemma cubic_end os b (z : GQ) :
   on_path D 0 os -> path_end (0 : C) os == 1 -> D (path_end 0 os) -> path_run 40 12 8 (ivp_rhs cubic_ivp) os cubic_start = Some t(b) ->
   (Qabs.Qabs ((cr b # 2 ^ 40) - gre z) + Qabs.Qabs ((ci b # 2 ^ 40) - gim z) + (ce b # 2 ^ 40) <= 1 # 2 ^ 16)%Q ->
-  `|tuple_nth 0 (y 1) 0 - c_val z| <= inject_Q (1 # 2 ^ 16).
+  `|(y 1)\_0 - c_val z| <= inject_Q (1 # 2 ^ 16).
 Proof.
   intros P E De Hr Hb.
   pose proof (path_correct 0 _ D D_proper y Dy 40 12 8 os ltac:(discriminate) ltac:(discriminate) 0 cubic_start _ P cubic_start_in Hr) as X.
@@ -68,13 +68,13 @@ Qed.
 Lemma end_in_path os : forall t0 : C, on_path D t0 os -> D (path_end t0 os).
 Proof. induction os as [|o os IH]; intros t0 P; [exact P|apply IH, P]. Qed.
 
-Theorem cubic_upper : on_path D 0 upper_path -> `|tuple_nth 0 (y 1) 0 - c_val (mkGQ 0 1)| <= inject_Q (1 # 2 ^ 16).
+Theorem cubic_upper : on_path D 0 upper_path -> `|(y 1)\_0 - c_val (mkGQ 0 1)| <= inject_Q (1 # 2 ^ 16).
 Proof.
   intros P. apply (cubic_end upper_path (CB 69 1099511627778 15768780) (mkGQ 0 1) P); [|apply end_in_path, P|exact upper_run|vm_compute; discriminate].
   split; simpl; rewrite <- ?Q0, <- ?Q1, <- ?archimedean.Qplus; apply injectQ_proper; reflexivity.
 Qed.
 
-Theorem cubic_lower : on_path D 0 lower_path -> `|tuple_nth 0 (y 1) 0 - c_val (mkGQ 0 (-1))| <= inject_Q (1 # 2 ^ 16).
+Theorem cubic_lower : on_path D 0 lower_path -> `|(y 1)\_0 - c_val (mkGQ 0 (-1))| <= inject_Q (1 # 2 ^ 16).
 Proof.
   intros P. apply (cubic_end lower_path (CB (-1) (-1099511627699) 15768780) (mkGQ 0 (-1)) P); [|apply end_in_path, P|exact lower_run|vm_compute; discriminate].
   split; simpl; rewrite <- ?Q0, <- ?Q1, <- ?archimedean.Qplus; apply injectQ_proper; reflexivity.

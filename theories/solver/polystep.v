@@ -28,7 +28,7 @@ Require Import germode.
 
 (** * The step solution *)
 Lemma eval_tuple_rec_nth `{A_semiRing : SemiRing} {n m} (qs : @tuple n (@mpoly A m)) xs j : (j < n)%nat ->
-  tuple_nth j (eval_tuple_rec qs xs) 0 == (tuple_nth j qs 0).[xs].
+  (eval_tuple_rec qs xs)\_j == (qs\_j).[xs].
 Proof.
   revert j. induction n; intros j J; [lia|].
   destruct (destruct_tuple_cons qs) as [q0 [qs' ->]]. rewrite eval_tuple_rec_cons.
@@ -86,7 +86,7 @@ Lemma rad_nonneg : 0 <= max_step.
 Proof. apply inv_approx_pos, four_Rb_ge1. Qed.
 
 Definition gcoeff j n : E := (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0].
-Definition coeff j n : E := vscale (![n]) (gcoeff j n).
+Definition coeff j n : E := ((![n]) *: gcoeff j n)%V.
 
 Lemma M_lt : CRlt CR Mw (inject_Q (Qmake 32 27) * Mw).
 Proof.
@@ -215,10 +215,10 @@ Proof.
   rewrite (derivatives_idx0 (eval_at 0) (ev_hom := Hev) (S d)). reflexivity.
 Qed.
 
-Lemma sol_nth j t : (j < S d)%nat -> tuple_nth j (sol t) vzero = Yv Fh rho qM rho_pos qM_pos Fh_l1 j t.
+Lemma sol_nth j t : (j < S d)%nat -> tuple_nth j (sol t) 0%V = Yv Fh rho qM rho_pos qM_pos Fh_l1 j t.
 Proof. intros Hj. exact (Ypt_nth Fh rho qM rho_pos qM_pos Fh_l1 j t Hj). Qed.
 
-Lemma tterm_gcoeff j t n : tterm (K_act := scalar_module) (gcoeff j) t n == vscale (npow t n) (coeff j n).
+Lemma tterm_gcoeff j t n : tterm (K_act := scalar_module) (gcoeff j) t n == (npow t n *: coeff j n)%V.
 Proof. rewrite tterm_real. unfold coeff. apply vscale_mul. Qed.
 
 Lemma sol_proper t1 t2 : t1 == t2 -> sol t1 == sol t2.
@@ -229,7 +229,7 @@ Proof.
 Qed.
 
 Lemma F_germ_eval i Hi (x : E^(S d)) Hx :
-  germ_eval (F_germ Fh rho qM rho_pos Fh_l1 i Hi) x Hx == (tuple_nth i fs 0).[x].
+  germ_eval (F_germ Fh rho qM rho_pos Fh_l1 i Hi) x Hx == (fs\_i).[x].
 Proof.
   apply (poly_germ_eval d). intros a. cbn [F_germ germ_coeffs]. unfold Fh.
   rewrite (tuple_map_nth T fs i 0 0 Hi). reflexivity.
@@ -240,7 +240,7 @@ Definition local_solution t : E^(S d) := y0 + sol t.
 Lemma local_solution_nth t i : (i < S d)%nat -> (local_solution t) \_ i == y0 \_ i + (sol t) \_ i.
 Proof. intros Hi. apply vec_plus_spec, Hi. Qed.
 
-Lemma fs_eval i (x : E^(S d)) : (i <= d)%nat -> (tuple_nth i fs 0).[x] == (tuple_nth i p 0).[y0 + x].
+Lemma fs_eval i (x : E^(S d)) : (i <= d)%nat -> (fs\_i).[x] == (p\_i).[y0 + x].
 Proof.
   intros Hi. unfold fs, shift_mpoly. destruct seq_to_tuple as [z Hz].
   rewrite (tuple_map_nth _ _ _ _ 0) by lia. rewrite mpoly_composition_spec.
@@ -258,7 +258,7 @@ Hypothesis HY : forall t, `|t| <= inject_Q (tmax rho qM) -> forall j (Hj : (j < 
   tuple_nth j (Y t) vzero == germ_eval (ygerm Fh rho qM rho_pos qM_pos Fh_l1 j Hj) (time_point t) Hx.
 
 Lemma step_series j t : (j < S d)%nat -> `|t| <= inject_Q (tmax rho qM) ->
-  vconverges_to (vsum (tterm (gcoeff j) t)) (tuple_nth j (Y t) vzero).
+  vconverges_to (vsum (tterm (gcoeff j) t)) (tuple_nth j (Y t) 0%V).
 Proof.
   intros Hj Ht eps He.
   destruct (geo_converges _ _ _ _ (ball_geo Fh rho qM rho_pos qM_pos Fh_l1 Y HY j Hj t Ht) eps He) as [N0 HN].
@@ -268,7 +268,7 @@ Proof.
 Qed.
 
 Lemma step_tail t (th : R) N j : (j < S d)%nat -> `|t| <= inject_Q (tmax rho qM) -> 0 <= th -> (1 + 1) * th <= 1 ->
-  `|t| * Rc <= th -> `|vsub (tuple_nth j (Y t) vzero) (vsum (tterm (gcoeff j) t) N)| <= (1 + 1) * inject_Q rho * npow th N.
+  `|t| * Rc <= th -> `|tuple_nth j (Y t) 0 - vsum (tterm (gcoeff j) t) N| <= (1 + 1) * inject_Q rho * npow th N.
 Proof.
   intros Hj Ht T0 T1 Tt. apply (series_geometric_tail _ _ (inject_Q rho) th N T0 T1); [|apply step_series; assumption].
   intros n. apply (le_trans _ _ _ (tterm_norm _ _ _)).
@@ -296,15 +296,15 @@ Defined.
 End Ball.
 
 Lemma sol_ball t : `|t| <= inject_Q (tmax rho qM) -> forall j (Hj : (j < S d)%nat) Hx,
-  tuple_nth j (sol t) vzero == germ_eval (ygerm Fh rho qM rho_pos qM_pos Fh_l1 j Hj) (time_point t) Hx.
+  tuple_nth j (sol t) 0%V == germ_eval (ygerm Fh rho qM rho_pos qM_pos Fh_l1 j Hj) (time_point t) Hx.
 Proof. exact (Ypt_ball Fh rho qM rho_pos qM_pos Fh_l1 t). Qed.
 
 Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
-  vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
+  vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) 0%V).
 Proof. intros Hj [T0 T1]. apply (step_series (Time := R) sol sol_ball j t Hj). apply abs_between; assumption. Qed.
 
 Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- max_step) max_step t ->
-  vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
+  vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) 0%V).
 Proof. intros Hj It. apply sol_series, rad_interval, It; exact Hj. Qed.
 
 Lemma gcoeff_zero j : (j < S d)%nat -> gcoeff j 0 == 0.
@@ -324,7 +324,7 @@ Proof.
 Qed.
 
 Theorem solution_components i (Hi : (i < S d)%nat) :
-  is_derivative (fun t => (local_solution t) \_ i) (fun t => (tuple_nth i p 0).[local_solution t]) (- max_step) max_step.
+  is_derivative (fun t => (local_solution t) \_ i) (fun t => (p\_i).[local_solution t]) (- max_step) max_step.
 Proof.
   pose proof (fst (poly_solution_on p _ _) (step_solution_on (Time := R) sol sol_ball) i ltac:(lia)) as D.
   refine (is_derivative_on_mono _ _ _ _ _ D). intros t It.
@@ -498,7 +498,7 @@ Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 Local Abbreviation tsum t N := (vsum (tterm taylor_hcoeffs t) N).
 Local Abbreviation ssum t N := (vsum (tterm (gcoeff d p y i) t) N).
 
-Lemma taylor_shift (t : Time) n : tsum t (S n) == vadd (y\_i) (ssum t (S n)).
+Lemma taylor_shift (t : Time) n : (tsum t (S n) == y\_i + ssum t (S n))%V.
 Proof.
   rewrite !vsum_S_fun. unfold tterm at 1 3. cbn [act_pow]. change (![0]) with (1 : R). rewrite !vscale1.
   rewrite taylor_hcoeffs_zero, (gcoeff_zero d p y i Hi), (alg_zero (E := E)), vadd0_l.
@@ -514,8 +514,8 @@ Proof.
   - rewrite vsum_S_fun, alg_add, IH, act_vsum_r. reflexivity.
 Qed.
 
-Lemma taylor_value_with_terms (sc : nat -> E -> E) (Hsc : forall k c, sc k c == vscale ![k] c) (t : Time) n :
-  taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) n) y t == tsum t (S n).
+Lemma taylor_value_with_terms (sc : nat -> E -> E) (Hsc : forall k c, (sc k c == ![k] *: c)%V) (t : Time) n :
+  (taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) n) y t == tsum t (S n))%V.
 Proof.
   unfold taylor_value_with. rewrite eval_poly_act_vsum, taylor_coeffs_with_length, taylor_list_length.
   apply vsum_ext. intros k Hk. unfold tterm.
@@ -530,9 +530,9 @@ Variable Y : Time -> E^(S d).
 Hypothesis HY : forall t, `|t| <= inject_Q (tmax rho (qM d p y rho)) -> forall j (Hj : (j < S d)%nat) Hx,
   tuple_nth j (Y t) vzero == germ_eval (ygerm _ rho _ rho_pos (qM_pos d p y rho) (Fh_l1 d p y rho) j Hj) (time_point t) Hx.
 
-Lemma taylor_error_on (sc : nat -> E -> E) (Hsc : forall k c, sc k c == vscale ![k] c) t (Ht : `|t| <= inject_Q (tmax rho (qM d p y rho))) N q :
+Lemma taylor_error_on (sc : nat -> E -> E) (Hsc : forall k c, (sc k c == ![k] *: c)%V) t (Ht : `|t| <= inject_Q (tmax rho (qM d p y rho))) N q :
   `|t| * Rb d p y rho <= q -> (1 + 1) * q <= 1 ->
-  `|vsub (vadd (y\_i) (tuple_nth i (Y t) vzero)) (taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t)|
+  `|y\_i + tuple_nth i (Y t) 0 - taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t|
     <= (1 + 1) * inject_Q rho * npow q (S N).
 Proof.
   intros Hq Hq2. rewrite (taylor_value_with_terms sc Hsc), taylor_shift, vsub_vadd, vsub_diag, vadd0_l.
@@ -540,8 +540,8 @@ Proof.
   - apply (le_trans _ (`|t| * Rb d p y rho)); [apply mul_pos_pos; [apply norm_nonneg|apply (le_trans _ _ _ (Rc_nonneg d p y rho) (Rc_le_Rb d p y rho))]|exact Hq].
   - apply (le_trans _ (`|t| * Rb d p y rho)); [|exact Hq]. apply mul_le_compat_pos; [apply norm_nonneg|apply Rc_le_Rb].
 Qed.
-Lemma taylor_increment_on (sc : nat -> E -> E) (Hsc : forall k c, sc k c == vscale ![k] c) (t : Time) N : (1 + 1) * (`|t| * Rb d p y rho) <= 1 ->
-  `|vsub (taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t) (y\_i)|
+Lemma taylor_increment_on (sc : nat -> E -> E) (Hsc : forall k c, (sc k c == ![k] *: c)%V) (t : Time) N : (1 + 1) * (`|t| * Rb d p y rho) <= 1 ->
+  `|taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t - y\_i|
     <= (1 + 1) * inject_Q rho * (`|t| * Rb d p y rho).
 Proof.
   intros Hq. rewrite (taylor_value_with_terms sc Hsc), taylor_shift, vsub_vadd_l.
@@ -585,7 +585,7 @@ Variables (d : nat) (p : (@mpoly A (S d))^(S d)) (y : A^(S d)) (i : nat) (rho : 
 Context `{rho_pos : !QPos rho}.
 Hypothesis Hi : (i < S d)%nat.
 
-Lemma inv_fact_scale k (c : A) : inv_fact k * c == vscale ![k] c.
+Lemma inv_fact_scale k (c : A) : inv_fact k * c == (![k] *: c)%V.
 Proof. rewrite inv_fact_inv_factorial. reflexivity. Qed.
 
 Lemma taylor_value_increment t N : (1 + 1) * (abs t * Rb d p y rho) <= 1 ->

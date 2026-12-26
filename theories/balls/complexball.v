@@ -91,11 +91,11 @@ Variable w : Z.
 Hypothesis w0 : (0 <= w)%Z.
 Let P := Z.to_pos (Z.shiftl 1%Z w).
 
-Lemma cnorm_add (x y : cx) : `|x + y| <= `|x| + `|y|.
+Lemma cnorm_add (x y : cx) : `|(x + y)%alg| <= `|x| + `|y|.
 Proof. exact (norm_triangle x y). Qed.
 
 Definition ccenter (b : cball) : cx := Cx (inject_Q (cr b # P)) (inject_Q (ci b # P)).
-Definition inbC (x : cx) (b : cball) := (0 <= ce b)%Z /\ `|x - ccenter b| <= inject_Q (ce b # P).
+Definition inbC (x : cx) (b : cball) := (0 <= ce b)%Z /\ `|(x - ccenter b)%alg| <= inject_Q (ce b # P).
 
 Lemma Qmake_nonneg a : (0 <= a)%Z -> 0 <= (inject_Q (a # P) : R).
 Proof. intros Ha. apply inject_Q_nonneg. unfold QArith_base.Qle. simpl. lia. Qed.
@@ -158,7 +158,7 @@ Proof.
   set (u := x - ca) in *. set (v := y - cb) in *. set (cm := ccenter (cb_mul w a b)).
   assert (Ex : x * y - cm == (u * v + ca * v + cb * u) + (ca * cb - cm)) by (unfold u, v; ring).
   rewrite Ex. apply (le_trans _ _ _ (cnorm_add (u * v + ca * v + cb * u) (ca * cb - cm))).
-  assert (Hu : `|u * v + ca * v + cb * u| <= inject_Q (ce a # P) * inject_Q (ce b # P) +
+  assert (Hu : `|(u * v + ca * v + cb * u)%alg| <= inject_Q (ce a # P) * inject_Q (ce b # P) +
       inject_Q (cn a # P) * inject_Q (ce b # P) + inject_Q (cn b # P) * inject_Q (ce a # P)).
   { apply (le_trans _ _ _ (cnorm_add (u * v + ca * v) (cb * u))). apply le_le_plus_le;
       [apply (le_trans _ _ _ (cnorm_add (u * v) (ca * v))); apply le_le_plus_le|].
@@ -168,7 +168,7 @@ Proof.
     - apply (le_trans _ _ _ (norm_mul cb u)). unfold cb. rewrite norm_center.
       apply mul_le_compat_pos; auto. apply Qmake_nonneg. unfold cn. lia. }
   set (Xr := (cr a * cr b - ci a * ci b)%Z). set (Xi := (cr a * ci b + ci a * cr b)%Z).
-  assert (Hr : `|ca * cb - cm| == inject_Q (Qabs ((Xr # (P * P)) - (shr w Xr # P)) + Qabs ((Xi # (P * P)) - (shr w Xi # P)))%Q).
+  assert (Hr : `|(ca * cb - cm)%alg| == inject_Q (Qabs ((Xr # (P * P)) - (shr w Xr # P)) + Qabs ((Xi # (P * P)) - (shr w Xi # P)))%Q).
   { cbn [norm cx_normed_space cnorm].
     rewrite Qplus, <- !abs_inject_Q. apply add_proper; apply abs_proper.
     - assert (Q1 : Qeq ((Xr # (P * P)) - (shr w Xr # P))%Q ((cr a # P) * (cr b # P) - (ci a # P) * (ci b # P) - (shr w Xr # P))%Q)
@@ -202,7 +202,7 @@ Proof.
   exact N.
 Qed.
 
-Lemma inbC_act c x cb b : inb w c cb -> inbC x b -> inbC (vscale c x) (cb_act w cb b).
+Lemma inbC_act c x cb b : inb w c cb -> inbC x b -> inbC (c *: x)%V (cb_act w cb b).
 Proof.
   intros Hc Hx. apply (inbC_proper (Cx c 0 * x)).
   - split; cbn [re im mul add zero cx_rawRing vscale cx_vector_space cx_scale]; ring.
@@ -218,7 +218,7 @@ Proof.
   apply le_le_plus_le; [apply le_refl|]. exact N.
 Qed.
 
-Lemma inbC_widen x x' b r : inbC x b -> `|vsub x' x| <= inject_Q (r # P) -> (0 <= r)%Z -> inbC x' (cb_widen b r).
+Lemma inbC_widen x x' b r : inbC x b -> `|x' - x| <= inject_Q (r # P) -> (0 <= r)%Z -> inbC x' (cb_widen b r).
 Proof.
   intros [E N] D Hr. split; [simpl; lia|].
   change (ccenter (cb_widen b r)) with (ccenter b). assert (Ex : x' - ccenter b == (x' - x) + (x - ccenter b)) by ring.
@@ -227,7 +227,7 @@ Proof.
   apply le_le_plus_le; [exact N|exact D].
 Qed.
 
-Lemma cnorm_sym (x y : cx) : `|x - y| == `|y - x|.
+Lemma cnorm_sym (x y : cx) : `|(x - y)%alg| == `|(y - x)%alg|.
 Proof. exact (norm_vsub_sym x y). Qed.
 
 Lemma inbC_size x b : inbC x b -> (0 <= ce b)%Z /\ inject_Q (cn b # P) <= `|x| + inject_Q (ce b # P).

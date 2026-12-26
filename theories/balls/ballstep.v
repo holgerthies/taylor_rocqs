@@ -91,11 +91,11 @@ Add Ring SRing: (ComRingTheory (A := CRcarrier CR)).
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
 Definition scaled_list {d} (p : (@mpoly E (S d))^(S d)) i n : list (@mpoly E (S d)) :=
-  scale_list (fun k c => vscale ![k] c) (taylor_list (poly_lie_deriv p) (poly_comp1 i) n).
+  scale_list (fun k c => (![k] *: c)%V) (taylor_list (poly_lie_deriv p) (poly_comp1 i) n).
 
 Lemma scaled_value {d} (p : (@mpoly E (S d))^(S d)) i n y (h : CRcarrier CR) :
-  taylor_value_with vscale (fun _ c => c) (scaled_list p i n) y h
-    == taylor_value_with vscale (fun k c => vscale ![k] c) (taylor_list (poly_lie_deriv p) (poly_comp1 i) n) y h.
+  (taylor_value_with vscale (fun _ c => c) (scaled_list p i n) y h ==
+  taylor_value_with vscale (fun k c => (![k] *: c)) (taylor_list (poly_lie_deriv p) (poly_comp1 i) n) y h)%V.
 Proof.
   apply taylor_value_scale_list.
   - intros k a b E'. apply vscale_proper; [reflexivity|exact E'].
@@ -113,7 +113,6 @@ Context `{CR : ConstructiveReals}.
 Local Notation A := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing: (ComRingTheory (A := A)).
-Local Notation "`| x |" := (norm x) (at level 0, x at level 99).
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt := Bt)}.
 Variable w : Z.

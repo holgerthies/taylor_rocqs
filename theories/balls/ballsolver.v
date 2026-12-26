@@ -80,7 +80,7 @@ Class CoeffsSound := {
   c_val1 : c_val 1 == 1;
   c_val_add a b : c_val (a + b) == c_val a + c_val b;
   c_val_mul a b : c_val (a * b) == c_val a * c_val b;
-  c_ball_inb w : (0 <= w)%Z -> forall c n, inbE w (vscale (inject_Q (1 # n)) (c_val c)) (c_ball w c n) }.
+  c_ball_inb w : (0 <= w)%Z -> forall c n, inbE w (inject_Q (1 # n) *: c_val c)%V (c_ball w c n) }.
 
 Class ApproxSound := bt_of_inb w : (0 <= w)%Z -> forall x, inbE w x (bt_of w x).
 End Sound.

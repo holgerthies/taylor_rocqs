@@ -60,12 +60,12 @@ Lemma step_solution_ode kw t0 y0 :
 Proof. exact (is_derivative_shift _ _ t0 _ (solution_is_ode d p y0 (qpow 2 kw))). Qed.
 
 Lemma step_solution_deriv kw t0 y0 i : (i <= d)%nat ->
-  is_derivative (fun s => tuple_nth i (step_solution kw t0 y0 s) 0) (fun s => (tuple_nth i p 0).[step_solution kw t0 y0 s])
+  is_derivative (fun s => (step_solution kw t0 y0 s)\_i) (fun s => (p\_i).[step_solution kw t0 y0 s])
              (t0 - max_step d p y0 (qpow 2 kw)) (t0 + max_step d p y0 (qpow 2 kw)).
 Proof. intros Hi. exact (fst (poly_solution p _ _ _) (step_solution_ode kw t0 y0) i Hi). Qed.
 
 Lemma step_solution_deriv_step kw t0 y0 i : (i <= d)%nat ->
-  is_derivative (fun s => tuple_nth i (step_solution kw t0 y0 s) 0) (fun s => (tuple_nth i p 0).[step_solution kw t0 y0 s])
+  is_derivative (fun s => (step_solution kw t0 y0 s)\_i) (fun s => (p\_i).[step_solution kw t0 y0 s])
              t0 (t0 + max_step d p y0 (qpow 2 kw)).
 Proof.
   intros Hi. refine (is_derivative_restrict _ _ _ _ _ _ _ (le_refl _) (step_solution_deriv kw t0 y0 i Hi)).
