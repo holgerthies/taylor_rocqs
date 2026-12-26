@@ -20,7 +20,7 @@
 From Stdlib Require Import ZArith QArith Qround Qabs Qminmax Qpower List Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import ConstructiveCauchyReals ConstructiveCauchyAbs ConstructiveRcomplete ConstructiveMinMax Reals.Abstract.ConstructiveReals.
-Require Import tuple algebra archimedean polynomial polyivp transfer ball.
+Require Import tuple algebra archimedean powers polynomial polyivp transfer trajectory ball.
 Require Import breal ballstep ballsolver.
 
 (** * Rational coefficients in lowest terms *)
@@ -69,12 +69,12 @@ Proof.
 Qed.
 End RealCoeffs.
 
-#[global] Instance real_approx : BallApprox BR ball := fun w x => bs x (Z.to_nat w).
+#[global] Instance real_approx : BallApprox BR ball := fun w x => bs x (Z.to_N w).
 
 #[global] Instance real_approx_sound : ApproxSound (CR := BRealConstructive) (E := BR) (Bt := ball).
 Proof.
   intros w w0 x. cbn [inbE real_ball_sound]. apply inb_toC.
-  pose proof (contains_toC x (Z.to_nat w)) as C. rewrite Z2Nat.id in C; auto.
+  pose proof (contains_toC x (Z.to_N w)) as C. rewrite Z2N.id in C; auto.
 Qed.
 
 Definition rational_start {d} (ivp : APIVP (C := Qr) (d := S d)) : BR^(S d) := tuple_map c_val ivp.(ivp_y0).
@@ -121,16 +121,19 @@ Qed.
 Lemma wp0 : (0 <= Z.of_nat wp)%Z. Proof. lia. Qed.
 
 Definition z : BR^(S d) :=
-  exact_run (CR := BRealConstructive) d pA (Z.of_nat wp) (ball_rhs (Z.of_nat wp) d ivp.(ivp_rhs)) (ball_Fis (Z.of_nat wp) d (Fis_at D Nmax))
-    (const_order (order Nmax (Z.of_nat wp)) ss) (start D) (ball_y0 D (Z.of_nat wp)).
+  exact_run (CR := BRealConstructive) pA (start D)
+    (fun k => qpow 2 (run_weight (Z.of_nat wp) (ball_rhs (Z.of_nat wp) d ivp.(ivp_rhs)) (ball_Fis (Z.of_nat wp) d (Fis_at D Nmax))
+                        (const_order (order Nmax (Z.of_nat wp)) ss) (ball_y0 D (Z.of_nat wp)) k))
+    (step_sizes ss) (length ss).
 
 Lemma z_inb w N r : (0 <= w)%Z -> (N <= Nmax)%nat -> brun (Bt := ball) D (Z.of_nat wp) (order Nmax (Z.of_nat wp)) ss <> None ->
   brun (Bt := ball) D w N ss = Some r -> trel (inb w) z r.
 Proof.
   intros W HN Hc E. rewrite (brun_run _ _ _ _ (order_le _ _)) in Hc. rewrite (brun_run _ _ _ _ HN) in E.
-  refine (run_sound (CR := BRealConstructive) (Bt := ball) d pA Nmax (Z.of_nat wp) wp0 _ _ (encl_D D (Z.of_nat wp) wp0) w W _ _ (encl_D D w W)
-           _ _ (start D) _ _ r (const_order_ok _ _ _ (order_le _ _)) (const_order_ok _ _ _ HN) _ (y0_inb D (Z.of_nat wp) wp0) (y0_inb D w W) Hc E).
-  rewrite !const_order_snd. reflexivity.
+  pose proof (run_sound (CR := BRealConstructive) (Bt := ball) d pA Nmax (Z.of_nat wp) wp0 _ _ (encl_D D (Z.of_nat wp) wp0) _
+    (const_order_ok _ _ ss (order_le _ _)) (start D) _ (y0_inb D (Z.of_nat wp) wp0) Hc w W _ _ (encl_D D w W) _ (y0_inb D w W) (length ss)) as X.
+  rewrite const_order_snd in X. apply (X ltac:(unfold const_order; rewrite length_map; apply le_n) (const_order N ss) r (const_order_ok _ _ _ HN)); [|exact E].
+  rewrite firstn_all. apply const_order_snd.
 Qed.
 
 Definition zi i := tuple_nth i z (inject_Q 0).
@@ -138,47 +141,47 @@ Definition zi i := tuple_nth i z (inject_Q 0).
 (* ball k of component i: the ball of the run at the first precision w >= k at which
    all radii are <= 2^(w-k-2) (approx), rounded to precision k; if there is none, a ball
    of the framework value itself *)
-Definition point_ball i (k : nat) : ball :=
-  match approx D ss (- Z.of_nat k) (20 + Z.of_nat k) 10 with
+Definition point_ball i (k : N) : ball :=
+  match approx D ss (- Z.of_N k) (20 + Z.of_N k) 10 with
   | Some (w, r) => let b := tuple_nth i r bzero in
-    if Z.leb (Z.of_nat k) w && Z.leb 0 (e b) && Z.leb (e b) (Z.shiftl 1 (w - Z.of_nat k))
-    then round (Z.to_nat (w - Z.of_nat k)) b else ofC_ball (toC (zi i)) k
+    if Z.leb (Z.of_N k) w && Z.leb 0 (e b) && Z.leb (e b) (Z.shiftl 1 (w - Z.of_N k))
+    then round (Z.to_N (w - Z.of_N k)) b else ofC_ball (toC (zi i)) k
   | None => ofC_ball (toC (zi i)) k
   end.
 
 Lemma point_ball_e i k : (0 <= e (point_ball i k) <= 4)%Z.
 Proof.
   unfold point_ball. destruct approx as [[w r]|]; [|apply ofC_e].
-  destruct (Z.leb_spec (Z.of_nat k) w), (Z.leb_spec 0 (e (tuple_nth i r bzero))),
-    (Z.leb_spec (e (tuple_nth i r bzero)) (Z.shiftl 1 (w - Z.of_nat k))); cbn [andb]; try apply ofC_e.
-  apply round_e; auto. rewrite pw_spec, Z2Nat.id, <- Z.shiftl_1_l by lia. lia.
+  destruct (Z.leb_spec (Z.of_N k) w), (Z.leb_spec 0 (e (tuple_nth i r bzero))),
+    (Z.leb_spec (e (tuple_nth i r bzero)) (Z.shiftl 1 (w - Z.of_N k))); cbn [andb]; try apply ofC_e.
+  apply round_e; auto. rewrite pw_spec, Z2N.id, <- Z.shiftl_1_l by lia. lia.
 Qed.
 
 Lemma point_ball_in i (Hi : (i < S d)%nat) (Hc : brun (Bt := ball) D (Z.of_nat wp) (order Nmax (Z.of_nat wp)) ss <> None) :
   contains (toC (zi i)) (point_ball i).
 Proof.
   intros k. unfold point_ball.
-  destruct (approx D ss (- Z.of_nat k) (20 + Z.of_nat k) 10) as [[w r]|] eqn:A; [|apply ofC_in].
-  destruct (Z.leb_spec (Z.of_nat k) w) as [K|]; cbn [andb]; [|apply ofC_in].
+  destruct (approx D ss (- Z.of_N k) (20 + Z.of_N k) 10) as [[w r]|] eqn:A; [|apply ofC_in].
+  destruct (Z.leb_spec (Z.of_N k) w) as [K|]; cbn [andb]; [|apply ofC_in].
   destruct (Z.leb 0 (e (tuple_nth i r bzero))), (Z.leb (e (tuple_nth i r bzero)) _); cbn [andb]; try apply ofC_in.
-  destruct (approx_spec D ss (- Z.of_nat k) 10 (20 + Z.of_nat k) w r (ltac:(lia)) A) as [W R].
+  destruct (approx_spec D ss (- Z.of_N k) 10 (20 + Z.of_N k) w r (ltac:(lia)) A) as [W R].
   pose proof (z_inb w (order Nmax w) r W (ltac:(unfold order; lia)) Hc R i Hi (inject_Q 0) bzero) as N. apply inb_toC in N.
-  apply inb_round. rewrite Nat2Z.inj_add, Z2Nat.id by lia. replace (Z.of_nat k + (w - Z.of_nat k))%Z with w by lia.
+  apply inb_round. rewrite N2Z.inj_add, Z2N.id by lia. replace (Z.of_N k + (w - Z.of_N k))%Z with w by lia.
   exact N.
 Qed.
 
 Lemma point_ball_overlap i (Hi : (i < S d)%nat) rc (E : brun (Bt := ball) D (Z.of_nat wp) (order Nmax (Z.of_nat wp)) ss = Some rc) k l :
   QArith_base.Qle (Qabs (ball_center k (point_ball i k) - ball_center l (point_ball i l)))
     (ball_radius k (point_ball i k) + ball_radius l (point_ball i l)).
-Proof. apply (overlap_of (toC (zi i))). apply point_ball_in; auto. rewrite E. discriminate. Qed.
+Proof. apply overlap_of. exists (toC (zi i)). apply point_ball_in; auto. rewrite E. discriminate. Qed.
 
 (* the record is built from lemmas about point_ball only, so that vm_compute, which
    evaluates all arguments, does not compute the framework value zi i *)
 Definition point_at i (Hi : (i < S d)%nat) (o : option (ball^(S d))) :
   brun (Bt := ball) D (Z.of_nat wp) (order Nmax (Z.of_nat wp)) ss = o -> BReal :=
   match o with
-  | Some rc => fun E => let mb := (Z.abs (m (point_ball i 0%nat)) + 8)%Z in
-      mkBReal (point_ball i) mb (eq_refl mb) (point_ball_e i) (point_ball_overlap i Hi rc E)
+  | Some rc => fun E => mkBReal (point_ball i) _ (point_ball_e i)
+      (exp_of_ball0 _ (point_ball_e i) (point_ball_overlap i Hi rc E)) (point_ball_overlap i Hi rc E)
   | None => fun _ => zi i
   end.
 

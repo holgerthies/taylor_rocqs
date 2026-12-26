@@ -188,6 +188,9 @@ Proof.
   induction l as [|i l IH]; simpl; [reflexivity|]; rewrite vsum_list_app, IH; reflexivity.
 Qed.
 
+Lemma vsum_list_ext {I} (h h' : I -> E) l : (forall x, h x == h' x) -> vsum_list h l == vsum_list h' l.
+Proof. intros Eh; induction l as [|x l IH]; simpl; [reflexivity|]. rewrite (Eh x), IH. reflexivity. Qed.
+
 Lemma norm_vsum_list {I} (f : I -> E) l :
   `|vsum_list f l| <= fold_right (fun i s => `|f i| + s) 0 l.
 Proof.
@@ -308,28 +311,8 @@ Proof.
   rewrite !vsum_S, IH, vsub_vadd; reflexivity.
 Qed.
 
-Lemma vsum_scale a (f : nat -> E) N : (vsum (fun n => (a *: f n)) N == a *: vsum f N)%V.
-Proof.
-  induction N as [|N IH]; [symmetry; apply vscale_vzero|].
-  rewrite !vsum_S, IH, vscale_addr; reflexivity.
-Qed.
-
 Lemma vsum_vzero N : vsum (fun _ => (0%V : E)) N == 0%V.
 Proof. induction N as [|N IH]; [reflexivity|]. rewrite vsum_S, IH, vadd0. reflexivity. Qed.
-
-Lemma vsum_vadd (a b : nat -> E) N : (vsum (fun n => (a n + b n)) N == vsum a N + vsum b N)%V.
-Proof.
-  induction N as [|N IH]; [simpl; rewrite vadd0; reflexivity|].
-  rewrite !vsum_S, IH, !vaddA. apply vadd_proper; [reflexivity|].
-  rewrite <- !vaddA. apply vadd_proper; [apply vaddC|reflexivity].
-Qed.
-
-Lemma vsum_split (a : nat -> E) M k : vsum a (M + k) == (vsum a M + vsum (fun j => a (M + j)%nat) k)%V.
-Proof.
-  induction k as [|k IH].
-  - rewrite Nat.add_0_r. simpl. rewrite vadd0. reflexivity.
-  - rewrite Nat.add_succ_r, !vsum_S, IH, vaddA. reflexivity.
-Qed.
 
 Lemma norm_vsum (f : nat -> E) N : `|vsum f N| <= sum (fun n => `|f n|) N.
 Proof.
@@ -536,16 +519,9 @@ Proof. rewrite <- !alg_add. ring. Qed.
 Lemma mul_vscale_r a (x y : E) : (mul x (a *: y) == a *: mul x y)%V.
 Proof. rewrite mulC, alg_scale_mul, mulC. reflexivity. Qed.
 
-Lemma mul_vzero_r (x : E) : mul x 0%V == 0%V.
-Proof. rewrite <- alg_zero. ring. Qed.
-
 Lemma mul_vsub_r (x y z : E) : (mul x (y - z) == mul x y - mul x z)%V.
 Proof. unfold vsub. rewrite mul_vadd_r, !vopp_scale, mul_vscale_r. reflexivity. Qed.
 
-Lemma mul_vsum_r (x : E) (f : nat -> E) N : mul x (vsum f N) == vsum (fun n => mul x (f n)) N.
-Proof.
-  induction N as [|N IH]; [apply mul_vzero_r|]. rewrite !vsum_S, mul_vadd_r, IH. reflexivity.
-Qed.
 End AlgebraFacts.
 
 #[global] Instance normed_algebra_R : NormedAlgebra R.
@@ -723,10 +699,6 @@ Proof. induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH. apply act_vadd
 Lemma act_pow_vzero x n : act_pow x n 0%V == 0%V.
 Proof. induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH. apply act_vzero_r. Qed.
 
-Lemma act_pow_vsum x n (f : nat -> E) N : act_pow x n (vsum f N) == vsum (fun j => act_pow x n (f j)) N.
-Proof.
-  induction N as [|N IH]; [apply act_pow_vzero|]. rewrite !vsum_S, act_pow_vadd, IH. reflexivity.
-Qed.
 End ModuleFacts.
 
 Lemma act_pow_real {E : Type} `{NormedSpace (CR := CR) E} (t : R) n (y : E) :
@@ -752,9 +724,6 @@ Section AlgebraModuleFacts.
 Context {A : Type} `{NormedAlgebra A}.
 Context {E : Type} `{NormedAlgebra E} `{A_mod : !NormedModule A E} `{!AlgebraModule A E}.
 Add Ring ERingA : (ComSemiRingTheory (A := E)).
-
-Lemma act_mul_one (a : A) x : (a · x)%V == mul (a · 1)%V x.
-Proof. rewrite <- act_mul_r. apply act_proper; [reflexivity|ring]. Qed.
 
 Lemma act_pow_one (a : A) n x : act_pow a n x == mul (act_pow a n 1) x.
 Proof.

@@ -1,5 +1,5 @@
 (*
-   Composition of germs, and evaluation of sums, products, compositions and derivatives
+   Composition of germs, and evaluation of compositions and derivatives
 
    Definitions:
      germ_comp == the composition of a germ g with germs y_j in one variable, bounded by
@@ -10,7 +10,6 @@
    Main results:
      comp_l1_bounded : the norm of the composition is at most the norm of g
      comp_eval, germ_eval_comp : (g o y)(t) = g(y_1(t), ..., y_d(t))
-     germ_eval_add, germ_eval_mul : (f + g)(x) = f(x) + g(x) and (f g)(x) = f(x) g(x)
      germ_partial_tterm : in one variable the partial sums are those of the usual power
          series
      germ_eval_derivative_on, germ_eval_derivative : the germ of the derivative
@@ -169,47 +168,11 @@ Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing2: (ComRingTheory (A := R)).
-Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
+Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
-Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
+Context `{K_act : !NormedModule (CR := CR) K E} `{!AlgebraModule K E}.
 
-Lemma tterm_bound (c : H[nat, E]) s K th (t : Time) n : (0 <= s)%Q -> (0 <= th)%Q ->
-  l1_bounded c s K -> `|t| <= inject_Q (th * s) ->
-  `|tterm c t n| <= inject_Q K * inject_Q (qpow th n).
-Proof.
-  intros S0 T0 Hb Ht. apply (le_trans _ _ _ (tterm_norm c t n)).
-  pose proof (l1_bounded_coeff c s K n Hb) as C.
-  unfold hurwitz_weight in C. rewrite nat_degree, nat_fact, Qpower_qpow in C.
-  assert (W : inject_Q (qpow s n / inject_Z (Z.of_nat (fact n)))%Q == (inject_Q (qpow s n) * ![n] : R)).
-  { rewrite invfact_Q, <- archimedean.Qmult. apply injectQ_proper.
-    rewrite <- (Nat2Pos.id (fact n)) at 1 by apply fact_neq_0. rewrite positive_nat_Z. reflexivity. }
-  rewrite W in C.
-  apply (le_trans _ (inject_Q (qpow th n) * (inject_Q (qpow s n) * ![n]) * `|c n|)).
-  - setoid_replace (inject_Q (qpow th n) * (inject_Q (qpow s n) * ![n]) * `|c n|)
-      with (`|c n| * ![n] * (inject_Q (qpow th n) * inject_Q (qpow s n))) by ring.
-    setoid_replace (npow (`|t|) n * ![n] * `|c n|) with (`|c n| * ![n] * npow (`|t|) n) by ring.
-    apply mul_le_compat_pos; [apply mul_pos_pos; [apply norm_nonneg|apply invfact_pos]|].
-    rewrite <- archimedean.Qmult, <- qpow_mul, <- npow_inject_qpow.
-    apply npow_monotone; [apply norm_nonneg|]. exact Ht.
-  - setoid_replace (inject_Q (qpow th n) * (inject_Q (qpow s n) * ![n]) * `|c n|)
-      with (inject_Q (qpow th n) * (`|c n| * (inject_Q (qpow s n) * ![n]))) by ring.
-    rewrite (mulC (inject_Q K)). apply mul_le_compat_pos; [apply inject_Q_nonneg, qpow_nonneg, T0|exact C].
-Qed.
-
-Lemma vsum_tterm_bound (c : H[nat, E]) s K th (t : Time) N : (0 <= s)%Q -> (0 <= th)%Q -> (th < 1)%Q ->
-  l1_bounded c s K -> `|t| <= inject_Q (th * s) ->
-  `|vsum (tterm c t) N| <= inject_Q K * inject_Q (cq th).
-Proof.
-  intros S0 T0 T1 Hb Ht. apply (le_trans _ _ _ (norm_vsum _ _)).
-  assert (K0 : 0 <= (inject_Q K : R)).
-  { apply inject_Q_nonneg. apply Qle_of. rewrite Q0. apply (Hb nil), NoDup_nil. }
-  apply (le_trans _ (sum (fun j => inject_Q K * inject_Q (qpow th (0 + j))) N)).
-  - apply sum_le. intros n _. apply (tterm_bound c s K th t n S0 T0 Hb Ht).
-  - apply (le_trans _ _ _ (geo_sum_le _ th 0 N K0 T0 T1)). simpl qpow.
-    apply mul_le_compat_pos; [exact K0|]. apply archimedean.Qle. lra.
-Qed.
-
-Lemma germ_partial_tterm (g : germ (J := nat) (E := E)) (t : Time) N :
+Lemma germ_partial_tterm (g : germ (J := nat) (E := E)) (t : K) N :
   germ_partial g (time_point t) N == vsum (tterm (germ_coeffs g) t) N.
 Proof.
   unfold germ_partial, vsum; induction (seq 0 N) as [|n l IH]; [reflexivity|].
@@ -220,24 +183,26 @@ Proof.
   apply vscale_proper; [rewrite inv_idx_fact_nat, invfact_Q; reflexivity|reflexivity].
 Qed.
 
-Lemma germ_geo (g : germ (J := nat) (E := E)) th (t : Time) Ht : (0 <= th)%Q -> (th <= Qmake 1 2)%Q ->
-  `|t| <= inject_Q (th * germ_radius g) ->
-  geo_series (tterm (germ_coeffs g) t) (inject_Q (germ_bound g)) th (germ_eval g (time_point t) Ht).
+Lemma inv2_small (M eps : Q) : (0 <= M)%Q -> (0 < eps)%Q ->
+  exists N0, forall N, (N0 <= N)%nat -> npow inv2 N * inject_Q M <= (inject_Q eps : R).
 Proof.
-  intros T0 T1 Hts. pose proof (germ_bound_nonneg g) as K0. set (c := germ_coeffs g). set (K := germ_bound g) in *.
-  apply geo_of_limit; [exact T0|lra|apply inject_Q_nonneg, K0| |].
-  - intros n. apply (tterm_bound c (germ_radius g) K th t n); [apply Qlt_le_weak, germ_radius_pos|exact T0|apply germ_bounded|exact Hts].
-  - intros eps He. destruct (geo_small K (Qmake 1 2) eps K0 ltac:(discriminate) ltac:(reflexivity) He) as [N HN].
-    exists N. intros M HM.
-    assert (Ep : vsum (tterm c t) M == germ_partial g (time_point t) M) by (symmetry; apply germ_partial_tterm).
-    rewrite Ep. apply (le_trans _ _ _ (germ_eval_spec g _ Ht M)). fold K.
-    rewrite npow_inv2_qhalf, <- archimedean.Qmult. apply archimedean.Qle.
-    apply (Qle_trans _ (K * (qpow (Qmake 1 2) M * cq (Qmake 1 2)))); [|apply HN, HM].
-    rewrite qhalf_qpow. pose proof (cq_ge1 (Qmake 1 2) ltac:(discriminate) ltac:(reflexivity)) as C1.
-    pose proof (qpow_nonneg (Qmake 1 2) M ltac:(discriminate)) as P0.
-    set (a := qpow (Qmake 1 2) M) in *. set (b := cq (Qmake 1 2)) in *. clearbody a b.
-    assert (AK : (0 <= a * K)%Q) by (apply Qmult_le_0_compat; assumption). nra.
+  intros M0 He. assert (He' : (0 < eps / (M + 1))%Q) by (apply Qlt_shift_div_l; lra).
+  destruct (qhalf_small _ He') as [N0 HN]. exists N0. intros N HNN. specialize (HN N HNN).
+  rewrite npow_inv2_qhalf, <- archimedean.Qmult. apply archimedean.Qle.
+  assert (E1 : (eps / (M + 1) * (M + 1) == eps)%Q) by (field; lra).
+  set (u := (eps / (M + 1))%Q) in *. clearbody u. nra.
 Qed.
+
+Lemma germ_partial_converges {J : Type} `{IndexSet J} (g : germ (J := J) (E := E)) (x : K ^ idx_dim) Hx :
+  vconverges_to (germ_partial g x) (germ_eval g x Hx).
+Proof.
+  intros eps He. destruct (inv2_small (germ_bound g) eps (germ_bound_nonneg g) He) as [N0 HN].
+  exists N0. intros N HN'. apply (le_trans _ _ _ (germ_eval_spec g x Hx N)). apply HN, HN'.
+Qed.
+
+Lemma germ_eval_time_proper (g : germ (J := nat) (E := E)) (t1 t2 : K) H1 H2 :
+  t1 == t2 -> germ_eval g (time_point t1) H1 == germ_eval g (time_point t2) H2.
+Proof. intros Et. apply germ_eval_ext; [reflexivity|]. intros [|i] Hi; [exact Et|cbn in Hi; lia]. Qed.
 End TimeValue.
 
 Section WeightedMonomials.
@@ -345,17 +310,6 @@ Proof.
   rewrite archimedean.Qmult. apply mul_le_compat_pos; [apply inject_Q_nonneg, S0|apply Hc, preds_nodup, HL].
 Qed.
 
-Lemma geo_value_norm (c : H[nat, E]) K (t : Time) v : c 0%nat == 0 ->
-  geo_series (tterm c t) K (Qmake 1 2) v -> `|v| <= K.
-Proof.
-  intros C0 [_ [_ [_ [_ T]]]]. specialize (T 1%nat).
-  assert (S1 : vsum (tterm c t) 1 == vzero).
-  { unfold vsum. simpl vsum_list. rewrite vadd0. unfold tterm. cbn [act_pow]. rewrite C0, alg_zero. apply vscale_vzero. }
-  rewrite S1 in T. unfold vsub in T. rewrite vopp_vzero, vadd0 in T.
-  apply (le_trans _ _ _ T).
-  assert (X : (qpow (Qmake 1 2) 1 * cq (Qmake 1 2) == 1)%Q) by (compute; reflexivity).
-  rewrite (iq_eq _ _ X), Q1, mul1. apply le_refl.
-Qed.
 End TimeBounds.
 
 (** * Monomials and truncations *)
@@ -434,21 +388,14 @@ Definition low_indices (N : nat) : list (multi_index d) := flat_map (of_degree (
 
 Definition high_part (c : P) (N : nat) : P := fun b => if Nat.ltb (mi_degree d b) N then 0 else c b.
 
-Lemma in_low_indices N b : In b (low_indices N) <-> (mi_degree d b < N)%nat.
-Proof.
-  unfold low_indices. rewrite in_flat_map. split.
-  - intros [n [Hn Hb]]. apply in_seq in Hn. apply of_degree_spec in Hb. unfold degree in Hb. simpl in Hb. lia.
-  - intros Hb. exists (mi_degree d b). split; [apply in_seq; lia|]. apply of_degree_spec. reflexivity.
-Qed.
-
 Lemma split_coeffs (c : P) N : c == trunc c (low_indices N) + high_part c N.
 Proof.
   intros b. change (c b == trunc c (low_indices N) b + high_part c N b).
   rewrite trunc_at by apply of_degrees_nodup. unfold high_part.
   destruct (in_dec (mi_eq_dec d) b (low_indices N)) as [I|I]; destruct (Nat.ltb (mi_degree d b) N) eqn:L.
   - ring.
-  - exfalso. apply in_low_indices in I. apply Nat.ltb_ge in L. lia.
-  - exfalso. apply I, in_low_indices, Nat.ltb_lt, L.
+  - exfalso. apply in_degrees_below in I. unfold degree in I. simpl in I. apply Nat.ltb_ge in L. lia.
+  - exfalso. apply I, in_degrees_below, Nat.ltb_lt, L.
   - ring.
 Qed.
 
@@ -462,34 +409,19 @@ Qed.
 Lemma high_part_l1 (c : P) rr Mc N : (0 <= rr)%Q -> l1_bounded c rr Mc ->
   l1_bounded (high_part c N) (rr / 2) (Mc * qpow (Qmake 1 2) N).
 Proof.
-  intros R0 Hc.
-  assert (Hw : forall L, weighted_sum (high_part c N) (rr / 2) L <= inject_Q (qpow (Qmake 1 2) N) * weighted_sum c rr L).
-  { induction L as [|b L IH]; simpl.
-    - setoid_replace (inject_Q (qpow (Qmake 1 2) N) * 0) with (0 : R) by ring. apply le_refl.
-    - setoid_replace (inject_Q (qpow (Qmake 1 2) N) * (`|c b| * inject_Q (hurwitz_weight rr b) + weighted_sum c rr L))
-        with (inject_Q (qpow (Qmake 1 2) N) * (`|c b| * inject_Q (hurwitz_weight rr b))
-              + inject_Q (qpow (Qmake 1 2) N) * weighted_sum c rr L) by ring.
-      apply le_le_plus_le; [|exact IH].
-      assert (QN : 0 <= inject_Q (qpow (Qmake 1 2) N)) by (apply inject_Q_nonneg, qpow_nonneg; discriminate).
-      assert (W0 : 0 <= inject_Q (hurwitz_weight rr b)) by (apply inject_Q_nonneg, hurwitz_weight_nonneg, R0).
-      unfold high_part. destruct (Nat.ltb (mi_degree d b) N) eqn:Lt.
-      + rewrite alg_zero, norm_vzero. setoid_replace (0 * inject_Q (hurwitz_weight (rr / 2) b)) with (0 : R) by ring.
-        apply mul_pos_pos; [exact QN|apply mul_pos_pos; [apply norm_nonneg|exact W0]].
-      + apply Nat.ltb_ge in Lt. rewrite (iq_eq _ _ (hurwitz_weight_half rr b)), archimedean.Qmult.
-        setoid_replace (inject_Q (qpow (Qmake 1 2) N) * (`|c b| * inject_Q (hurwitz_weight rr b)))
-          with (`|c b| * inject_Q (hurwitz_weight rr b) * inject_Q (qpow (Qmake 1 2) N)) by ring.
-        setoid_replace (`|c b| * (inject_Q (qpow (Qmake 1 2) (degree b)) * inject_Q (hurwitz_weight rr b)))
-          with (`|c b| * inject_Q (hurwitz_weight rr b) * inject_Q (qpow (Qmake 1 2) (degree b))) by ring.
-        apply mul_le_compat_pos; [apply mul_pos_pos; [apply norm_nonneg|exact W0]|].
-        apply archimedean.Qle. change (qpow (Qmake 1 2) (mi_degree d b) <= qpow (Qmake 1 2) N)%Q.
-        replace (mi_degree d b) with (N + (mi_degree d b - N))%nat by lia.
-        pose proof (qpow_add (Qmake 1 2) N (mi_degree d b - N)) as QA.
-        pose proof (qpow_nonneg (Qmake 1 2) N ltac:(discriminate)).
-        pose proof (qpow_le1 (Qmake 1 2) (mi_degree d b - N) ltac:(discriminate) ltac:(discriminate)).
-        set (v := qpow (Qmake 1 2) (N + (mi_degree d b - N))) in *.
-        set (u := qpow (Qmake 1 2) N) in *. set (w := qpow (Qmake 1 2) (mi_degree d b - N)) in *. clearbody u v w. nra. }
-  intros L HL. apply (le_trans _ _ _ (Hw L)). rewrite archimedean.Qmult, (mulC (inject_Q Mc)).
-  apply mul_le_compat_pos; [apply inject_Q_nonneg, qpow_nonneg; discriminate|apply Hc, HL].
+  intros R0 Hc L HL. set (u := inject_Q (qpow (Qmake 1 2) N) : R).
+  assert (U0 : 0 <= u) by (apply inject_Q_nonneg, qpow_nonneg; discriminate).
+  rewrite archimedean.Qmult, mulC, weighted_sum_terms.
+  apply (le_trans _ (lsum (fun b => u * weight_term rr c b) L)).
+  - apply lsum_le. intros b _. pose proof (weight_term_nonneg rr c b R0) as W0.
+    unfold weight_term at 1, high_part. destruct (Nat.ltb (mi_degree d b) N) eqn:Lt.
+    + rewrite alg_zero, norm_vzero, (mulC 0), mul0. apply mul_pos_pos; assumption.
+    + apply Nat.ltb_ge in Lt. rewrite (iq_eq _ _ (hurwitz_weight_half rr b)), archimedean.Qmult.
+      setoid_replace (`|c b| * (inject_Q (qpow (Qmake 1 2) (degree b)) * inject_Q (hurwitz_weight rr b)))
+        with (weight_term rr c b * inject_Q (qpow (Qmake 1 2) (degree b))) by (unfold weight_term; ring).
+      rewrite (mulC u). apply mul_le_compat_pos; [exact W0|]. unfold u.
+      rewrite <- !(iq_eq _ _ (qhalf_qpow _)), <- !npow_inv2_qhalf. apply npow_inv2_anti, Lt.
+  - rewrite <- lsum_mul_l. apply mul_le_compat_pos; [exact U0|apply Hc, HL].
 Qed.
 End MonomialValues.
 
@@ -632,364 +564,96 @@ Add Ring ERingE : (ComSemiRingTheory (A := E)).
 Context {d : nat}.
 Local Abbreviation P := H[multi_index d, E].
 Local Abbreviation T := H[nat, E].
-Add Ring PRingE : (ComSemiRingTheory (A := P)).
+Local Abbreviation G := (germ (J := nat) (E := E)).
 
 Variable y : nat -> T.
 Variables (s m : Q).
-Hypothesis Hs : (0 <= s)%Q.
+Hypothesis Hs : (0 < s)%Q.
 Hypothesis Hm : (0 <= m)%Q.
 Hypothesis Hy0 : forall j, (j < d)%nat -> y j 0%nat == 0.
 Hypothesis Hy : forall j, (j < d)%nat -> l1_bounded (y j) s m.
 
-Variable t : Time.
-Hypothesis Ht : `|t| <= inject_Q (Qmake 1 2 * s).
-Variable v : E^d.
-Hypothesis Hv : forall j, (j < d)%nat -> geo_series (tterm (y j) t) (inject_Q m) (Qmake 1 2) (tuple_nth j v vzero).
+Variables (t : Time) (v : E^d).
+Hypothesis Ht : `|t| <= inject_Q (s / 2).
+Hypothesis Hv : forall j, (j < d)%nat -> exists (h : G) (Hh : in_half_radius (K := Time) h (time_point t)),
+  (forall n, germ_coeffs h n == y j n) /\ germ_eval h (time_point t) Hh == tuple_nth j v 0%V.
 
 Local Abbreviation comp := (hcomp (d := d) y).
 
-Definition mval (a : multi_index d) (e : E) : E :=
-  (inv_idx_fact a *: act_mono d (fun i => tuple_nth i v 0) a e)%V.
-
-Lemma comp_conv_var i : (i < d)%nat -> taylor_conv comp t (hurwitz_var i) (tuple_nth i v 0%V).
+Lemma germ_const (e : E) : exists (h : G) (Hh : in_half_radius (K := Time) h (time_point t)),
+  (forall n, germ_coeffs h n == mono (J := nat) 0%nat e n) /\ germ_eval h (time_point t) Hh == e.
 Proof.
-  intros Hi. exists (inject_Q m), (Qmake 1 2). refine (geo_ext _ _ _ _ _ _ _ (reflexivity _) (Hv i Hi)).
-  intros n. apply tterm_proper. symmetry. apply hcomp_var; [exact Hi|apply Hy0, Hi].
+  assert (B : l1_bounded (mono (J := nat) 0%nat e) s (qupper (`|e|))).
+  { intros L HL. apply (le_trans _ _ _ (weighted_sum_mono 0%nat e s L (Qlt_le_weak _ _ Hs) HL)).
+    change 0%nat with (idx0 (J := nat)). rewrite (iq_eq _ _ (hurwitz_weight_idx0 s)), Q1, mul1. apply qupper_spec. }
+  set (h := {| germ_coeffs := mono (J := nat) 0%nat e; germ_radius := s; germ_bound := qupper (`|e|); germ_radius_pos := Hs; germ_l1 := B |}).
+  exists h, (in_half_radius_time h t Ht). split; [reflexivity|]. symmetry.
+  apply (germ_eval_unique _ _ _ _ (qupper (`|e|))). intros [|N].
+  - unfold germ_partial, vsub. simpl. rewrite vopp_vzero, vadd0, mulC, mul1. apply qupper_spec.
+  - rewrite germ_partial_tterm, vsum_S_fun, (vsum_ext _ (fun _ => 0%V)), vsum_vzero, vadd0.
+    + unfold tterm. cbn [act_pow]. change (germ_coeffs h 0%nat) with e. change (![0]) with (1 : R). rewrite vscale1, vsub_diag, norm_vzero.
+      apply mul_pos_pos; [apply npow_pos, inv2_pos|apply inject_Q_nonneg, (germ_bound_nonneg h)].
+    + intros n _. unfold tterm. change (germ_coeffs h (S n)) with (0 : E).
+      rewrite alg_zero, act_pow_vzero. apply vscale_vzero.
 Qed.
 
-Lemma comp_conv_mono a : forall e, taylor_conv comp t (mono a e) (mval a e).
+(* the monomial of index a is a product of the variables, hence (e x^[a] o y)(t) = e v^a / a! *)
+Lemma comp_eval_mono a : forall e, exists (h : G) (Hh : in_half_radius (K := Time) h (time_point t)),
+  (forall n, germ_coeffs h n == comp (mono a e) n) /\ germ_eval h (time_point t) Hh == germ_term (J := multi_index d) (K := E) (fun _ => e) v a.
 Proof.
-  remember (mi_degree d a) as n eqn:Hn. revert a Hn.
-  induction n as [|n IH]; intros a Hn e.
+  remember (mi_degree d a) as n eqn:Hn. revert a Hn. induction n as [|n IH]; intros a Hn e.
   - assert (a = mi0 d) as -> by (apply mi_degree0_eq; symmetry; exact Hn).
-    apply (taylor_conv_proper comp t (mono idx0 e) _ e); [reflexivity| |].
-    + unfold mval. rewrite inv_idx_fact0, vscale1. symmetry. apply act_mono_zero.
-    + apply taylor_conv_const. intros k. rewrite (hcomp_mono0 y e k).
-      destruct k as [|k]; unfold mono; destruct (idx_eq_dec _ _) as [C|C];
-        [reflexivity|exfalso; apply C; reflexivity|discriminate C|reflexivity].
-  - destruct (mi_pred d a ltac:(lia)) as [i [b [Hi ->]]].
-    rewrite mi_degree_add_unit in Hn by exact Hi.
+    destruct (germ_const e) as [h [Hh [Ec Ev]]]. exists h, Hh. split.
+    + intros k. rewrite Ec. symmetry. exact (hcomp_mono0 y e k).
+    + rewrite Ev. unfold germ_term. change (mi0 d) with (idx0 (J := multi_index d)) at 1.
+      rewrite inv_idx_fact0, vscale1. symmetry. apply act_mono_zero.
+  - destruct (mi_pred d a ltac:(lia)) as [i [b [Hi ->]]]. rewrite mi_degree_add_unit in Hn by exact Hi.
     set (inv := inject_Q (/ inject_Z (Z.of_nat (S (idx_coord (J := multi_index d) i b)))) : R).
-    apply (taylor_conv_proper comp t (hurwitz_var i * mono b (vscale inv e)) _
-             (mul (tuple_nth i v vzero) (mval b (vscale inv e)))).
-    + symmetry. apply (mono_split b i e Hi).
-    + unfold mval. rewrite act_mono_add_unit by exact Hi. cbv beta.
-      rewrite inv_idx_fact_add_unit by exact Hi. fold inv.
+    destruct (Hv i Hi) as [h1 [H1 [Ec1 Ev1]]], (IH b ltac:(lia) (inv *: e)%V) as [h2 [H2 [Ec2 Ev2]]].
+    exists (germ_mul h1 h2), (coords_le_min _ _ _ H1 H2). split.
+    + assert (E1 : (germ_coeffs h1 : T) == comp (hurwitz_var i))
+        by (intros l; rewrite Ec1; symmetry; apply hcomp_var; [exact Hi|apply Hy0, Hi]).
+      assert (E2 : (germ_coeffs h2 : T) == comp (mono b (inv *: e)%V)) by (intros l; apply Ec2).
+      assert (Em : (germ_coeffs h1 * germ_coeffs h2 : T) == comp (mono (mi_add d b (mi_unit d i)) e)); [|intros k; exact (Em k)].
+      rewrite E1, E2, <- (hom_mul (f := comp)).
+      symmetry. apply hcomp_proper, mono_split, Hi.
+    + rewrite (germ_eval_mul _ _ _ H1 H2), Ev1, Ev2. unfold germ_term. cbn [to_mi multi_index_IndexSet idx_dim].
+      rewrite act_mono_add_unit, inv_idx_fact_add_unit by exact Hi. fold inv.
       rewrite (act_mono_scale d _ b inv e), !mul_vscale_r, <- !vscale_mul. reflexivity.
-    + refine (taylor_conv_mul comp t _ _ _ _ (comp_conv_var i Hi) _). apply IH; lia.
 Qed.
 
-Lemma comp_conv_trunc c L : taylor_conv comp t (trunc c L) (vsum_list (fun a => mval a (c a)) L).
+Lemma comp_eval_trunc c L : exists (h : G) (Hh : in_half_radius (K := Time) h (time_point t)),
+  (forall n, germ_coeffs h n == comp (trunc c L) n) /\ germ_eval h (time_point t) Hh == vsum_list (germ_term (J := multi_index d) (K := E) c v) L.
 Proof.
-  induction L as [|a L IH].
-  - apply (taylor_conv_proper comp t 0 _ 0); [reflexivity|apply alg_zero|].
-    apply taylor_conv_const. intros n. transitivity ((0 : T) n); [exact (hom_zero (f := comp) n)|].
-    destruct n; reflexivity.
-  - apply (taylor_conv_proper comp t (mono a (c a) + trunc c L) _
-             (vadd (mval a (c a)) (vsum_list (fun a => mval a (c a)) L))); [reflexivity|reflexivity|].
-    exact (taylor_conv_add comp t _ _ _ _ (comp_conv_mono a (c a)) IH).
+  induction L as [|a L [h2 [H2 [Ec2 Ev2]]]].
+  - destruct (germ_const 0) as [h [Hh [Ec Ev]]]. exists h, Hh. split; [|rewrite Ev; apply alg_zero].
+    intros n. rewrite Ec. transitivity (0 : E); [|symmetry; exact (hom_zero (f := comp) n)].
+    unfold mono. destruct (idx_eq_dec _ _); reflexivity.
+  - destruct (comp_eval_mono a (c a)) as [h1 [H1 [Ec1 Ev1]]].
+    exists (germ_add h1 h2), (coords_le_min _ _ _ H1 H2). split.
+    + intros n. simpl. rewrite Ec1, Ec2, <- alg_add. symmetry. exact (hcomp_add y _ _ n).
+    + rewrite (germ_eval_add _ _ _ H1 H2), Ev1, Ev2. reflexivity.
 Qed.
 
-Theorem comp_eval (g : germ (J := multi_index d) (E := E)) (Hx : in_half_radius g v) :
-  (m <= germ_radius g / 2)%Q -> vconverges_to (vsum (tterm (comp (germ_coeffs g)) t)) (germ_eval g v Hx).
+Theorem comp_eval (g : germ (J := multi_index d) (E := E)) Hx (h : G) Hh : (m <= germ_radius g / 2)%Q ->
+  (forall n, germ_coeffs h n == comp (germ_coeffs g) n) -> germ_eval h (time_point t) Hh == germ_eval g v Hx.
 Proof.
-  intros Hg. set (c := germ_coeffs g). set (Mg := germ_bound g). set (rho := germ_radius g) in *.
-  pose proof (germ_bounded g) as Hc. fold c Mg rho in Hc.
-  pose proof (germ_radius_pos g) as Rp. fold rho in Rp.
-  pose proof (germ_bound_nonneg g) as Mg0. fold Mg in Mg0.
-  set (h := Qmake 1 2) in *.
-  assert (H0 : (0 <= h)%Q) by discriminate. assert (H1 : (h < 1)%Q) by reflexivity.
-  intros eps He.
-  set (Kq := (Mg * (1 + cq h))%Q).
-  assert (Ch : (1 <= cq h)%Q) by (apply cq_ge1; [discriminate|reflexivity]).
-  assert (Kq0 : (0 <= Kq)%Q) by (unfold Kq; apply Qmult_le_0_compat; lra).
-  destruct (geo_small Kq h (eps / 2) Kq0 H0 H1 ltac:(apply Qlt_shift_div_l; [reflexivity|lra])) as [N HN].
-  specialize (HN N (le_n N)).
-  destruct (comp_conv_trunc c (low_indices N)) as [Kp [qp Gp]].
-  destruct (geo_converges _ _ _ _ Gp (eps / 2) ltac:(apply Qlt_shift_div_l; [reflexivity|lra])) as [K0 HK].
-  exists K0. intros K HK0. specialize (HK K HK0).
-  set (Pt := vsum_list (fun a => mval a (c a)) (low_indices N)) in *.
-  assert (EP : Pt == germ_partial g v N).
-  { unfold Pt, germ_partial, germ_block, low_indices. rewrite vsum_list_flat_map. reflexivity. }
-  assert (Split : vsum (tterm (comp c) t) K
-                  == vadd (vsum (tterm (comp (trunc c (low_indices N))) t) K) (vsum (tterm (comp (high_part c N)) t) K)).
-  { rewrite <- vsum_vadd. apply vsum_ext. intros n _. rewrite <- tterm_add. apply tterm_proper.
-    rewrite <- hom_add. apply hom_proper, split_coeffs. }
-  rewrite Split.
-  assert (Hr : l1_bounded (high_part c N) (rho / 2) (Mg * qpow h N)) by (apply high_part_l1; [lra|exact Hc]).
-  assert (Ht' : l1_bounded (comp (high_part c N)) s (Mg * qpow h N)).
-  { apply (comp_l1_bounded y s m Hs Hm Hy (high_part c N) (rho / 2)); [exact Hg|exact Hr]. }
-  pose proof (vsum_tterm_bound _ s _ h t K Hs H0 H1 Ht' Ht) as Bt.
-  pose proof (germ_eval_spec g v Hx N) as Ev. rewrite <- EP in Ev. fold Mg in Ev.
-  set (w := germ_eval g v Hx) in *.
-  set (A := vsum (tterm (comp (trunc c (low_indices N))) t) K) in *.
-  set (B := vsum (tterm (comp (high_part c N)) t) K) in *.
-  apply (le_trans _ _ _ (norm_vsub_triangle _ Pt _)).
-  assert (D : vsub Pt (vadd A B) == vadd (vsub Pt A) (vsub vzero B)).
-  { rewrite <- vsub_vadd, vadd0. reflexivity. }
-  rewrite D.
-  assert (NB : `|vsub vzero B| == `|B|) by (unfold vsub; rewrite vadd0_l; apply norm_vopp).
-  apply (le_trans _ (npow inv2 N * inject_Q Mg + (inject_Q (eps / 2) + `|B|))).
-  { apply le_le_plus_le; [exact Ev|]. apply (le_trans _ _ _ (norm_triangle _ _)). rewrite NB.
-    apply le_le_plus_le; [exact HK|apply le_refl]. }
-  apply (le_trans _ (npow inv2 N * inject_Q Mg + (inject_Q (eps / 2) + inject_Q (Mg * qpow h N) * inject_Q (cq h)))).
-  { apply le_le_plus_le; [apply le_refl|]. apply le_le_plus_le; [apply le_refl|exact Bt]. }
-  rewrite npow_inv2_qhalf, <- !archimedean.Qmult, <- !archimedean.Qplus. apply archimedean.Qle.
-  rewrite qhalf_qpow. fold h.
-  pose proof (qpow_nonneg h N H0) as P0.
-  unfold Kq in HN. set (u := qpow h N) in *. set (z := cq h) in *. clearbody u z.
-  assert (X : (u * Mg + Mg * u * z == Mg * (1 + z) * u)%Q) by ring.
-  assert (Y : (Mg * (1 + z) * u <= Mg * (1 + z) * (u * z))%Q).
-  { assert (0 <= Mg * (1 + z) * u)%Q by (apply Qmult_le_0_compat; [apply Qmult_le_0_compat|]; lra). nra. }
-  assert (E2 : (eps / 2 + eps / 2 == eps)%Q) by field.
-  set (e2 := (eps / 2)%Q) in *. clearbody e2. lra.
+  intros Hg Ec. apply (germ_eval_unique _ _ _ _ (germ_bound g)). intros N.
+  destruct (comp_eval_trunc (germ_coeffs g) (low_indices N)) as [h1 [H1 [Ec1 Ev1]]].
+  pose proof (comp_l1_bounded y s m (Qlt_le_weak _ _ Hs) Hm Hy _ _ _ Hg
+                (high_part_l1 _ _ _ N (germ_radius_nonneg g) (germ_bounded g))) as B.
+  set (h2 := {| germ_coeffs := comp (high_part (germ_coeffs g) N); germ_radius := s; germ_radius_pos := Hs; germ_l1 := B |}).
+  pose proof (in_half_radius_time h2 t Ht : in_half_radius (K := Time) h2 (time_point t)) as H2.
+  assert (Ep : germ_partial g v N == germ_eval h1 (time_point t) H1)
+    by (rewrite Ev1; unfold low_indices; rewrite vsum_list_flat_map; reflexivity).
+  rewrite Ep, (germ_eval_ext h (germ_add h1 h2) _ (time_point t) Hh (coords_le_min _ _ _ H1 H2)), (germ_eval_add _ _ _ H1 H2), vsub_vadd_l.
+  - apply (le_trans _ _ _ (germ_eval_bound h2 _ H2)). simpl germ_bound.
+    rewrite npow_inv2_qhalf, (iq_eq _ _ (qhalf_qpow N)), archimedean.Qmult, mulC. apply le_refl.
+  - intros n. rewrite Ec, (hcomp_proper y _ _ (split_coeffs (germ_coeffs g) N) n). simpl. rewrite <- alg_add, Ec1.
+    exact (hcomp_add y _ _ n).
+  - reflexivity.
 Qed.
 End CompositionEval.
-
-(** * Evaluation of sums, products and compositions of germs *)
-(* The block of degree n of g at x is the n-th term at time 1 of the composition of g
-   with the linear series a_i s, a_i = x_i 1; composition is a homomorphism. *)
-
-Local Open Scope algebra_scope.
-
-Section LinearComposition.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Add Ring KRingL: (ComRingTheory (A := R)).
-Context {E : Type} `{NormedAlgebra (CR := CR) E}.
-Add Ring ERingL : (ComSemiRingTheory (A := E)).
-Context {d : nat}.
-Local Abbreviation P := H[multi_index d, E].
-Local Abbreviation T := H[nat, E].
-Add Ring PRingL : (ComSemiRingTheory (A := P)).
-Add Ring TRingL : (ComSemiRingTheory (A := T)).
-
-Definition lin (c : E) : T := fun n => match n with 1%nat => c | _ => 0 end.
-
-Lemma binomial_1 n : binomial n 1 = n.
-Proof. induction n as [|n IH]; [reflexivity|]. simpl. rewrite IH. destruct n; reflexivity. Qed.
-
-Lemma lin_mul_0 c (S : T) : (lin c * S) 0%nat == 0.
-Proof.
-  rewrite hurwitz_mul_nat. apply sum_zero. intros k Hk.
-  replace k with 0%nat by lia. transitivity (ntimes (binomial 0 0) (0 : E)); [apply ntimes_proper; simpl; ring|apply ntimes_zero].
-Qed.
-
-Lemma lin_mul_S c (S : T) n : (lin c * S) (Datatypes.S n) == ntimes (Datatypes.S n) (c * S n).
-Proof.
-  rewrite hurwitz_mul_nat.
-  rewrite (sum_single _ 1 _); [| lia |].
-  2: { intros k Hk Nk. destruct k as [|[|k]]; [|lia|];
-       [transitivity (ntimes (binomial (Datatypes.S n) 0) (0 : E))|transitivity (ntimes (binomial (Datatypes.S n) (Datatypes.S (Datatypes.S k))) (0 : E))];
-       (apply ntimes_proper; simpl; ring) || apply ntimes_zero. }
-  rewrite binomial_1. simpl lin. replace (Datatypes.S n - 1)%nat with n by lia. reflexivity.
-Qed.
-
-Variable a : nat -> E.
-Local Abbreviation y := (fun i => lin (a i)).
-
-Definition lin_mval (b : multi_index d) (e : E) : E := (inv_idx_fact b *: act_mono d a b e)%V.
-
-Lemma invfact_ntimes_S n : ![Datatypes.S n] * ntimes (Datatypes.S n) (1 : R) == ![n].
-Proof.
-  pose proof (ntimes_invfact n (1 : R)) as NI. rewrite !mul1 in NI. rewrite <- NI.
-  rewrite !ntimes_spec. ring.
-Qed.
-
-Lemma hcomp_lin_mono b : forall e n,
-  (![n] *: hcomp y (mono b e) n)%V == if Nat.eqb n (mi_degree d b) then lin_mval b e else 0%V.
-Proof.
-  remember (mi_degree d b) as m eqn:Hm. revert b Hm.
-  induction m as [|m IH]; intros b Hm e n.
-  - assert (b = mi0 d) as -> by (apply mi_degree0_eq; symmetry; exact Hm).
-    rewrite (hcomp_mono0 y e n). unfold mono. destruct n as [|n].
-    + destruct (idx_eq_dec _ _) as [_|C]; [|contradiction C; reflexivity]. simpl Nat.eqb.
-      unfold lin_mval. change (mi0 d) with (idx0 (J := multi_index d)). rewrite inv_idx_fact0, act_mono_zero.
-      change (![0]) with (1 : R). rewrite !vscale1. reflexivity.
-    + destruct (idx_eq_dec _ _) as [C|_]; [discriminate C|]. simpl Nat.eqb. rewrite alg_zero. apply vscale_vzero.
-  - destruct (mi_pred d b ltac:(lia)) as [i [c [Hi ->]]].
-    rewrite mi_degree_add_unit in Hm by exact Hi. assert (Hc : mi_degree d c = m) by lia.
-    set (inv := inject_Q (/ inject_Z (Z.of_nat (Datatypes.S (idx_coord (J := multi_index d) i c)))) : R).
-    assert (Ec : hcomp y (mono (mi_add d c (mi_unit d i)) e) == y i * hcomp y (mono c (vscale inv e))).
-    { rewrite (hcomp_proper y _ _ (mono_split c i e Hi)), (hom_mul (f := hcomp y)).
-      rewrite (hcomp_var y i Hi (reflexivity _)). reflexivity. }
-    rewrite (Ec n). destruct n as [|n].
-    + rewrite lin_mul_0, alg_zero, vscale_vzero. reflexivity.
-    + rewrite lin_mul_S, ntimes_vscale, <- vscale_mul, invfact_ntimes_S, <- mul_vscale_r.
-      rewrite (IH c (eq_sym Hc) (vscale inv e) n). cbn [Nat.eqb].
-      destruct (Nat.eqb n m); [|apply mul_vzero_r].
-      unfold lin_mval. rewrite act_mono_add_unit by exact Hi.
-      rewrite inv_idx_fact_add_unit by exact Hi. fold inv.
-      rewrite (act_mono_scale d _ c inv e), !mul_vscale_r, <- !vscale_mul. apply vscale_proper; [ring|reflexivity].
-Qed.
-
-Lemma vsum_list_ext_in {X} (f g : X -> E) l : (forall x, In x l -> f x == g x) -> vsum_list f l == vsum_list g l.
-Proof.
-  induction l as [|x l IH]; intros Hfg; [reflexivity|]. simpl.
-  rewrite (Hfg x (or_introl eq_refl)), IH by (intros z Hz; apply Hfg; right; exact Hz). reflexivity.
-Qed.
-
-Lemma vsum_list_zero_in {X} (f : X -> E) l : (forall x, In x l -> f x == 0%V) -> vsum_list f l == 0%V.
-Proof.
-  induction l as [|x l IH]; intros Hf; [reflexivity|]. simpl.
-  rewrite (Hf x (or_introl eq_refl)), IH by (intros z Hz; apply Hf; right; exact Hz). apply vadd0.
-Qed.
-
-Lemma asum_app {X} (h : X -> E) l1 l2 : asum h (l1 ++ l2) == asum h l1 + asum h l2.
-Proof. induction l1 as [|x l IH]; simpl; [ring|]. rewrite IH. ring. Qed.
-
-Lemma vscale_asum {X} (c : R) (h : X -> E) l : (c *: asum h l == vsum_list (fun x => (c *: h x)) l)%V.
-Proof.
-  induction l as [|x l IH]; simpl; [rewrite alg_zero; apply vscale_vzero|].
-  rewrite alg_add, vscale_addr, IH. reflexivity.
-Qed.
-
-Lemma hcomp_lin_coeff (g : P) n :
-  (![n] *: hcomp y g n == vsum_list (fun b => lin_mval b (g b)) (of_degree (J := multi_index d) n))%V.
-Proof.
-  assert (S1 : hcomp y g n == hcomp y (trunc g (low_indices (S n))) n + hcomp y (high_part g (S n)) n).
-  { rewrite (hcomp_proper y _ _ (split_coeffs g (S n)) n). exact (hcomp_add y _ _ n). }
-  assert (Z : hcomp y (high_part g (S n)) n == 0).
-  { unfold hcomp. apply msum_zero; intros b. unfold high_part.
-    destruct (Nat.ltb (mi_degree d b) (S n)) eqn:Lt; [ring|].
-    apply Nat.ltb_ge in Lt. rewrite mdpow_low by lia. ring. }
-  assert (Tr : forall l, hcomp y (trunc g l) n == asum (fun b => hcomp y (mono b (g b)) n) l).
-  { induction l as [|b l IH]; [exact (hcomp_zero y n)|].
-    transitivity (hcomp y (mono b (g b)) n + hcomp y (trunc g l) n); [exact (hcomp_add y _ _ n)|].
-    simpl asum. rewrite IH. reflexivity. }
-  assert (L : low_indices (S n) = low_indices n ++ of_degree (J := multi_index d) n).
-  { unfold low_indices. rewrite seq_S, flat_map_app. simpl. rewrite app_nil_r. reflexivity. }
-  rewrite S1, Z, Tr, L, asum_app, add0, alg_add, vscale_addr, !vscale_asum.
-  rewrite (vsum_list_zero_in _ (low_indices n)), vadd0_l.
-  - apply vsum_list_ext_in. intros b Hb. apply of_degree_spec in Hb.
-    rewrite hcomp_lin_mono. cbn [degree multi_index_IndexSet to_mi] in Hb.
-    replace (Nat.eqb n (mi_degree d b)) with true by (symmetry; apply Nat.eqb_eq; rewrite <- Hb; reflexivity). reflexivity.
-  - intros b Hb. apply in_low_indices in Hb. rewrite hcomp_lin_mono.
-    replace (Nat.eqb n (mi_degree d b)) with false by (symmetry; apply Nat.eqb_neq; lia). reflexivity.
-Qed.
-End LinearComposition.
-
-Section EvalOps.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Add Ring KRingO: (ComRingTheory (A := R)).
-Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K}.
-Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
-Context `{K_act : !NormedModule (CR := CR) K E} `{!AlgebraModule K E}.
-Add Ring ERingO : (ComSemiRingTheory (A := E)).
-
-Lemma vconverges_unique (u : nat -> E) v w : vconverges_to u v -> vconverges_to u w -> v == w.
-Proof.
-  intros Hv Hw. apply vsub_eq. apply le_closed. intros eps He.
-  assert (He2 : (0 < eps / 2)%Q) by (apply Qlt_shift_div_l; [reflexivity|rewrite Qmult_0_l; exact He]).
-  destruct (Hv _ He2) as [N1 H1]. destruct (Hw _ He2) as [N2 H2].
-  specialize (H1 (N1 + N2)%nat ltac:(lia)). specialize (H2 (N1 + N2)%nat ltac:(lia)).
-  apply (le_trans _ _ _ (norm_vsub_triangle v (u (N1 + N2)%nat) w)).
-  apply (le_trans _ (inject_Q (eps / 2) + inject_Q (eps / 2))).
-  { apply le_le_plus_le; [exact H1|rewrite norm_vsub_sym; exact H2]. }
-  rewrite <- archimedean.Qplus. setoid_replace (0 + inject_Q eps) with (inject_Q eps : R) by ring.
-  apply archimedean.Qle. apply Qle_lteq. right. field.
-Qed.
-
-Lemma taylor_conv_unique {P : Type} `{SemiRing (A := P)} (tau : P -> H[nat, E]) `{!SemiRingHom tau}
-  {Time : Type} `{NormedAlgebra (CR := CR) Time} `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}
-  (t : Time) g v w : taylor_conv tau t g v -> taylor_conv tau t g w -> v == w.
-Proof.
-  intros Cv Cw. apply (vconverges_unique (vsum (tterm (tau g) t))); apply taylor_conv_converges; assumption.
-Qed.
-
-Lemma inv2_small (M eps : Q) : (0 <= M)%Q -> (0 < eps)%Q ->
-  exists N0, forall N, (N0 <= N)%nat -> npow inv2 N * inject_Q M <= (inject_Q eps : R).
-Proof.
-  intros M0 He. destruct (geo_small M (Qmake 1 2) eps M0 ltac:(discriminate) ltac:(reflexivity) He) as [N0 HN].
-  exists N0. intros N HN'.
-  rewrite npow_inv2_qhalf, <- archimedean.Qmult. apply archimedean.Qle.
-  apply (Qle_trans _ (M * (qpow (Qmake 1 2) N * cq (Qmake 1 2)))); [|apply HN, HN'].
-  rewrite qhalf_qpow. pose proof (cq_ge1 (Qmake 1 2) ltac:(discriminate) ltac:(reflexivity)) as C1.
-  pose proof (qpow_nonneg (Qmake 1 2) N ltac:(discriminate)) as P0.
-  set (a := qpow (Qmake 1 2) N) in *. set (b := cq (Qmake 1 2)) in *. clearbody a b.
-  assert (AK : (0 <= a * M)%Q) by (apply Qmult_le_0_compat; assumption). nra.
-Qed.
-
-Lemma germ_partial_converges {J : Type} `{IndexSet J} (g : germ (J := J) (E := E)) (x : K ^ idx_dim) Hx :
-  vconverges_to (germ_partial g x) (germ_eval g x Hx).
-Proof.
-  intros eps He. destruct (inv2_small (germ_bound g) eps (germ_bound_nonneg g) He) as [N0 HN].
-  exists N0. intros N HN'. apply (le_trans _ _ _ (germ_eval_spec g x Hx N)). apply HN, HN'.
-Qed.
-
-Lemma germ_eval_time_proper (g : germ (J := nat) (E := E)) (t1 t2 : K) H1 H2 :
-  t1 == t2 -> germ_eval g (time_point t1) H1 == germ_eval g (time_point t2) H2.
-Proof.
-  intros Et. apply (vconverges_unique (vsum (tterm (germ_coeffs g) t1))).
-  - intros eps He. destruct (germ_partial_converges g _ H1 eps He) as [N0 HN]. exists N0. intros N HN'.
-    rewrite <- germ_partial_tterm. apply HN, HN'.
-  - intros eps He. destruct (germ_partial_converges g _ H2 eps He) as [N0 HN]. exists N0. intros N HN'.
-    rewrite (vsum_ext _ (tterm (germ_coeffs g) t2)) by (intros n _; apply tterm_proper_t, Et).
-    rewrite <- germ_partial_tterm. apply HN, HN'.
-Qed.
-
-Lemma act_pow_alg (k : K) n x : act_pow k n x == act_pow (NormedModule0 := algebra_module) (k · 1)%V n x.
-Proof.
-  induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH, (act_mul_one k). reflexivity.
-Qed.
-
-Lemma act_mono_alg dd (f : nat -> K) (b : multi_index dd) x :
-  act_mono dd f b x == act_mono (NormedModule0 := algebra_module) dd (fun i => (f i · 1)%V) b x.
-Proof.
-  revert f; induction dd as [|dd IH]; intros f; simpl; [reflexivity|].
-  rewrite act_pow_alg. apply act_pow_proper. apply IH.
-Qed.
-
-Context {d : nat}.
-Local Abbreviation G := (germ (J := multi_index d) (E := E)).
-
-Definition coord_values (x : K ^ d) (i : nat) : E := (tuple_nth i x 0 · 1)%V.
-Local Abbreviation lin_comp x := (hcomp (fun i => lin (coord_values x i))).
-
-Lemma germ_block_hcomp (g : G) x n : (germ_block g x n == ![n] *: lin_comp x (germ_coeffs g) n)%V.
-Proof.
-  rewrite (hcomp_lin_coeff (coord_values x)). unfold germ_block. apply vsum_list_ext_in. intros b _.
-  unfold germ_term, lin_mval. cbn [to_mi multi_index_IndexSet idx_dim]. rewrite act_mono_alg. reflexivity.
-Qed.
-
-Theorem germ_eval_conv (g : G) x Hx : taylor_conv (lin_comp x) (1 : R) (germ_coeffs g) (germ_eval g x Hx).
-Proof.
-  pose proof (germ_bound_nonneg g) as M0.
-  assert (Tm : forall n, tterm (lin_comp x (germ_coeffs g)) (1 : R) n == germ_block g x n).
-  { intros n. rewrite tterm_real, germ_block_hcomp, (npow_one (A := R)). apply vscale_proper; [ring|reflexivity]. }
-  exists (inject_Q (germ_bound g)), (Qmake 1 2).
-  apply geo_of_limit; [discriminate|reflexivity|rewrite <- Q0; apply archimedean.Qle, M0| |].
-  - intros n. rewrite Tm. unfold germ_block.
-    eapply le_trans; [apply (fun Hr Hx' => germ_terms_bound (germ_coeffs g) (germ_radius g) _ _ n Hr Hx'); [apply germ_radius_nonneg|exact Hx|]|].
-    + intros b Hb. apply of_degree_spec in Hb. lia.
-    + rewrite npow_inv2_qhalf, (iq_eq _ _ (qhalf_qpow n)), (mulC (inject_Q (germ_bound g))).
-      apply mul_le_compat_pos; [rewrite <- Q0; apply archimedean.Qle, qpow_nonneg; discriminate|].
-      apply germ_bounded, of_degree_nodup.
-  - intros eps He. destruct (germ_partial_converges g x Hx eps He) as [N0 HN]. exists N0. intros N HN'.
-    unfold vsum. rewrite (vsum_list_ext_in _ (germ_block g x)) by (intros; apply Tm). apply HN, HN'.
-Qed.
-
-Theorem germ_eval_add (f g : G) (x : K ^ d) Hf Hg Hfg :
-  (germ_eval (germ_add f g) x Hfg == germ_eval f x Hf + germ_eval g x Hg)%V.
-Proof.
-  apply (taylor_conv_unique (lin_comp x) (1 : R) (germ_coeffs f + germ_coeffs g)).
-  - apply (taylor_conv_proper (lin_comp x) (1 : R) (germ_coeffs (germ_add f g)) _ (germ_eval (germ_add f g) x Hfg)); [|reflexivity|apply germ_eval_conv].
-    intros b. change (vadd (germ_coeffs f b) (germ_coeffs g b) == germ_coeffs f b + germ_coeffs g b).
-    symmetry. apply alg_add.
-  - apply taylor_conv_add; (apply germ_eval_conv || apply hcomp_hom).
-Qed.
-
-Theorem germ_eval_mul (f g : G) (x : K ^ d) Hf Hg Hfg :
-  germ_eval (germ_mul f g) x Hfg == mul (germ_eval f x Hf) (germ_eval g x Hg).
-Proof.
-  apply (taylor_conv_unique (lin_comp x) (1 : R) (germ_coeffs f * germ_coeffs g)).
-  - apply (taylor_conv_proper (lin_comp x) (1 : R) (germ_coeffs (germ_mul f g)) _ (germ_eval (germ_mul f g) x Hfg)); [reflexivity|reflexivity|apply germ_eval_conv].
-  - apply taylor_conv_mul; (apply germ_eval_conv || apply hcomp_hom).
-Qed.
-End EvalOps.
 
 Section CompositionOps.
 Context `{CR : ConstructiveReals}.
@@ -1028,22 +692,11 @@ Theorem germ_eval_comp (t : Time) Ht (v : E ^ d) Hv : (m <= germ_radius g / 2)%Q
   germ_eval germ_comp (time_point t) Ht == germ_eval g v Hv.
 Proof.
   intros Hmr2 Hy0 Ev.
-  assert (Ht' : `|t| <= inject_Q (Qmake 1 2 * s)).
-  { specialize (Ht 0%nat ltac:(cbn; lia)). unfold time_point in Ht. cbn [idx_dim nat_IndexSet] in Ht. rewrite tuple_nth_cons_hd in Ht.
-    rewrite (iq_eq _ (germ_radius germ_comp / 2)); [exact Ht|]. cbn [germ_comp germ_radius]. field. }
-  apply (vconverges_unique (vsum (tterm (hcomp (d := d) yc (germ_coeffs g)) t))).
-  - intros eps He. destruct (germ_partial_converges germ_comp (time_point t) Ht eps He) as [N0 HN].
-    exists N0. intros N HN'. change (hcomp (d := d) yc (germ_coeffs g)) with (germ_coeffs germ_comp).
-    rewrite <- germ_partial_tterm. apply HN, HN'.
-  - apply (comp_eval yc s m (Qlt_le_weak _ _ Hs) Hm Hy0 germs_l1 t Ht' v); [|exact Hmr2].
-    intros j Hj.
-    assert (Hyt : in_half_radius (y j) (time_point t)).
-    { intros i Hi. apply (le_trans _ _ _ (Ht i Hi)), archimedean.Qle. cbn [germ_comp germ_radius].
-      apply Qmult_le_compat_r; [apply Hyr, Hj|discriminate]. }
-    apply geo_of_limit; [discriminate|reflexivity|apply inject_Q_nonneg, Hm| |].
-    + intros n. apply (tterm_bound _ s m _ t n); [apply Qlt_le_weak, Hs|discriminate|apply germs_l1, Hj|exact Ht'].
-    + intros eps He. destruct (germ_partial_converges (y j) (time_point t) Hyt eps He) as [N0 HN].
-      exists N0. intros N HN'. rewrite (Ev j Hyt Hj), <- germ_partial_tterm. apply HN, HN'.
+  apply (comp_eval yc s m Hs Hm Hy0 germs_l1 t v); [| |exact Hmr2|reflexivity].
+  - specialize (Ht 0%nat ltac:(cbn; lia)). exact Ht.
+  - intros j Hj. assert (Hyt : in_half_radius (y j) (time_point t)).
+    { intros i Hi. apply (le_trans _ _ _ (Ht i Hi)), archimedean.Qle, Qmult_le_compat_r; [apply Hyr, Hj|discriminate]. }
+    exists (y j), Hyt. split; [reflexivity|symmetry; apply Ev, Hj].
 Qed.
 End CompositionOps.
 

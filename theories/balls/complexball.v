@@ -337,19 +337,20 @@ Defined.
 End CRounding.
 
 #[global] Instance complex_approx : BallApprox (@cx BRealConstructive) cball := fun w x =>
-  let a := round 2 (bs (re x) (Z.to_nat w + 2)) in let b := round 2 (bs (im x) (Z.to_nat w + 2)) in
+  let a := round 2 (bs (re x) (Z.to_N w + 2)) in let b := round 2 (bs (im x) (Z.to_N w + 2)) in
   CB (m a) (m b) (e a + e b).
 
-Lemma inb_round_BR w (x : BR) : (0 <= w)%Z -> @inb BRealConstructive w x (round 2 (bs x (Z.to_nat w + 2))).
+Lemma inb_round_BR w (x : BR) : (0 <= w)%Z -> @inb BRealConstructive w x (round 2 (bs x (Z.to_N w + 2))).
 Proof.
-  intros w0. apply inb_toC. rewrite <- (Z2Nat.id w) at 1 by exact w0.
+  intros w0. apply inb_toC. rewrite <- (Z2N.id w) at 1 by exact w0.
   apply inb_round. apply contains_toC.
 Qed.
 
 Lemma round_e (b : ball) : (0 <= e b <= 4)%Z -> (0 <= e (round 2 b) <= 2)%Z.
 Proof.
-  intros H. pose proof (shr_up_spec 2 ltac:(lia) (e b)) as U.
-  pose proof (shr_up_lt 2 ltac:(lia) (e b)) as L. cbn [e round]. change (Z.of_nat 2) with 2%Z.
+  intros H. destruct (round_cases 2 b) as [[_ [_ ->]]| ->]; [cbn; lia|].
+  pose proof (shr_up_spec 2 ltac:(lia) (e b)) as U.
+  pose proof (shr_up_lt 2 ltac:(lia) (e b)) as L. cbn [e]. change (Z.of_N 2) with 2%Z.
   change (Z.shiftl 1 2) with 4%Z in U, L. lia.
 Qed.
 
@@ -365,7 +366,7 @@ Proof.
   - intros w x b w0 H. destruct (inbC_size w x b H) as [H1 H2]. split; [apply size_nonneg, H1|exact H2].
   - intros w x q w0 Hq. cbn [bt_radius complex_ball_size bt_loss complex_rounding]. rewrite size_ulp.
     assert (q0 : (0 <= q)%Q) by (apply (Qle_of (R := BRealConstructive)); rewrite Q0; exact (le_trans _ _ _ (norm_nonneg x) Hq)).
-    pose proof (round_e _ (bs_e (re x) (Z.to_nat w + 2))). pose proof (round_e _ (bs_e (im x) (Z.to_nat w + 2))).
+    pose proof (round_e _ (bs_e (re x) (Z.to_N w + 2))). pose proof (round_e _ (bs_e (im x) (Z.to_N w + 2))).
     apply Qmult_le_compat_r; [|discriminate]. apply (Qle_trans _ (inject_Z 4)); [|change (inject_Z 4) with 4%Q; lra].
     rewrite <- Zle_Qle. cbv [bt_of complex_approx]. cbn [ce]. lia.
 Qed.

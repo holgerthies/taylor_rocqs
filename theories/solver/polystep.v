@@ -261,8 +261,9 @@ Lemma step_series j t : (j < S d)%nat -> `|t| <= inject_Q (tmax rho qM) ->
   vconverges_to (vsum (tterm (gcoeff j) t)) (tuple_nth j (Y t) 0%V).
 Proof.
   intros Hj Ht eps He.
-  destruct (geo_converges _ _ _ _ (ball_geo Fh rho qM rho_pos qM_pos Fh_l1 Y HY j Hj t Ht) eps He) as [N0 HN].
-  exists N0. intros N HN'. specialize (HN N HN').
+  pose proof (ball_half Fh rho qM rho_pos qM_pos Fh_l1 j Hj t Ht) as Hx.
+  destruct (germ_partial_converges _ _ Hx eps He) as [N0 HN].
+  exists N0. intros N HN'. specialize (HN N HN'). rewrite germ_partial_tterm, <- (HY t Ht j Hj Hx) in HN.
   rewrite (vsum_ext _ (tterm (gcoeff j) t)) in HN; [exact HN|].
   intros n _. apply tterm_proper. intros m. apply tau_var, Hj.
 Qed.

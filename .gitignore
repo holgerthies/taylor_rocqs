@@ -54,4 +54,7 @@ nra.cachedump
 /extraction/solver.ml
 /extraction/solver.mli
 /extraction/main
+/extraction/exact
+/extraction/exact.ml
+/extraction/exact.mli
 /extraction/bench_*.txt

@@ -133,6 +133,9 @@ extraction, `zarith` and `main.ml`, which adds up the times and writes the point
 results and prints the times.  It takes about a minute and a half.  `extraction/bench_long.sh` times
 longer runs in OCaml only.
 
+`make -C extraction exact && extraction/bench_exact.sh` times exact runs over the Cauchy reals
+and the ball reals against the ball solver.  It takes about a minute.
+
 The old plugin in `legacy/src/`, which drives the scripts in `legacy/plot/`, works only with
 the interval solver in `legacy/` (`plot_trajectory`).
 

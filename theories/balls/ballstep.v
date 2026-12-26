@@ -11,18 +11,20 @@
      run p Fis l y == the steps with the orders and exponents (N, s) in l
      encl w pb Fb == the balls enclose the right-hand side and its derivative
          polynomials at precision w
-     exact_run l y yb == the exact solution along the steps of l, starting at y
+     run_weight p Fis l y k == j such that 2^j is the weight of step k of the run
+     step_sizes l k == the size 2^-s of step k, for the exponents s in l
 
    Main results:
      step_sound : a successful step encloses the solution at time 2^-s
-     run_sound : a successful run encloses the exact solution along its steps, at any
-         precision and with any orders
+     run_exact : a successful run gives a valid exact run (trajectory.v)
+     run_sound : and every successful run with the same steps, at any precision and with
+         any orders, encloses its points
 *)
 From Stdlib Require Import Psatz List ZArith QArith Qabs Qminmax Qround.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean combinatorics powers formalsolution polynomial polyivp transfer.
-Require Import normedspace polystep ball.
+Require Import normedspace polystep trajectory ball.
 Import ListNotations.
 
 Section Step.
@@ -80,6 +82,18 @@ Fixpoint run {d} p Fis (l : list (nat * Z)) (y : Bt^(S d)) : option (Bt^(S d)) :
 Definition run_weight {d} p Fis l (y : Bt^(S d)) j : nat :=
   match run p Fis (firstn j l) y with Some b => weight_exp b | None => O end.
 End Step.
+
+Definition step_sizes (l : list Z) k : Q := Qmake 1 (Z.to_pos (Z.shiftl 1 (nth k l 0%Z))).
+
+Lemma firstn_S {T} (l : list T) x n : (n < length l)%nat -> firstn (S n) l = firstn n l ++ [nth n l x].
+Proof.
+  revert n. induction l as [|a l IH]; intros [|n] L; simpl in L; try lia; [reflexivity|].
+  cbn [firstn nth app]. rewrite <- IH by lia. reflexivity.
+Qed.
+
+Lemma run_app {Bt} `{BallOps Bt} {d} w (pb : (@mpoly Bt (S d))^(S d)) Fb l l' : forall y,
+  run w pb Fb (l ++ l') y = match run w pb Fb l y with Some y' => run w pb Fb l' y' | None => None end.
+Proof. induction l as [|[N s] l IH]; intros y; [reflexivity|]. cbn [run app]. destruct step; [apply IH|reflexivity]. Qed.
 
 Lemma Forall2_skipn {X Y} (R : X -> Y -> Prop) l l' k : Forall2 R l l' -> Forall2 R (skipn k l) (skipn k l').
 Proof. intros F. revert k. induction F; intros [|k]; simpl; auto. Qed.
@@ -303,17 +317,12 @@ Definition encl w (pb : (@mpoly Bt (S d))^(S d)) (Fb : (list (@mpoly Bt (S d)))^
   trel (mrel (inbE w) (S d)) p pb /\
   forall i, (i < S d)%nat -> Forall2 (mrel (inbE w) (S d)) (scaled_list p i Nmax) (tuple_nth i Fb []).
 
-Definition hstep (s : Z) : A := inject_Q (Qmake 1 (Z.to_pos (Z.shiftl 1 s))).
-
-Definition next k (y : E^(S d)) s : E^(S d) :=
-  proj1_sig (seq_to_tuple (def := 0) (fun i => (sol d p y (qpow 2 k) (hstep s)) \_ i + y\_i) (S d)).
-
-Lemma next_encl w k y s (yb : Bt^(S d)) :
-  (forall i, (i < S d)%nat -> inbE w ((sol d p y (qpow 2 k) (hstep s)) \_ i + y\_i) (tuple_nth i yb (bt_zero w))) ->
-  trel (inbE w) (next k y s) yb.
+Lemma local_solution_encl w y rho `{!QPos rho} t (yb : Bt^(S d)) :
+  (forall i, (i < S d)%nat -> inbE w ((sol d p y rho t) \_ i + y\_i) (tuple_nth i yb (bt_zero w))) ->
+  trel (inbE w) (local_solution d p y rho t) yb.
 Proof.
-  intros F i Hi a b. unfold next. destruct (seq_to_tuple _ _) as [t Ht]. cbn [proj1_sig].
-  rewrite (tuple_nth_indep t i a 0), (tuple_nth_indep yb i b (bt_zero w)), Ht by auto. apply F; auto.
+  intros F i Hi a b. rewrite (tuple_nth_indep _ i a 0), (tuple_nth_indep yb i b (bt_zero w)) by auto.
+  refine (inbE_proper w _ _ _ _ (F i Hi)). rewrite local_solution_nth by exact Hi. apply addC.
 Qed.
 
 Variables (wc : Z) (Hwc : (0 <= wc)%Z) (pc : (@mpoly Bt (S d))^(S d)) (Fc : (list (@mpoly Bt (S d)))^(S d)).
@@ -321,51 +330,53 @@ Hypothesis Hc : encl wc pc Fc.
 
 Definition orders_ok (l : list (nat * Z)) := Forall (fun x => (fst x <= Nmax)%nat) l.
 
-(* the weights come from the steps on balls at precision wc *)
-Fixpoint exact_run (l : list (nat * Z)) (y : E^(S d)) (yb : Bt^(S d)) : E^(S d) :=
-  match l with
-  | [] => y
-  | (N, s) :: l' =>
-    match step wc pc Fc N s yb with
-    | Some yb' => exact_run l' (next (weight_exp wc yb) y s) yb'
-    | None => y
-    end
-  end.
+Variables (l : list (nat * Z)) (Hl : orders_ok l) (y0 : E^(S d)) (yb : Bt^(S d)).
+Hypotheses (Hy : trel (inbE wc) y0 yb) (Hrun : run wc pc Fc l yb <> None).
 
-Lemma run_sound w (Hw : (0 <= w)%Z) pb Fb (He : encl w pb Fb) :
-  forall l l' y yb yw r, orders_ok l -> orders_ok l' -> map snd l' = map snd l ->
-  trel (inbE wc) y yb -> trel (inbE w) y yw -> run wc pc Fc l yb <> None ->
-  run w pb Fb l' yw = Some r -> trel (inbE w) (exact_run l y yb) r.
+(* the steps of the run on balls at precision wc *)
+Local Notation yr := (exact_run p y0 (fun k => qpow 2 (run_weight wc pc Fc l yb k)) (step_sizes (map snd l))).
+
+Lemma run_exact n : (n <= length l)%nat ->
+  run_valid p y0 (fun k => qpow 2 (run_weight wc pc Fc l yb k)) (step_sizes (map snd l)) n /\
+  exists b, run wc pc Fc (firstn n l) yb = Some b /\ trel (inbE wc) (yr n) b.
 Proof.
-  induction l as [|[N s] l IH]; intros [|[N' s'] l'] y yb yw r O O' Es Hy Hyw Hr Hrun; try discriminate.
-  - simpl in Hrun. injection Hrun as <-. auto.
-  - cbn [map snd] in Es. injection Es as -> Es. inversion O as [|? ? HN Ol]; subst. inversion O' as [|? ? HN' Ol']; subst.
-    cbn [fst] in HN, HN'. cbn [exact_run]. cbn [run] in Hr, Hrun.
-    destruct (step wc pc Fc N s yb) as [yb'|] eqn:E1; [|contradiction].
-    destruct (step w pb Fb N' s yw) as [yw'|] eqn:E'; [|discriminate].
-    destruct (step_sound wc Hwc d p pc Fc Nmax N s y yb yb' (proj1 Hc) (proj2 Hc) HN Hy E1) as [Hh' Hc2].
-    destruct (step_sound w Hw d p pb Fb Nmax N' s y yw yw' (proj1 He) (proj2 He) HN' Hyw E') as [Hw1 Hw2].
-    apply (IH l' _ _ yw'); auto; [exact (next_encl wc _ y s yb' Hc2)|].
-    apply next_encl. intros i Hi.
-    set (k1 := weight_exp wc yb) in *. set (k2 := weight_exp w yw) in *.
-    assert (Ew : (sol d p y (qpow 2 k2) (hstep s)) \_ i + y\_i == (sol d p y (qpow 2 k1) (hstep s)) \_ i + y\_i)
-      by (apply ring_eq_plus_eq; [apply (tuple_nth_proper i _ _ (sol_weight d p y (qpow 2 k2) (qpow 2 k1) (hstep s) Hw1 Hh') 0 0 (reflexivity _))|reflexivity]).
-    exact (inbE_proper w _ _ _ Ew (Hw2 i Hi)).
+  induction n as [|n IH]; intros L; [split; [intros k K; lia|exists yb; split; [reflexivity|exact Hy]]|].
+  destruct (IH ltac:(lia)) as [V [b [Rb Ib]]].
+  pose proof (firstn_S l (O, 0%Z) n ltac:(lia)) as El.
+  assert (R1 : run wc pc Fc (firstn (S n) l) yb <> None).
+  { intros R0. apply Hrun. rewrite <- (firstn_skipn (S n) l), run_app, R0. reflexivity. }
+  rewrite El, run_app, Rb in R1. rewrite El, run_app, Rb.
+  assert (W : run_weight wc pc Fc l yb n = weight_exp wc b) by (unfold run_weight; rewrite Rb; reflexivity).
+  assert (HN : (fst (nth n l (O, 0%Z)) <= Nmax)%nat) by (apply (proj1 (Forall_forall _ _) Hl), nth_In; lia).
+  assert (Es : nth n (map snd l) 0%Z = snd (nth n l (O, 0%Z))) by exact (map_nth snd l (O, 0%Z) n).
+  destruct (nth n l (O, 0%Z)) as [N s]. cbn [run fst snd] in *.
+  destruct (step wc pc Fc N s b) as [b'|] eqn:E1; [|contradiction].
+  destruct (step_sound wc Hwc d p pc Fc Nmax N s (yr n) b b' (proj1 Hc) (proj2 Hc) HN Ib E1) as [Hh Ib'].
+  rewrite <- W, <- Es in Hh, Ib'. split.
+  - intros k K. destruct (Nat.eq_dec k n) as [->|Ne]; [|apply V; lia].
+    split; [unfold Qlt; simpl; lia|exact (le_trans _ _ _ (le_abs _) Hh)].
+  - exists b'. split; [reflexivity|]. exact (local_solution_encl wc _ _ _ _ Ib').
 Qed.
 
-Lemma exact_run_prefix l : forall y yb j, orders_ok l -> trel (inbE wc) y yb -> (j < length l)%nat -> run wc pc Fc l yb <> None ->
-  let s := nth j (map snd l) 0%Z in
-  abs (hstep s) <= max_step d p (exact_run (firstn j l) y yb) (qpow 2 (run_weight wc pc Fc l yb j)) /\
-  exact_run (firstn (S j) l) y yb = next (run_weight wc pc Fc l yb j) (exact_run (firstn j l) y yb) s.
+Theorem run_sound w (Hw : (0 <= w)%Z) pb Fb (He : encl w pb Fb) yw (Hyw : trel (inbE w) y0 yw) n : (n <= length l)%nat ->
+  forall l' r, orders_ok l' -> map snd l' = firstn n (map snd l) -> run w pb Fb l' yw = Some r -> trel (inbE w) (yr n) r.
 Proof.
-  induction l as [|[N s] l IH]; intros y yb j O Hy J Hrun; [simpl in J; lia|]. cbn [run] in Hrun.
-  inversion O as [|? ? HN Ol]; subst. cbn [fst] in HN.
-  destruct (step wc pc Fc N s yb) as [yb'|] eqn:E1; [|contradiction].
-  destruct (step_sound wc Hwc d p pc Fc Nmax N s y yb yb' (proj1 Hc) (proj2 Hc) HN Hy E1) as [Hh' Hc2].
-  destruct j as [|j]; cbn [firstn map snd nth exact_run]; rewrite E1.
-  - exact (conj Hh' eq_refl).
-  - assert (W : run_weight wc pc Fc ((N, s) :: l) yb (S j) = run_weight wc pc Fc l yb' j)
-      by (unfold run_weight; cbn [firstn run]; rewrite E1; reflexivity).
-    rewrite W. apply IH; auto; [exact (next_encl wc _ y s yb' Hc2)|simpl in J; lia].
+  induction n as [|n IH]; intros L l' r O Es Hr.
+  - destruct l'; [|discriminate]. injection Hr as <-. exact Hyw.
+  - rewrite (firstn_S _ 0%Z) in Es by (rewrite length_map; lia).
+    destruct l' as [|[N s] l' _] using rev_ind; [symmetry in Es; apply app_eq_nil in Es as [_ Es]; discriminate|].
+    rewrite map_app in Es. apply app_inj_tail in Es as [Es Es']. cbn [snd] in Es'.
+    apply Forall_app in O as [O HN]. inversion HN as [|? ? HN' _]. cbn [fst] in HN'.
+    rewrite run_app in Hr. destruct (run w pb Fb l' yw) as [b|] eqn:Rb; [|discriminate].
+    specialize (IH ltac:(lia) l' b O Es Rb). cbn [run] in Hr.
+    destruct (step w pb Fb N s b) as [b'|] eqn:E1; [|discriminate]. injection Hr as <-.
+    destruct (step_sound w Hw d p pb Fb Nmax N s (yr n) b b' (proj1 He) (proj2 He) HN' IH E1) as [G1 Ib].
+    destruct (proj1 (run_exact (S n) L) n (le_n _)) as [Hp G2].
+    rewrite Es' in G1, Ib.
+    assert (G2' : abs (inject_Q (step_sizes (map snd l) n)) <= max_step d p (yr n) (qpow 2 (run_weight wc pc Fc l yb n)))
+      by (rewrite abs_pos by (apply inject_Q_nonneg, Qlt_le_weak, Hp); exact G2).
+    apply local_solution_encl. intros i Hi. refine (inbE_proper w _ _ _ _ (Ib i Hi)).
+    apply ring_eq_plus_eq; [|reflexivity].
+    apply (tuple_nth_proper i _ _ (sol_weight d p (yr n) _ _ _ G1 G2') 0 0 (reflexivity _)).
 Qed.
 End Run.

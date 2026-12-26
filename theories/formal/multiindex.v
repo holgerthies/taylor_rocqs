@@ -330,6 +330,14 @@ Proof.
   - destruct (IH Hin) as [k1' [k2 [Hk [H1 H2]]]]; exists k1', k2; auto.
 Qed.
 
+Lemma in_prod_splits_intro {J1 J2} (s1 : list (J1 * J1 * nat)) (s2 : list (J2 * J2 * nat)) b1 c1 k1 b2 c2 k2 :
+  In (b1, c1, k1) s1 -> In (b2, c2, k2) s2 -> In ((b1, b2), (c1, c2), (k1 * k2)%nat) (prod_splits s1 s2).
+Proof.
+  intros H1 H2; induction s1 as [|[[b c] k] s1 IH]; [destruct H1|]; simpl; apply in_or_app.
+  destruct H1 as [E|H1]; [left|right; auto].
+  injection E; intros; subst. exact (in_map (fun '(b2, c2, k2) => ((b1, b2), (c1, c2), (k1 * k2)%nat)) _ _ H2).
+Qed.
+
 Lemma NoDup_flat_map_disjoint {A B} (f : A -> list B) (l : list A) :
   NoDup l -> (forall i, In i l -> NoDup (f i)) ->
   (forall i j b, In i l -> In j l -> In b (f i) -> In b (f j) -> i = j) ->
@@ -493,6 +501,14 @@ Proof.
   destruct (in_prod_splits (nat_splits a1) (mi_splits d a2) b c k Hin) as [k1 [k2 [H1 H2]]].
   apply in_nat_splits in H1 as [Hb [Hc _]]. apply IH in H2.
   destruct b as [b1 b2], c as [c1 c2]; simpl in *; f_equal; [lia|exact H2].
+Qed.
+
+Lemma mi_splits_complete d b c : exists k, In (b, c, k) (mi_splits d (mi_add d b c)).
+Proof.
+  induction d as [|d IH]; [destruct b, c; exists 1%nat; left; reflexivity|].
+  destruct b as [b1 b2], c as [c1 c2], (IH b2 c2) as [k Hk].
+  exists (binomial (b1 + c1) b1 * k)%nat. apply in_prod_splits_intro; [|exact Hk].
+  apply in_map_iff. exists b1. split; [simpl; repeat f_equal; lia|apply in_seq; simpl; lia].
 Qed.
 
 Lemma mi_fact_pos d a : (0 < mi_fact d a)%nat.
@@ -730,6 +746,12 @@ Lemma splits_add a b c k : In (b, c, k) (splits a) -> idx_add b c = a.
 Proof.
   intros Hin; apply in_splits, mi_splits_add in Hin.
   unfold idx_add; rewrite Hin; apply of_to_mi.
+Qed.
+
+Lemma splits_complete (b c : J) : exists k, In (b, c, k) (splits (idx_add b c)).
+Proof.
+  destruct (mi_splits_complete idx_dim (to_mi b) (to_mi c)) as [k Hk]. exists k.
+  apply in_map_iff. exists (to_mi b, to_mi c, k). simpl. rewrite !of_to_mi, to_mi_add. auto.
 Qed.
 
 Lemma idx_fact_pos a : (0 < idx_fact a)%nat.

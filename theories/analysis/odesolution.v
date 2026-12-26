@@ -16,6 +16,8 @@
          interval
      ode_glue : two solutions on [a, b] and [b, c] that agree at b give a solution on
          [a, c]
+     ode_glue_steps : solutions on [t_k, t_(k+1)] for k < n that agree at the common
+         points give a solution on [t_0, t_n]
      solution_bound : a solution on [a, b] is bounded
      ode_unique, ode_unique_back : if F is Lipschitz on every ball, solutions that agree
          at a (or at b) are equal on [a, b]
@@ -386,6 +388,31 @@ Proof.
   - intros e He. apply (deriv_cont_end _ _ _ _ Dl hl); auto.
   - intros e He. apply (deriv_cont_start _ _ _ _ Dr hr); auto.
 Defined.
+
+(* solutions on [t_k, t_(k+1)] through the points y_k, y_(k+1) give one solution on [t_0, t_n] *)
+Theorem ode_glue_steps (F : E -> E) (F_proper : forall u w, u == w -> F u == F w) (t : nat -> R) (y : nat -> E) n :
+  (0 < n)%nat -> (forall k, (k < n)%nat -> CRlt CR (t k) (t (S k))) ->
+  (forall k, (k < n)%nat -> { u : R -> E & ode_solution F (t k) (t (S k)) u * ((u (t k) == y k) * (u (t (S k)) == y (S k))) }) ->
+  { z : R -> E & ode_solution F (t 0%nat) (t n) z * (forall k, (k <= n)%nat -> z (t k) == y k) }.
+Proof.
+  intros N Lt U. destruct n as [|n]; [lia|]. clear N.
+  assert (Mono : forall m, (m <= n)%nat -> forall k, (k <= m)%nat -> t k <= t m).
+  { induction m; intros M k K; [replace k with 0%nat by lia; apply le_refl|].
+    destruct (Nat.eq_dec k (S m)) as [->|Ne]; [apply le_refl|].
+    apply (le_trans _ _ _ (IHm ltac:(lia) k ltac:(lia))), CRlt_asym, Lt. lia. }
+  induction n as [|n IH].
+  - destruct (U 0%nat ltac:(lia)) as [u [D [U0 U1]]]. exists u. split; [exact D|].
+    intros [|[|k]] K; [exact U0|exact U1|lia].
+  - destruct IH as [z [Dz Pz]]; [intros k K; apply Lt; lia|intros k K; apply U; lia|intros m M; apply Mono; lia|].
+    destruct (U (S n) ltac:(lia)) as [u [Du [U0 U1]]].
+    assert (L0 : CRlt CR (t 0%nat) (t (S n))) by (apply (CRle_lt_trans _ (t n)); [apply Mono; lia|apply Lt; lia]).
+    destruct (ode_glue F F_proper z u _ _ _ L0 (Lt (S n) ltac:(lia)) Dz Du) as [D [GL GR]].
+    { rewrite U0. apply Pz, le_n. }
+    exists (glue z u (t 0%nat) (t (S n)) (t (S (S n)))). split; [exact D|]. intros k K.
+    destruct (Nat.eq_dec k (S (S n))) as [->|Ne].
+    + rewrite GR; [exact U1|]. split; [apply CRlt_asym, Lt; lia|apply le_refl].
+    + rewrite GL; [apply Pz; lia|]. split; apply Mono; lia.
+Qed.
 End General.
 End Glue.
 

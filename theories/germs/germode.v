@@ -12,7 +12,6 @@
      Yv i t == the solution y_i(t), constant for |t| > tmax
 
    Main results:
-     ball_series_germ : for a germ g, the series of g o y at t converges to g(y(t))
      germ_ode_solution_on : the solution satisfies y_i'(t) = F_i(y(t)) for |t| <= tmax,
          for time in a normed algebra acting on E
      germ_ode_solution : the same for real time
@@ -71,9 +70,6 @@ Proof. rewrite bound_y_eq. apply Qle_shift_div_l; lra. Qed.
 Lemma tmax_nonneg : (0 <= tmax)%Q.
 Proof. unfold tmax. pose proof rad_t_pos. apply Qle_shift_div_l; lra. Qed.
 
-Lemma tmax_eq : (tmax == Qmake 1 2 * rad_t)%Q.
-Proof. unfold tmax. field. Qed.
-
 Lemma y_zero i : (i < d)%nat -> tau (hurwitz_var i) 0%nat == 0.
 Proof. intros Hi. exact (proj2 (power_series_solution_component F i Hi)). Qed.
 
@@ -113,36 +109,14 @@ Variable Y : Time -> E^d.
 Hypothesis HY : forall t, `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
   tuple_nth j (Y t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
 
-Lemma ball_geo j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax ->
-  geo_series (tterm (tau (hurwitz_var j)) t) (inject_Q bound_y) (Qmake 1 2) (tuple_nth j (Y t) 0%V).
-Proof.
-  intros Ht. pose proof (ball_half j Hj t Ht) as Hx.
-  apply (geo_ext _ _ _ _ _ _ (fun n => reflexivity _) (symmetry (HY t Ht j Hj Hx))).
-  apply (germ_geo (ygerm j Hj)); [discriminate|apply Qle_refl|]. cbn [ygerm germ_radius]. rewrite <- (iq_eq _ _ tmax_eq). exact Ht.
-Qed.
-
 Lemma ball_norm j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax -> `|tuple_nth j (Y t) 0| <= inject_Q bound_y.
-Proof. intros Ht. exact (geo_value_norm _ _ _ _ (y_zero j Hj) (ball_geo j Hj t Ht)). Qed.
+Proof. intros Ht. rewrite (HY t Ht j Hj (ball_half j Hj t Ht)). apply (germ_eval_bound (ygerm j Hj)). Qed.
 
 Lemma ball_dom (g : germ (J := multi_index d) (E := E)) t : `|t| <= inject_Q tmax -> (rho <= germ_radius g)%Q ->
   in_half_radius (K := E) g (Y t).
 Proof.
   intros Ht Hg j Hj. cbn [idx_dim multi_index_IndexSet] in Hj.
   apply (le_trans _ _ _ (ball_norm j Hj t Ht)). apply archimedean.Qle, bound_y_half, Hg.
-Qed.
-
-Theorem ball_series_germ (g : germ (J := multi_index d) (E := E)) t (Hx : in_half_radius (K := E) g (Y t)) :
-  (rho <= germ_radius g)%Q -> `|t| <= inject_Q tmax ->
-  vconverges_to (vsum (tterm (tau (germ_coeffs g)) t)) (germ_eval g (Y t) Hx).
-Proof.
-  intros Hg Ht.
-  assert (Ht' : `|t| <= inject_Q (Qmake 1 2 * rad_t)) by (rewrite <- (iq_eq _ _ tmax_eq); exact Ht).
-  pose proof (comp_eval (d := d) (fun i => tau (hurwitz_var i)) rad_t bound_y (Qlt_le_weak _ _ rad_t_pos)
-                bound_y_nonneg y_zero y_l1 t Ht' (Y t) (fun j Hj => ball_geo j Hj t Ht)
-                g Hx (bound_y_half g Hg)) as C.
-  intros eps He. destruct (C eps He) as [N0 HN]. exists N0. intros N HNN.
-  rewrite (vsum_ext _ (tterm (hcomp (fun i => tau (hurwitz_var i)) (germ_coeffs g)) t)); [apply HN, HNN|].
-  intros n _. apply tterm_proper. apply taylor_map_comp.
 Qed.
 
 Theorem germ_ode_solution_on i (Hi : (i < d)%nat) (G : Time -> E) :
@@ -154,10 +128,10 @@ Proof.
   apply (germ_eval_derivative_on (ygerm i Hi) f' (fun t => tuple_nth i (Y t) vzero) G (fun n => dy_coeff i n Hi) (Qle_refl rad_t)).
   - intros t Hx Ht. apply HY, Ht.
   - intros t Hx Ht. rewrite (HG t (ball_dom (F_germ i Hi) t Ht (Qle_refl rho)) Ht).
-    apply (vconverges_unique (vsum (tterm (tau (F\_i)) t))).
-    + exact (ball_series_germ (F_germ i Hi) t _ (Qle_refl rho) Ht).
-    + intros eps He. destruct (germ_partial_converges f' _ Hx eps He) as [N0 HN].
-      exists N0. intros N HNN. change (tau (F\_i)) with (germ_coeffs f'). rewrite <- (germ_partial_tterm f'). apply HN, HNN.
+    symmetry. apply (comp_eval (d := d) (fun j => tau (hurwitz_var j)) rad_t bound_y rad_t_pos bound_y_nonneg y_zero y_l1 t (Y t) Ht).
+    + intros j Hj. exists (ygerm j Hj), (ball_half j Hj t Ht). split; [reflexivity|symmetry; apply HY, Ht].
+    + apply bound_y_half, Qle_refl.
+    + intros n. exact (taylor_map_comp F (F\_i) n).
 Qed.
 End Ball.
 
@@ -186,15 +160,6 @@ Local Abbreviation Tm := (inject_Q tmax : R).
 Lemma sym_proj_tmax t : in_interval (- Tm) Tm t -> sym_proj Tm t == t.
 Proof. intros It. apply sym_proj_id, It. Qed.
 
-Lemma abs_sym_proj_tmax t : abs (sym_proj Tm t) <= inject_Q (Qmake 1 2 * rad_t).
-Proof. rewrite <- (iq_eq _ _ tmax_eq). apply (sym_proj_abs _ (inject_Q_nonneg _ tmax_nonneg) t). Qed.
-
-Lemma y_geo_at i (Hi : (i < d)%nat) t :
-  geo_series (tterm (tau (hurwitz_var i)) (sym_proj Tm t)) (inject_Q bound_y) (Qmake 1 2)
-    (germ_eval (ygerm i Hi)
-       (time_point (K := R) (sym_proj Tm t)) (Yhalf i Hi t)).
-Proof. apply (germ_geo (ygerm i Hi)); [discriminate|apply Qle_refl|apply abs_sym_proj_tmax]. Qed.
-
 Lemma Ypt_ball t : `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
   tuple_nth j (Ypt t) 0%V == germ_eval (ygerm j Hj) (time_point t) Hx.
 Proof.
@@ -209,7 +174,7 @@ Proof. intros [T0 T1]. apply abs_between; assumption. Qed.
 Lemma Y_norm i t : `|Yv i t| <= inject_Q bound_y.
 Proof.
   unfold Yv. destruct (lt_dec i d) as [Hi|C].
-  - exact (geo_value_norm _ _ _ _ (y_zero i Hi) (y_geo_at i Hi t)).
+  - apply (germ_eval_bound (ygerm i Hi)).
   - rewrite norm_vzero. apply inject_Q_nonneg, bound_y_nonneg.
 Qed.
 

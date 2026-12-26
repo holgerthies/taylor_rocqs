@@ -1,15 +1,16 @@
 (*
-   The solution along a sequence of steps
+   Exact runs: the solution along a sequence of steps
 
    Definitions:
      step_solution t0 y0 == the solution of one step from (t0, y0), as a function of
          time
-     run_end m k s == the time after m steps, starting with step k at time s
-     run_curve m k s == the solution of these steps, glued together
+     exact_run p y0 rho h k == the point y_k after k steps from y_0: y_(k+1) is the value of
+         the local solution with initial value y_k and weight rho_k at time h_k
+     run_time h t0 k == the time t_k after k steps
+     run_valid p y0 rho h n == the first n steps are valid: 0 < h_k <= rho_k / (16 M_k)
 
    Main results:
-     run_curve_ode, run_curve_deriv : run_curve solves the ODE on the whole interval
-     run_curve_points : and passes through the points of the run
+     run_solution : a solution of the ODE on [t_0, t_n] with value y_k at t_k for all k
 *)
 From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -48,36 +49,35 @@ Qed.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
-Definition step_solution kw t0 y0 s : E^(S d) := local_solution d p y0 (qpow 2 kw) (s - t0).
+Definition step_solution rho `{!QPos rho} t0 y0 s : E^(S d) := local_solution d p y0 rho (s - t0).
 
-Lemma step_solution_start kw t0 y0 : step_solution kw t0 y0 t0 == y0.
+Lemma step_solution_start rho `{!QPos rho} t0 y0 : step_solution rho t0 y0 t0 == y0.
 Proof.
-  unfold step_solution, local_solution. rewrite (sol_proper d p y0 (qpow 2 kw) _ 0) by ring. rewrite sol_zero. change (y0 + 0 == y0). apply add0.
+  unfold step_solution, local_solution. rewrite (sol_proper d p y0 rho _ 0) by ring. rewrite sol_zero. change (y0 + 0 == y0). apply add0.
 Qed.
 
-Lemma step_solution_ode kw t0 y0 :
-  ode_solution (poly_field p) (t0 - max_step d p y0 (qpow 2 kw)) (t0 + max_step d p y0 (qpow 2 kw)) (step_solution kw t0 y0).
-Proof. exact (is_derivative_shift _ _ t0 _ (solution_is_ode d p y0 (qpow 2 kw))). Qed.
+Lemma step_solution_ode rho `{!QPos rho} t0 y0 :
+  ode_solution (poly_field p) (t0 - max_step d p y0 rho) (t0 + max_step d p y0 rho) (step_solution rho t0 y0).
+Proof. exact (is_derivative_shift _ _ t0 _ (solution_is_ode d p y0 rho)). Qed.
 
-Lemma step_solution_deriv kw t0 y0 i : (i <= d)%nat ->
-  is_derivative (fun s => (step_solution kw t0 y0 s)\_i) (fun s => (p\_i).[step_solution kw t0 y0 s])
-             (t0 - max_step d p y0 (qpow 2 kw)) (t0 + max_step d p y0 (qpow 2 kw)).
-Proof. intros Hi. exact (fst (poly_solution p _ _ _) (step_solution_ode kw t0 y0) i Hi). Qed.
+Lemma step_solution_deriv rho `{!QPos rho} t0 y0 i : (i <= d)%nat ->
+  is_derivative (fun s => (step_solution rho t0 y0 s)\_i) (fun s => (p\_i).[step_solution rho t0 y0 s])
+             (t0 - max_step d p y0 rho) (t0 + max_step d p y0 rho).
+Proof. intros Hi. exact (fst (poly_solution p _ _ _) (step_solution_ode rho t0 y0) i Hi). Qed.
 
-Lemma step_solution_deriv_step kw t0 y0 i : (i <= d)%nat ->
-  is_derivative (fun s => (step_solution kw t0 y0 s)\_i) (fun s => (p\_i).[step_solution kw t0 y0 s])
-             t0 (t0 + max_step d p y0 (qpow 2 kw)).
+Lemma step_solution_deriv_step rho `{!QPos rho} t0 y0 i : (i <= d)%nat ->
+  is_derivative (fun s => (step_solution rho t0 y0 s)\_i) (fun s => (p\_i).[step_solution rho t0 y0 s])
+             t0 (t0 + max_step d p y0 rho).
 Proof.
-  intros Hi. refine (is_derivative_restrict _ _ _ _ _ _ _ (le_refl _) (step_solution_deriv kw t0 y0 i Hi)).
-  setoid_replace (t0 - max_step d p y0 (qpow 2 kw)) with (t0 + - max_step d p y0 (qpow 2 kw)) by ring. setoid_replace t0 with (t0 + 0) at 2 by ring.
-  apply le_le_plus_le; [apply le_refl|]. apply opp_le0, (rad_nonneg d p y0 (qpow 2 kw)).
+  intros Hi. refine (is_derivative_restrict _ _ _ _ _ _ _ (le_refl _) (step_solution_deriv rho t0 y0 i Hi)).
+  setoid_replace (t0 - max_step d p y0 rho) with (t0 + - max_step d p y0 rho) by ring. setoid_replace t0 with (t0 + 0) at 2 by ring.
+  apply le_le_plus_le; [apply le_refl|]. apply opp_le0, (rad_nonneg d p y0 rho).
 Qed.
 
 End Trajectory.
 
-(** * A sequence of steps *)
-
-Section Run.
+(** * A rational step size *)
+Section StepSize.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -86,138 +86,92 @@ Local Open Scope algebra_scope.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
-Definition rad_lower kw y : Q := Qinv (4 * qnat (S (upper (Rb d p y (qpow 2 kw))))).
+Definition rad_lower rho `{!QPos rho} y : Q := Qinv (4 * qnat (S (upper (Rb d p y rho)))).
 
-Lemma rad_lower_pos kw y : Qlt 0 (rad_lower kw y).
-Proof. apply Qinv_lt_0_compat. rewrite qnat_S. pose proof (qnat_nonneg (upper (Rb d p y (qpow 2 kw)))). lra. Qed.
+Lemma rad_lower_pos rho `{!QPos rho} y : Qlt 0 (rad_lower rho y).
+Proof. apply Qinv_lt_0_compat. rewrite qnat_S. pose proof (qnat_nonneg (upper (Rb d p y rho))). lra. Qed.
 
-Lemma rad_lower_le kw y : inject_Q (rad_lower kw y) <= max_step d p y (qpow 2 kw).
+Lemma rad_lower_le rho `{!QPos rho} y : inject_Q (rad_lower rho y) <= max_step d p y rho.
 Proof.
-  set (u := upper (Rb d p y (qpow 2 kw))). set (N := inject_Q (qnat (S u))).
-  assert (RN : Rb d p y (qpow 2 kw) <= N).
+  set (u := upper (Rb d p y rho)). set (N := inject_Q (qnat (S u))).
+  assert (RN : Rb d p y rho <= N).
   { apply (le_trans _ _ _ (upper_spec _)). fold u. rewrite ntimes_spec, mul1, embNatQ.
     apply archimedean.Qle. change (qnat u <= qnat (S u))%Q. rewrite qnat_S. lra. }
   assert (F0 : (0 : R) <= inject_Q 4) by (apply inject_Q_nonneg; discriminate).
-  assert (R0 : 0 <= inject_Q 4 * max_step d p y (qpow 2 kw)) by (apply mul_pos_pos; [exact F0|apply (rad_nonneg d p y (qpow 2 kw))]).
-  assert (One : 1 <= inject_Q 4 * max_step d p y (qpow 2 kw) * N).
-  { pose proof (rad_spec d p y (qpow 2 kw)) as E0.
-    apply (le_trans _ (inject_Q 4 * max_step d p y (qpow 2 kw) * Rb d p y (qpow 2 kw))).
-    - setoid_replace (inject_Q 4 * max_step d p y (qpow 2 kw) * Rb d p y (qpow 2 kw)) with (inject_Q 4 * Rb d p y (qpow 2 kw) * max_step d p y (qpow 2 kw)) by ring.
+  assert (R0 : 0 <= inject_Q 4 * max_step d p y rho) by (apply mul_pos_pos; [exact F0|apply (rad_nonneg d p y rho)]).
+  assert (One : 1 <= inject_Q 4 * max_step d p y rho * N).
+  { pose proof (rad_spec d p y rho) as E0.
+    apply (le_trans _ (inject_Q 4 * max_step d p y rho * Rb d p y rho)).
+    - setoid_replace (inject_Q 4 * max_step d p y rho * Rb d p y rho) with (inject_Q 4 * Rb d p y rho * max_step d p y rho) by ring.
       rewrite E0. apply le_refl.
     - apply mul_le_compat_pos; auto. }
-  assert (I0 : 0 <= inject_Q (rad_lower kw y)) by (apply inject_Q_nonneg, Qlt_le_weak, rad_lower_pos).
-  assert (Einv : inject_Q (rad_lower kw y) * (inject_Q 4 * N) == 1).
+  assert (I0 : 0 <= inject_Q (rad_lower rho y)) by (apply inject_Q_nonneg, Qlt_le_weak, rad_lower_pos).
+  assert (Einv : inject_Q (rad_lower rho y) * (inject_Q 4 * N) == 1).
   { unfold N. rewrite <- Q1, <- !archimedean.Qmult. apply iq_eq. unfold rad_lower.
     rewrite Qmult_comm. apply Qmult_inv_r. intro Z. rewrite qnat_S in Z. fold u in Z. pose proof (qnat_nonneg u). lra. }
-  apply (le_trans _ (inject_Q (rad_lower kw y) * (inject_Q 4 * max_step d p y (qpow 2 kw) * N))).
-  - setoid_replace (inject_Q (rad_lower kw y)) with (inject_Q (rad_lower kw y) * 1) at 1 by ring. apply mul_le_compat_pos; auto.
-  - setoid_replace (inject_Q (rad_lower kw y) * (inject_Q 4 * max_step d p y (qpow 2 kw) * N)) with (max_step d p y (qpow 2 kw) * (inject_Q (rad_lower kw y) * (inject_Q 4 * N))) by ring.
+  apply (le_trans _ (inject_Q (rad_lower rho y) * (inject_Q 4 * max_step d p y rho * N))).
+  - setoid_replace (inject_Q (rad_lower rho y)) with (inject_Q (rad_lower rho y) * 1) at 1 by ring. apply mul_le_compat_pos; auto.
+  - setoid_replace (inject_Q (rad_lower rho y) * (inject_Q 4 * max_step d p y rho * N)) with (max_step d p y rho * (inject_Q (rad_lower rho y) * (inject_Q 4 * N))) by ring.
     rewrite Einv, mul1. apply le_refl.
 Qed.
+End StepSize.
 
-Variables (pt : nat -> E^(S d)) (hs : nat -> Q) (ks : nat -> nat) (n : nat).
-Definition h k := inject_Q (hs k).
-Hypothesis hs_pos : forall k, (k < n)%nat -> Qlt 0 (hs k).
-Hypothesis h_rad : forall k, (k < n)%nat -> h k <= max_step d p (pt k) (qpow 2 (ks k)).
-Hypothesis pt_next : forall k i, (k < n)%nat -> (i <= d)%nat ->
-  tuple_nth i (local_solution d p (pt k) (qpow 2 (ks k)) (h k)) 0 == tuple_nth i (pt (S k)) 0.
+(** * Runs *)
+Section Run.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing3: (ComRingTheory (A := R)).
+Local Open Scope algebra_scope.
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+Context {d : nat} (p : (@mpoly E (S d))^(S d)) (y0 : E^(S d)).
 
-Lemma h_nonneg k : (k < n)%nat -> 0 <= h k.
-Proof. intros K. apply inject_Q_nonneg, Qlt_le_weak, hs_pos, K. Qed.
+Section Points.
+Variables (rho : nat -> Q) (h : nat -> Q).
+Context {rho_pos : forall k, QPos (rho k)}.
 
-Fixpoint run_end m k s := match m with O => s | S m => run_end m (S k) (s + h k) end.
-
-Lemma le_add_h s k : (k < n)%nat -> s <= s + h k.
-Proof. intros K. apply sub_le. setoid_replace (s + h k - s) with (h k) by ring. apply h_nonneg, K. Qed.
-
-Lemma run_end_ge m : forall k s, (k + m <= n)%nat -> s <= run_end m k s.
-Proof. induction m; intros k s K; simpl; [apply le_refl|]. apply (le_trans _ _ _ (le_add_h s k ltac:(lia))). apply IHm. lia. Qed.
-
-Lemma run_end_app a b : forall k s, run_end (a + b) k s = run_end b (k + a) (run_end a k s).
-Proof.
-  induction a; intros k s; simpl; [rewrite Nat.add_0_r; reflexivity|].
-  rewrite IHa. replace (S k + a)%nat with (k + S a)%nat by lia. reflexivity.
-Qed.
-
-Lemma step_ode k s : (k < n)%nat -> ode_solution (poly_field p) s (s + h k) (step_solution d p (ks k) s (pt k)).
-Proof.
-  intros K. apply poly_solution. intros i Hi.
-  apply (is_derivative_restrict _ _ s (s + max_step d p (pt k) (qpow 2 (ks k)))); [apply le_refl| |apply step_solution_deriv_step, Hi].
-  apply le_le_plus_le; [apply le_refl|apply h_rad, K].
-Defined.
-
-Lemma step_end k s : (k < n)%nat -> step_solution d p (ks k) s (pt k) (s + h k) == pt (S k).
-Proof.
-  intros K. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. unfold step_solution.
-  rewrite <- (pt_next k i K ltac:(lia)). unfold local_solution.
-  rewrite (sol_proper d p (pt k) (qpow 2 (ks k)) (s + h k - s) (h k)) by ring. reflexivity.
-Qed.
-
-Fixpoint run_curve m k s : R -> E^(S d) :=
-  match m with
-  | O => fun _ => pt k
-  | S O => fun t => step_solution d p (ks k) s (pt k) (s + interval_proj (h k) (t - s))
-  | S m' => glue (step_solution d p (ks k) s (pt k)) (run_curve m' (S k) (s + h k)) s (s + h k) (run_end m' (S k) (s + h k))
+Fixpoint exact_run k : E^(S d) :=
+  match k with
+  | O => y0
+  | S k => local_solution d p (exact_run k) (rho k) (inject_Q (h k))
   end.
 
-Theorem run_curve_ode m : forall k s, (k + S m <= n)%nat ->
-  ode_solution (poly_field p) s (run_end (S m) k s) (run_curve (S m) k s) *
-  (forall j, (j <= S m)%nat -> run_curve (S m) k s (run_end j k s) == pt (k + j)).
-Proof.
-  induction m as [|m IH]; intros k s K.
-  - assert (Hk : (k < n)%nat) by lia. pose proof (step_ode k s Hk) as D.
-    assert (C : forall t, in_interval s (s + h k) t -> s + interval_proj (h k) (t - s) == t).
-    { intros t [T0 T1]. rewrite interval_proj_id; [ring|]. split; [apply sub_nonneg, T0|]. apply sub_le.
-      setoid_replace (h k - (t - s)) with (s + h k - t) by ring. apply sub_nonneg, T1. }
-    assert (Is : in_interval s (s + h k) s) by (split; [apply le_refl|apply le_add_h, Hk]).
-    assert (Ie : in_interval s (s + h k) (s + h k)) by (split; [apply le_add_h, Hk|apply le_refl]).
-    assert (V : forall t, in_interval s (s + h k) t -> run_curve 1 k s t == step_solution d p (ks k) s (pt k) t).
-    { intros t T. cbn [run_curve]. apply (deriv_proper _ _ _ _ D); [|exact T|apply C, T].
-      unfold in_interval. rewrite (C t T). exact T. }
-    split.
-    + cbn [run_end]. refine (is_derivative_ext_on _ _ _ _ _ _ _ _ D); intros t T;
-        [symmetry; apply V, T|apply (poly_field_proper p); symmetry; apply V, T].
-    + intros [|[|j]] J; [|cbn [run_end]|lia].
-      * rewrite Nat.add_0_r. cbn [run_end]. rewrite (V s Is). apply step_solution_start.
-      * rewrite (V _ Ie), step_end by exact Hk. rewrite Nat.add_1_r. reflexivity.
-  - assert (Hk : (k < n)%nat) by lia. pose proof (step_ode k s Hk) as D1.
-    destruct (IH (S k) (s + h k) ltac:(lia)) as [D2 P2].
-    set (b := s + h k) in *. set (c := run_end (S m) (S k) b).
-    assert (Lb : inject_Q (hs k) <= b - s) by (unfold b; setoid_replace (s + h k - s) with (h k) by ring; apply le_refl).
-    assert (Lc : inject_Q (hs (S k)) <= c - b).
-    { unfold c. change (run_end (S m) (S k) b) with (run_end m (S (S k)) (b + h (S k))).
-      apply (le_trans _ (h (S k))); [apply le_refl|]. apply sub_le.
-      setoid_replace (run_end m (S (S k)) (b + h (S k)) - b - h (S k)) with (run_end m (S (S k)) (b + h (S k)) - (b + h (S k))) by ring.
-      apply sub_nonneg, run_end_ge. lia. }
-    assert (E12 : step_solution d p (ks k) s (pt k) b == run_curve (S m) (S k) b b).
-    { unfold b. rewrite step_end by exact Hk. symmetry.
-      transitivity (pt (S k + 0)); [exact (P2 0%nat ltac:(lia))|rewrite Nat.add_0_r; reflexivity]. }
-    destruct (ode_glue (poly_field p) (poly_field_proper p) (step_solution d p (ks k) s (pt k)) (run_curve (S m) (S k) b)
-                s b c (gap_lt _ _ _ (hs_pos k Hk) Lb) (gap_lt _ _ _ (hs_pos (S k) ltac:(lia)) Lc) D1 D2 E12) as [DG [GL GR]].
-    change (run_curve (S (S m)) k s) with (glue (step_solution d p (ks k) s (pt k)) (run_curve (S m) (S k) b) s b c).
-    split; [exact DG|]. intros [|j] J.
-    + rewrite Nat.add_0_r. change (run_end 0 k s) with s. rewrite GL; [apply step_solution_start|].
-      split; [apply le_refl|apply le_add_h, Hk].
-    + change (run_end (S j) k s) with (run_end j (S k) b).
-      assert (Ec : c = run_end (S m - j) (S k + j) (run_end j (S k) b)) by (unfold c; rewrite <- run_end_app; f_equal; lia).
-      rewrite GR.
-      * replace (k + S j)%nat with (S k + j)%nat by lia. apply P2. lia.
-      * split; [apply run_end_ge; lia|]. rewrite Ec. apply run_end_ge. lia.
-Defined.
+Fixpoint run_time (t0 : R) k : R :=
+  match k with
+  | O => t0
+  | S k => run_time t0 k + inject_Q (h k)
+  end.
 
-Lemma run_curve_points_le m t0 : (m <= n)%nat -> forall k, (k <= m)%nat -> run_curve m 0 t0 (run_end k 0 t0) == pt k.
+Definition run_valid n : Prop :=
+  forall k, (k < n)%nat -> Qlt 0 (h k) /\ inject_Q (h k) <= max_step d p (exact_run k) (rho k).
+
+Lemma run_time_le n t0 : run_valid n -> forall m, (m <= n)%nat -> forall k, (k <= m)%nat -> run_time t0 k <= run_time t0 m.
 Proof.
-  intros M k K. destruct m as [|m].
-  - assert (k = 0%nat) by lia. subst k. reflexivity.
-  - exact (snd (run_curve_ode m 0 t0 ltac:(lia)) k K).
+  intros V. induction m; intros M k K; [replace k with 0%nat by lia; apply le_refl|].
+  destruct (Nat.eq_dec k (S m)) as [->|Ne]; [apply le_refl|]. apply (le_trans _ _ _ (IHm ltac:(lia) k ltac:(lia))).
+  cbn [run_time]. rewrite <- (add0 (run_time t0 m)) at 1.
+  apply le_le_plus_le; [apply le_refl|apply inject_Q_nonneg, Qlt_le_weak, V; lia].
 Qed.
 
-Theorem run_curve_points t0 k : (k <= n)%nat -> run_curve n 0 t0 (run_end k 0 t0) == pt k.
-Proof. apply run_curve_points_le, Nat.le_refl. Qed.
-
-Theorem run_curve_deriv t0 : (0 < n)%nat -> ode_solution (poly_field p) t0 (run_end n 0 t0) (run_curve n 0 t0).
+Theorem run_solution n t0 : (0 < n)%nat -> run_valid n ->
+  { y : R -> E^(S d) & ode_solution (poly_field p) t0 (run_time t0 n) y * (forall k, (k <= n)%nat -> y (run_time t0 k) == exact_run k) }.
 Proof.
-  intros N. assert (En : n = S (n - 1)) by lia. rewrite En.
-  exact (fst (run_curve_ode (n - 1) 0 t0 ltac:(lia))).
-Defined.
+  intros N V. apply (ode_glue_steps (poly_field p) (poly_field_proper p) (run_time t0) exact_run n N);
+    intros k K; destruct (V k K) as [Hp Hm]; cbn [run_time]; set (s := run_time t0 k).
+  - apply (gap_lt _ _ (h k) Hp). setoid_replace (s + inject_Q (h k) - s) with (inject_Q (h k) : R) by ring. apply le_refl.
+  - exists (step_solution d p (rho k) s (exact_run k)). split; [|split; [apply step_solution_start|]].
+    + apply poly_solution. intros i Hi.
+      apply (is_derivative_restrict _ _ s (s + max_step d p (exact_run k) (rho k))); [apply le_refl| |apply step_solution_deriv_step, Hi].
+      apply le_le_plus_le; [apply le_refl|exact Hm].
+    + unfold step_solution, local_solution. cbn [exact_run]. unfold local_solution.
+      rewrite (sol_proper d p (exact_run k) (rho k) (s + inject_Q (h k) - s) (inject_Q (h k))) by ring. reflexivity.
+Qed.
+End Points.
+
+Lemma exact_run_ext (j j' : nat -> nat) (h h' : nat -> Q) n : (forall k, (k < n)%nat -> j k = j' k /\ h k = h' k) ->
+  exact_run (fun k => qpow 2 (j k)) h n = exact_run (fun k => qpow 2 (j' k)) h' n.
+Proof.
+  induction n as [|n IH]; intros Eq; [reflexivity|]. cbn [exact_run].
+  destruct (Eq n ltac:(lia)) as [-> ->]. rewrite IH by (intros k K; apply Eq; lia). reflexivity.
+Qed.
 End Run.

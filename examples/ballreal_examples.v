@@ -15,7 +15,7 @@ Definition lorenz_data := prepare (E := BR) lorenz_ivp 20.
 Open Scope Q_scope.
 (* time and, for each component, center and radius of ball n at time T,
    with at most k steps and precision at most wmax *)
-Definition at_T {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) T k wmax (n : nat) :=
+Definition at_T {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) T k wmax (n : N) :=
   let '(t, ys) := endpoint D T k wmax in
   (t, map (fun x => let b := bs x n in (Qred (ball_center n b), ball_radius n b)) ys).
 
