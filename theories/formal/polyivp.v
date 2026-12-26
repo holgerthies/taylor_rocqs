@@ -1,21 +1,33 @@
-(* Polynomial initial value problems and the polynomials the solver computes from them:
-   - the polynomial IVP as an instance of formal solutions (polynomial_ode_formal_solution);
-   - polynomial expressions with rational coefficients (PolyExpr) and the problems
-     y' = p(y), y(0) = y0 given by them (APIVP);
-   - the iterated Lie derivatives L_f^n x_i, ..., x_i of the coordinates, the coefficients
-     of the universal Taylor map (taylor_lists, from taylor_list in formalsolution.v);
-   - the Taylor coefficients (D^k x_i)(y) / k! at a point y (taylor_coeffs, taylor_value);
-   - the weighted l1 norm  sum_a |c_a| rho^|a|  of a polynomial (poly_norm_w).
-   The definitions are generic over RawFieldOps, so that the solver computes them on balls;
-   the lemmas below relate them to lie_deriv and to coefficients over the reals. *)
+(*
+   Polynomial initial value problems, and the polynomials used by the solver
+
+   The definitions only use the raw operations, so that they can be computed on balls.
+
+   Definitions:
+     PolyExpr C == polynomial expressions with coefficients in C
+     APIVP == a problem y' = p(y), y(0) = y0 given by such expressions
+     poly_lie_deriv F p == the Lie derivative of p along y' = F(y)
+     taylor_lists p n == for each i the list L^n x_i, ..., L x_i, x_i of iterated Lie
+         derivatives along y' = p(y)
+     taylor_coeffs l y == the Taylor coefficients q_k(y) / k! for a list l = q_n, ...,
+         q_0
+     taylor_value l y t == the Taylor polynomial with these coefficients at t
+     poly_M rho p y == the maximum of rho and the weighted l1 norm of x |-> p(x + y)
+         with weight rho
+     taylor_coeffs_with, taylor_value_with, poly_M_with == the same for a general
+         scaling by 1 / k!, action of t, and norm
+
+   Main results:
+     polynomial_ode_formal_solution : the formal solution of a polynomial problem exists
+         and is unique
+     polynomial_solution_component : its components satisfy y_i' = F_i(y), y_i(0) = y0_i
+*)
 From Stdlib Require Import Psatz List ZArith QArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean combinatorics formalsolution polynomial.
 Import ListNotations.
 
-(* the Lie derivative of polynomials with only the raw operations, so that the solver can
-   compute it on balls; over a semiring it is lie_deriv (poly_lie_deriv_eq) *)
 Section RawPolynomialLieDerivative.
 Context {K : Type} `{K_rawRing : RawRing (A := K)}.
 Context {d : nat}.
@@ -35,13 +47,12 @@ Proof. reflexivity. Qed.
 Proof. apply lie_deriv_derivation. Qed.
 End PolynomialLieDerivative.
 
-(* The polynomial instance:  y' = F(y), y(0) = y0  with F a polynomial vector field. *)
+(** * The formal solution of a polynomial problem *)
 Section PolynomialODE.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Context {d : nat}.
 Abbreviation P := (@mpoly K d).
 
-(* evaluation at the initial value y0 *)
 Definition eval_at (y0 : K^d) (p : P) : K := p.[y0].
 
 #[global] Instance eval_at_hom (y0 : K^d) : SemiRingHom (eval_at y0).
@@ -55,7 +66,6 @@ Proof.
   - intros; apply mpoly_mul_spec.
 Qed.
 
-(* the formal solution of the polynomial IVP exists and is unique *)
 Theorem polynomial_ode_formal_solution (F : P^d) (y0 : K^d) :
   formal_solution (lie_deriv F) (eval_at y0) (taylor_map (lie_deriv F) (eval_at y0))
   /\ forall phi, formal_solution (lie_deriv F) (eval_at y0) phi ->
@@ -65,8 +75,6 @@ Proof.
   all: typeclasses eauto.
 Qed.
 
-(* the i-th component y_i = tau(x_i) of the formal solution satisfies
-   y_i' = tau(F_i) and y_i(0) = y0_i *)
 Theorem polynomial_solution_component (F : P^d) (y0 : K^d) i : (i < d)%nat ->
   pdiff 0 (taylor_map (lie_deriv F) (eval_at y0) (poly_comp1 i))
     == taylor_map (lie_deriv F) (eval_at y0) (F\_i)
@@ -83,7 +91,6 @@ End PolynomialODE.
 Section TaylorGeneric.
 Context `{A_rawRing : RawRing}.
 
-(* multiply the k-th entry by sc (k0 + k) *)
 Fixpoint scale_coeffs (sc : nat -> A -> A) (k0 : nat) (l : list A) : list A :=
   match l with
   | nil => nil
@@ -100,11 +107,9 @@ Proof.
   rewrite IH by (simpl in Hk; lia). f_equal. lia.
 Qed.
 
-(* the Taylor coefficients sc k (q_k(y)) of a list q_n, ..., q_0 of polynomials *)
 Definition taylor_coeffs_with (sc : nat -> A -> A) {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
   scale_coeffs sc 0 (rev' (map (fun q => eval_tuple q y) l)).
 
-(* their Horner evaluation at t, where t acts on the coefficients by act *)
 Definition taylor_value_with {K : Type} (act : K -> A -> A) (sc : nat -> A -> A) {d}
   (l : list (@mpoly A (S d))) (y : A^(S d)) (t : K) : A :=
   eval_poly_act act (taylor_coeffs_with sc l y) t.
@@ -122,14 +127,12 @@ Proof.
 Qed.
 End TaylorGeneric.
 
-(* coefficientwise map of multivariate polynomials *)
 Fixpoint mpoly_map {X Y} (g : X -> Y) {n} : @mpoly X n -> @mpoly Y n :=
   match n return @mpoly X n -> @mpoly Y n with
   | O => g
   | S n => map (mpoly_map g)
   end.
 
-(* the list q_n, ..., q_0 with sc k applied to the coefficients of q_k *)
 Fixpoint scale_list {X Y} (sc : nat -> X -> Y) {n} (l : list (@mpoly X n)) : list (@mpoly Y n) :=
   match l with
   | nil => nil
@@ -142,7 +145,6 @@ Proof. induction l; simpl; auto. Qed.
 Lemma scale_list_skipn {X Y} (sc : nat -> X -> Y) {n} (l : list (@mpoly X n)) j : skipn j (scale_list sc l) = scale_list sc (skipn j l).
 Proof. revert l. induction j as [|j IH]; intros [|p l]; cbn [skipn scale_list]; auto. Qed.
 
-(* scaling the coefficients of the polynomials scales the Taylor coefficients *)
 Section ScaleList.
 Context `{A_semiRing : SemiRing}.
 Variable sc : nat -> A -> A.
@@ -188,8 +190,6 @@ Proof.
 Qed.
 End ScaleList.
 
-(* the weighted l1 norm  sum_a nrm(c_a) rho^|a| of a polynomial with coefficients in X,
-   for a norm bound nrm : X -> A; the weighted norm below is nrm = abs *)
 Section NormGeneric.
 Context `{RawFieldOps}.
 Context {X : Type} `{X_rawRing : RawRing (A := X)}.
@@ -212,7 +212,6 @@ Proof.
   apply (max (poly_norm_with rho p0) (IHe tl)).
 Defined.
 
-(* max(rho, weighted norm of p shifted to y) *)
 Definition poly_M_with {d} (rho : A) (p : (@mpoly X (S d))^(S d)) (y : X^(S d)) :=
   max rho (poly_vec_bound_with rho (shift_mpoly p y)).
 
@@ -237,10 +236,8 @@ Fixpoint inv_fact (n : nat) :=
   | S n' => inject_nat_inv n * inv_fact n'
   end.
 
-(* k! *)
 Fixpoint fact_pos (k : nat) : positive := match k with O => 1%positive | S k' => (Pos.of_nat k * fact_pos k')%positive end.
 
-(* for each coordinate x_i, the iterated Lie derivatives L_f^n x_i, ..., L_f x_i, x_i *)
 Definition taylor_lists {d} (f : (@mpoly A (S d))^(S d)) n :=
   proj1_sig (seq_to_tuple (def := 0) (fun i => taylor_list (poly_lie_deriv f) (poly_comp1 i) n) (S d)).
 
@@ -251,7 +248,6 @@ Proof.
   rewrite (tuple_nth_default _ _ _ 0) by exact Hi. apply T, Hi.
 Qed.
 
-(* the lists of order N from the lists F of order n, without computing those of F again *)
 Definition taylor_lists_from {d} (f : (@mpoly A (S d))^(S d)) n (F : (list (@mpoly A (S d)))^(S d)) N :=
   proj1_sig (seq_to_tuple (def := nil) (fun i =>
     skipn (n - N) (taylor_extend (poly_lie_deriv f) (poly_comp1 i) (N - n) (tuple_nth i F nil))) (S d)).
@@ -264,21 +260,17 @@ Proof.
   replace (n - N)%nat with (N - n + n - N)%nat by lia. apply taylor_list_skipn. lia.
 Qed.
 
-(* the Taylor coefficients q_k(y) / k! of a list q_n, ..., q_0 of polynomials; for
-   l = taylor_list D p n this is solution_coefficients D (eval at y) p n divided by k! *)
 Definition taylor_coeffs {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
   taylor_coeffs_with (fun k c => inv_fact k * c) l y.
 
-(* the Taylor polynomial evaluated at t : A *)
 Definition taylor_value {d} (l : list (@mpoly A (S d))) (y : A^(S d)) (t : A) : A :=
   taylor_value_with mul (fun k c => inv_fact k * c) l y t.
 
-(* max(rho, weighted norm of p shifted to y) *)
 Definition poly_M {d} (rho : A) (p : @mpoly A (S d) ^ (S d)) (y : A^(S d)) := poly_M_with abs rho p y.
 
 End Definitions.
 
-(* polynomial expressions with coefficients in C *)
+(** * Polynomial expressions and initial value problems *)
 Declare Scope poly_scope.
 Delimit Scope poly_scope with poly.
 Inductive PolyExpr {C : Type} : Type :=
@@ -300,12 +292,10 @@ Notation "'vx'" := (PVar 0) (only parsing) : poly_scope.
 Notation "'vy'" := (PVar 1) (only parsing) : poly_scope.
 Notation "'vz'" := (PVar 2) (only parsing) : poly_scope.
 
-(* the problem y' = rhs(y), y(0) = y0 with coefficients and initial value in C *)
 Record APIVP {C : Type} {d : nat} := {
   ivp_rhs : (PolyExpr C)^d;
   ivp_y0 : C^d
 }.
-(* the coefficient type comes from the expected type *)
 Arguments Build_APIVP {C d} & ivp_rhs ivp_y0.
 
 (* the polynomials of an expression, with the coefficients mapped by inj; x - y is

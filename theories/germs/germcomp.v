@@ -1,4 +1,22 @@
-(* Composition of germs; evaluation of germs commutes with +, * and composition. *)
+(*
+   Composition of germs, and evaluation of sums, products, compositions and derivatives
+
+   Definitions:
+     time_germ == a germ in one variable from a bounded univariate series
+     germ_comp == the composition of a germ g with germs y_j in one variable with y_j(0)
+         = 0, bounded by at most half the radius of g
+     time_eval g t == the value of a germ in one variable at a time t, constant outside
+         its domain
+
+   Main results:
+     comp_l1_bounded : the norm of the composition is at most the norm of g
+     comp_eval, germ_eval_comp : (g o y)(t) = g(y_1(t), ..., y_d(t))
+     germ_eval_add, germ_eval_mul : (f + g)(x) = f(x) + g(x) and (f g)(x) = f(x) g(x)
+     germ_partial_tterm : in one variable the partial sums are those of the usual power
+         series
+     germ_eval_derivative_on, germ_eval_derivative : the germ of the derivative
+         evaluates to the derivative
+*)
 From Stdlib Require Import Qminmax ZArith QArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -6,12 +24,7 @@ Require Import tuple algebra archimedean combinatorics powers multiindex hurwitz
 Require Import polyivp normedspace derivative powerseries germ.
 Import ListNotations.
 
-(* Composition of germs.  For a germ g in d variables and univariate series y_1, ..., y_d
-   over a normed algebra E with y_j(0) = 0 and ||y_j||_s <= m, the composition g o y
-   (hurwitzcomp.v) satisfies ||g o y||_s <= ||g||_rho whenever m <= rho, and, if E is
-   complete and m <= rho / 2, evaluating g o y at t with |t| <= s / 2 gives g evaluated at
-   the point (y_1(t), ..., y_d(t)). *)
-(* multi-index facts: coordinates of sums, and removing a unit *)
+(** * The norm of a composition *)
 Lemma mi_coord_add d j (a b : multi_index d) :
   mi_coord d j (mi_add d a b) = (mi_coord d j a + mi_coord d j b)%nat.
 Proof.
@@ -62,7 +75,6 @@ Proof.
   intros Hj E. apply (f_equal degree) in E. rewrite degree_add_unit, degree_idx0 in E by exact Hj. lia.
 Qed.
 
-(* a Hurwitz series is determined by its constant coefficient and its partial derivatives *)
 Lemma hurwitz_ext_pdiff (h k : H[J, K]) : h idx0 == k idx0 ->
   (forall j, (j < d)%nat -> pdiff j h == pdiff j k) -> h == k.
 Proof.
@@ -78,7 +90,6 @@ Proof.
     exact E.
 Qed.
 
-(* the monomial with coefficient c at a *)
 Definition mono (a : J) (c : K) : H[J, K] := fun b => if idx_eq_dec b a then c else 0.
 
 Lemma mono_proper a c c' : c == c' -> mono a c == mono a c'.
@@ -108,7 +119,6 @@ Proof.
   subst b. rewrite idx_coord_add_unit in Hc by (apply Nat.ltb_lt, L). destruct (Nat.eq_dec j j); lia.
 Qed.
 
-(* x_i times a monomial *)
 Lemma var_mul_mono i b c : (i < d)%nat ->
   hurwitz_var i * mono b c == mono (idx_add b (idx_unit i)) (ntimes (S (idx_coord i b)) c).
 Proof.
@@ -119,7 +129,7 @@ Proof.
         destruct (idx_eq_dec idx0 (idx_add b (idx_unit i))) as [E|_];
         [exfalso; exact (idx_add_unit_neq0 i b Hi (eq_sym E))|ring].
   all: intros j Hj; rewrite pdiff_mult.
-  - (* degree 0: b = idx0 *)
+  -
     assert (Hb0 : forall k, idx_coord k b = 0%nat).
     { intros k. unfold idx_coord. assert (to_mi b = mi0 d) as -> by (apply mi_degree0_eq; symmetry; exact Hn).
       apply mi_coord0. }
@@ -164,7 +174,6 @@ Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
-(* |t^n c_n / n!| <= K th^n  for |t| <= th s and ||c||_s <= K *)
 Lemma tterm_bound (c : H[nat, E]) s K th (t : Time) n : (0 <= s)%Q -> (0 <= th)%Q ->
   l1_bounded c s K -> `|t| <= inject_Q (th * s) ->
   `|tterm c t n| <= inject_Q K * inject_Q (qpow th n).
@@ -201,11 +210,9 @@ Proof.
     apply mul_le_compat_pos; [exact K0|]. apply archimedean.Qle. lra.
 Qed.
 
-(* a univariate series bounded at s as a germ *)
 Definition time_germ (c : H[nat, E]) s K (Hs : (0 < s)%Q) (Hb : l1_bounded c s K) : germ (J := nat) (E := E) :=
   {| germ_coeffs := c; germ_radius := s; germ_bound := K; germ_radius_pos := Hs; germ_l1 := Hb |}.
 
-(* in one variable the partial sums of the evaluation are the partial sums of the series *)
 Lemma germ_partial_tterm (g : germ (J := nat) (E := E)) (t : Time) N :
   germ_partial g (time_point t) N == vsum (tterm (germ_coeffs g) t) N.
 Proof.
@@ -217,7 +224,6 @@ Proof.
   apply vscale_proper; [rewrite inv_idx_fact_nat, invfact_Q; reflexivity|reflexivity].
 Qed.
 
-(* its series at t, |t| <= th s with th <= 1/2, converges geometrically to its value *)
 Lemma time_germ_geo (c : H[nat, E]) s K Hs Hb th (t : Time) Ht : (0 <= th)%Q -> (th <= Qmake 1 2)%Q ->
   `|t| <= inject_Q (th * s) ->
   geo_series (tterm c t) (inject_Q K) th (germ_eval (time_germ c s K Hs Hb) (time_point t) Ht).
@@ -247,7 +253,6 @@ Add Ring KRingW: (ComRingTheory (A := R)).
 Context {J : Type} `{IndexSet J}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
-(* sums of zeros, and the weighted norm of a monomial *)
 Lemma weighted_sum_zero (f : J -> E) rr L : (forall a, In a L -> f a == 0) -> weighted_sum f rr L == 0.
 Proof.
   induction L as [|a L IH]; intros Z; [reflexivity|]. simpl.
@@ -288,7 +293,6 @@ Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
-(* the indices k with S k in L *)
 Definition preds (L : list nat) : list nat := flat_map (fun n => match n with O => [] | S k => [k] end) L.
 
 Lemma in_preds k L : In k (preds L) <-> In (S k) L.
@@ -320,7 +324,6 @@ Proof.
   apply Qle_lteq; right. field. lra.
 Qed.
 
-(* a series vanishing at 0 is bounded by s times its derivative *)
 Lemma weighted_sum_integral (c : H[nat, E]) s L : (0 <= s)%Q -> c 0%nat == 0 -> NoDup L ->
   weighted_sum c s L <= inject_Q s * weighted_sum (pdiff 0 c) s (preds L).
 Proof.
@@ -347,7 +350,6 @@ Proof.
   rewrite archimedean.Qmult. apply mul_le_compat_pos; [apply inject_Q_nonneg, S0|apply Hc, preds_nodup, HL].
 Qed.
 
-(* the value of a series vanishing at 0 with geometric terms of ratio 1/2 *)
 Lemma geo_value_norm (c : H[nat, E]) K (t : Time) v : c 0%nat == 0 ->
   geo_series (tterm c t) K (Qmake 1 2) v -> `|v| <= K.
 Proof.
@@ -361,7 +363,7 @@ Proof.
 Qed.
 End TimeBounds.
 
-(* monomial values and truncations of series in d variables *)
+(** * Monomials and truncations *)
 Section MonomialValues.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -373,7 +375,6 @@ Context {d : nat}.
 Local Abbreviation P := H[multi_index d, E].
 Add Ring PRing3 : (ComSemiRingTheory (A := P)).
 
-(* monomials x^a y in the algebra E acting on itself *)
 Lemma act_pow_mul_l (x z y : E) k : act_pow x k (mul z y) == mul z (act_pow x k y).
 Proof. rewrite (mulC z y), act_pow_mul. apply mulC. Qed.
 
@@ -416,7 +417,6 @@ Proof.
   rewrite Nat2Z.inj_mul, inject_Z_mult, Qinv_mult_distr. reflexivity.
 Qed.
 
-(* truncations: the sum of the monomials c_a x^a / a! over a in L *)
 Definition trunc (c : P) (L : list (multi_index d)) : P := fold_right (fun a h => mono a (c a) + h) 0 L.
 
 Lemma trunc_at c L b : NoDup L -> trunc c L b == if in_dec (mi_eq_dec d) b L then c b else 0.
@@ -437,7 +437,6 @@ Qed.
 
 Definition low_indices (N : nat) : list (multi_index d) := flat_map (of_degree (J := multi_index d)) (seq 0 N).
 
-(* the part of degree >= N *)
 Definition high_part (c : P) (N : nat) : P := fun b => if Nat.ltb (mi_degree d b) N then 0 else c b.
 
 Lemma in_low_indices N b : In b (low_indices N) <-> (mi_degree d b < N)%nat.
@@ -465,7 +464,6 @@ Proof.
   change (/ 2)%Q with (Qmake 1 2). ring.
 Qed.
 
-(* ||c_{>=N}||_(r/2) <= 2^-N ||c||_r *)
 Lemma high_part_l1 (c : P) rr Mc N : (0 <= rr)%Q -> l1_bounded c rr Mc ->
   l1_bounded (high_part c N) (rr / 2) (Mc * qpow (Qmake 1 2) N).
 Proof.
@@ -500,7 +498,6 @@ Proof.
 Qed.
 End MonomialValues.
 
-(* the weighted norm of a composition *)
 Section CompositionBound.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -524,7 +521,6 @@ Hypothesis Hy : forall j, (j < d)%nat -> l1_bounded (y j) s m.
 Lemma idx_coord_idx0 i : idx_coord (J := multi_index d) i idx0 = 0%nat.
 Proof. unfold idx_coord, idx0. cbn [to_mi of_mi multi_index_IndexSet idx_dim]. apply mi_coord0. Qed.
 
-(* a constant composes to itself *)
 Lemma hcomp_mono0 e : hcomp (d := d) y (mono idx0 e) == mono (J := nat) 0%nat e.
 Proof.
   intros [|n].
@@ -552,7 +548,6 @@ Proof.
   field. split; assumption.
 Qed.
 
-(* the composition of a monomial: ||c x^a / a! o y||_s <= |c| m^|a| / a! *)
 Lemma comp_mono_bound a : forall c L, NoDup L ->
   weighted_sum (hcomp (d := d) y (mono a c)) s L <= `|c| * inject_Q (hurwitz_weight m a).
 Proof.
@@ -587,7 +582,6 @@ Proof.
     apply le_refl.
 Qed.
 
-(* ||g o y||_s <= ||g||_rho for m <= rho *)
 Theorem comp_l1_bounded g rho K : (m <= rho)%Q -> l1_bounded g rho K -> l1_bounded (hcomp (d := d) y g) s K.
 Proof.
   intros Hmr Hg L HL.
@@ -595,7 +589,6 @@ Proof.
   assert (HN : forall n, In n L -> (n < N)%nat).
   { intros n Hn. unfold N. pose proof (proj1 (list_max_le L (list_max L)) (le_n _)) as F.
     rewrite Forall_forall in F. specialize (F n Hn). lia. }
-  (* only the coefficients of degree < N matter *)
   assert (Eq : forall n, In n L -> hcomp (d := d) y g n == hcomp (d := d) y (trunc g (low_indices N)) n).
   { intros n Hn. rewrite (hcomp_proper y _ _ (split_coeffs g N) n).
     transitivity (hcomp (d := d) y (trunc g (low_indices N)) n + hcomp (d := d) y (high_part g N) n); [exact (hcomp_add y _ _ n)|].
@@ -621,7 +614,7 @@ Proof.
 Qed.
 End CompositionBound.
 
-(* evaluating a composition: (g o y)(t) = g(y_1(t), ..., y_d(t)) *)
+(** * Evaluation of a composition *)
 Section CompositionEval.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -643,7 +636,6 @@ Hypothesis Hm : (0 <= m)%Q.
 Hypothesis Hy0 : forall j, (j < d)%nat -> y j 0%nat == 0.
 Hypothesis Hy : forall j, (j < d)%nat -> l1_bounded (y j) s m.
 
-(* the time t and the values v_j = y_j(t), given by the series of y_j at t *)
 Variable t : Time.
 Hypothesis Ht : `|t| <= inject_Q (Qmake 1 2 * s).
 Variable v : E^d.
@@ -651,7 +643,6 @@ Hypothesis Hv : forall j, (j < d)%nat -> geo_series (tterm (y j) t) (inject_Q m)
 
 Local Abbreviation comp := (hcomp (d := d) y).
 
-(* the value e v^a / a! of a monomial at v *)
 Definition mval (a : multi_index d) (e : E) : E :=
   vscale (inv_idx_fact a) (act_mono d (fun i => tuple_nth i v vzero) a e).
 
@@ -694,7 +685,6 @@ Proof.
     exact (taylor_conv_add comp t _ _ _ _ (comp_conv_mono a (c a)) IH).
 Qed.
 
-(* the series of g o y at t converges to g(v) *)
 Theorem comp_eval (g : germ (J := multi_index d) (E := E)) (Hx : in_half_radius g v) :
   (m <= germ_radius g / 2)%Q -> vconverges_to (vsum (tterm (comp (germ_coeffs g)) t)) (germ_eval g v Hx).
 Proof.
@@ -710,25 +700,21 @@ Proof.
   assert (Kq0 : (0 <= Kq)%Q) by (unfold Kq; apply Qmult_le_0_compat; lra).
   destruct (geo_small Kq h (eps / 2) Kq0 H0 H1 ltac:(apply Qlt_shift_div_l; [reflexivity|lra])) as [N HN].
   specialize (HN N (le_n N)).
-  (* the truncation converges to the partial sum of degree < N *)
   destruct (comp_conv_trunc c (low_indices N)) as [Kp [qp Gp]].
   destruct (geo_converges _ _ _ _ Gp (eps / 2) ltac:(apply Qlt_shift_div_l; [reflexivity|lra])) as [K0 HK].
   exists K0. intros K HK0. specialize (HK K HK0).
   set (Pt := vsum_list (fun a => mval a (c a)) (low_indices N)) in *.
   assert (EP : Pt == germ_partial g v N).
   { unfold Pt, germ_partial, germ_block, low_indices. rewrite vsum_list_flat_map. reflexivity. }
-  (* split into truncation and high part *)
   assert (Split : vsum (tterm (comp c) t) K
                   == vadd (vsum (tterm (comp (trunc c (low_indices N))) t) K) (vsum (tterm (comp (high_part c N)) t) K)).
   { rewrite <- vsum_vadd. apply vsum_ext. intros n _. rewrite <- tterm_add. apply tterm_proper.
     rewrite <- hom_add. apply hom_proper, split_coeffs. }
   rewrite Split.
-  (* the high part is small *)
   assert (Hr : l1_bounded (high_part c N) (rho / 2) (Mg * qpow h N)) by (apply high_part_l1; [lra|exact Hc]).
   assert (Ht' : l1_bounded (comp (high_part c N)) s (Mg * qpow h N)).
   { apply (comp_l1_bounded y s m Hs Hm Hy0 Hy (high_part c N) (rho / 2)); [exact Hg|exact Hr]. }
   pose proof (vsum_tterm_bound _ s _ h t K Hs H0 H1 Ht' Ht) as Bt.
-  (* the evaluation error *)
   pose proof (germ_eval_spec g v Hx N) as Ev. rewrite <- EP in Ev. fold Mg in Ev.
   set (w := germ_eval g v Hx) in *.
   set (A := vsum (tterm (comp (trunc c (low_indices N))) t) K) in *.
@@ -755,18 +741,12 @@ Proof.
 Qed.
 End CompositionEval.
 
-(* Evaluation of germs commutes with addition, multiplication and composition.
-   Germs over a complete normed algebra E are evaluated at points x : K^d, where E is a
-   normed module over the normed algebra K with k (x y) = (k x) y (AlgebraModule).  The block of degree n of g at x is
-   the n-th term at time 1 of the composition of g with the linear series a_i s, where
-   a_i = x_i 1 (germ_block_hcomp).  Since composition is a semiring homomorphism, the
-   series of sums and products of germs are sums and Cauchy products of series, which
-   gives (f + g)(x) = f(x) + g(x) and (f g)(x) = f(x) g(x).  For univariate inner germs
-   y_j with y_j(0) = 0, the composition evaluates as (g o y)(t) = g(y_1(t), ..., y_d(t)). *)
+(** * Evaluation of sums, products and compositions of germs *)
+(* The block of degree n of g at x is the n-th term at time 1 of the composition of g
+   with the linear series a_i s, a_i = x_i 1; composition is a homomorphism. *)
 
 Local Open Scope algebra_scope.
 
-(* composition with linear inner series a_i s *)
 Section LinearComposition.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -780,7 +760,6 @@ Local Abbreviation T := H[nat, E].
 Add Ring PRingL : (ComSemiRingTheory (A := P)).
 Add Ring TRingL : (ComSemiRingTheory (A := T)).
 
-(* the series c s *)
 Definition lin (c : E) : T := fun n => match n with 1%nat => c | _ => 0 end.
 
 Lemma binomial_1 n : binomial n 1 = n.
@@ -805,7 +784,6 @@ Qed.
 Variable a : nat -> E.
 Local Abbreviation y := (fun i => lin (a i)).
 
-(* the value e a^b / b! of a monomial at a, a acting by multiplication *)
 Definition lin_mval (b : multi_index d) (e : E) : E := vscale (inv_idx_fact b) (act_mono d a b e).
 
 Lemma invfact_ntimes_S n : ![Datatypes.S n] * ntimes (Datatypes.S n) (1 : R) == ![n].
@@ -814,7 +792,6 @@ Proof.
   rewrite !ntimes_spec. ring.
 Qed.
 
-(* the n-th coefficient of e x^b / b! o y, divided by n!, is e a^b / b! if n = |b| *)
 Lemma hcomp_lin_mono b : forall e n,
   vscale ![n] (hcomp y (mono b e) n) == if Nat.eqb n (mi_degree d b) then lin_mval b e else vzero.
 Proof.
@@ -863,7 +840,6 @@ Proof.
   rewrite alg_add, vscale_addr, IH. reflexivity.
 Qed.
 
-(* the n-th coefficient of g o y, divided by n!, is the block of degree n of g at a *)
 Lemma hcomp_lin_coeff (g : P) n :
   vscale ![n] (hcomp y g n) == vsum_list (fun b => lin_mval b (g b)) (of_degree (J := multi_index d) n).
 Proof.
@@ -899,7 +875,6 @@ Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Context `{K_act : !NormedModule (CR := CR) K E} `{!AlgebraModule K E}.
 Add Ring ERingO : (ComSemiRingTheory (A := E)).
 
-(* limits are unique *)
 Lemma vconverges_unique (u : nat -> E) v w : vconverges_to u v -> vconverges_to u w -> v == w.
 Proof.
   intros Hv Hw. apply vsub_eq. apply le_closed. intros eps He.
@@ -920,7 +895,6 @@ Proof.
   intros Cv Cw. apply (vconverges_unique (vsum (tterm (tau g) t))); apply taylor_conv_converges; assumption.
 Qed.
 
-(* M 2^-N becomes small *)
 Lemma inv2_small (M eps : Q) : (0 <= M)%Q -> (0 < eps)%Q ->
   exists N0, forall N, (N0 <= N)%nat -> npow inv2 N * inject_Q M <= (inject_Q eps : R).
 Proof.
@@ -934,7 +908,6 @@ Proof.
   assert (AK : (0 <= a * M)%Q) by (apply Qmult_le_0_compat; assumption). nra.
 Qed.
 
-(* the partial sums of a germ converge to its value *)
 Lemma germ_partial_converges {J : Type} `{IndexSet J} (g : germ (J := J) (E := E)) (x : K ^ idx_dim) Hx :
   vconverges_to (germ_partial g x) (germ_eval g x Hx).
 Proof.
@@ -942,7 +915,6 @@ Proof.
   exists N0. intros N HN'. apply (le_trans _ _ _ (germ_eval_spec g x Hx N)). apply HN, HN'.
 Qed.
 
-(* the value of a univariate germ depends only on the time, not on the proof of the bound *)
 Lemma germ_eval_time_proper (g : germ (J := nat) (E := E)) (t1 t2 : K) H1 H2 :
   t1 == t2 -> germ_eval g (time_point t1) H1 == germ_eval g (time_point t2) H2.
 Proof.
@@ -954,7 +926,6 @@ Proof.
     rewrite <- germ_partial_tterm. apply HN, HN'.
 Qed.
 
-(* the action of x is multiplication by the coordinates a_i = x_i 1 *)
 Lemma act_pow_alg (k : K) n x : act_pow k n x == act_pow (NormedModule0 := algebra_module) (act k 1) n x.
 Proof.
   induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH, (act_mul_one k). reflexivity.
@@ -973,14 +944,12 @@ Local Abbreviation G := (germ (J := multi_index d) (E := E)).
 Definition coord_values (x : K ^ d) (i : nat) : E := act (tuple_nth i x vzero) 1.
 Local Abbreviation lin_comp x := (hcomp (fun i => lin (coord_values x i))).
 
-(* the block of degree n of g at x is the n-th term at time 1 of g o (a s) *)
 Lemma germ_block_hcomp (g : G) x n : germ_block g x n == vscale ![n] (lin_comp x (germ_coeffs g) n).
 Proof.
   rewrite (hcomp_lin_coeff (coord_values x)). unfold germ_block. apply vsum_list_ext_in. intros b _.
   unfold germ_term, lin_mval. cbn [to_mi multi_index_IndexSet idx_dim]. rewrite act_mono_alg. reflexivity.
 Qed.
 
-(* the value of g at x is the value at time 1 of g o (a s) *)
 Theorem germ_eval_conv (g : G) x Hx : taylor_conv (lin_comp x) (1 : R) (germ_coeffs g) (germ_eval g x Hx).
 Proof.
   pose proof (germ_bound_nonneg g) as M0.
@@ -998,7 +967,6 @@ Proof.
     unfold vsum. rewrite (vsum_list_ext_in _ (germ_block g x)) by (intros; apply Tm). apply HN, HN'.
 Qed.
 
-(* evaluation commutes with addition *)
 Theorem germ_eval_add (f g : G) (x : K ^ d) Hf Hg Hfg :
   germ_eval (germ_add f g) x Hfg == vadd (germ_eval f x Hf) (germ_eval g x Hg).
 Proof.
@@ -1009,7 +977,6 @@ Proof.
   - apply taylor_conv_add; (apply germ_eval_conv || apply hcomp_hom).
 Qed.
 
-(* evaluation commutes with multiplication *)
 Theorem germ_eval_mul (f g : G) (x : K ^ d) Hf Hg Hfg :
   germ_eval (germ_mul f g) x Hfg == mul (germ_eval f x Hf) (germ_eval g x Hg).
 Proof.
@@ -1019,7 +986,6 @@ Proof.
 Qed.
 End EvalOps.
 
-(* composition of germs: g o y for univariate germs y_j with y_j(0) = 0 *)
 Section CompositionOps.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -1029,7 +995,6 @@ Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 Context {d : nat}.
 
-(* the inner series y_j are bounded by m on radius s, and m is at most half the radius of g *)
 Variables (g : germ (J := multi_index d) (E := E)) (y : nat -> H[nat, E]) (s m : Q).
 Hypothesis Hs : (0 < s)%Q.
 Hypothesis Hm : (0 <= m)%Q.
@@ -1049,7 +1014,6 @@ Definition germ_comp : germ (J := nat) (E := E) :=
     (comp_l1_bounded y s m (Qlt_le_weak _ _ Hs) Hm Hy0 Hy (germ_coeffs g) (germ_radius g) (germ_bound g)
        half_le_radius (germ_l1 g)).
 
-(* evaluation commutes with composition: (g o y)(t) = g(y_1(t), ..., y_d(t)) *)
 Theorem germ_eval_comp (t : Time) Ht (v : E ^ d) Hv :
   (forall j (Hj : (j < d)%nat) Hyt, tuple_nth j v vzero == germ_eval (time_germ (y j) s m Hs (Hy j Hj)) (time_point t) Hyt) ->
   germ_eval germ_comp (time_point t) Ht == germ_eval g v Hv.
@@ -1068,12 +1032,7 @@ Proof.
 Qed.
 End CompositionOps.
 
-(* Evaluation commutes with the derivative.  If f' is a germ of D f whose radius s is at most
-   the radius of f, then every function F with F(t) = f(t) for |t| <= s/2 has the derivative
-   t |-> f'(t) on the ball |t| <= s/2 of the normed algebra K, for any extension of f'(t)
-   (germ_eval_derivative_on).  Real times act by scalar multiplication; time_eval g is
-   t |-> g(t) for |t| <= r / 2, r the radius of g (outside, t is projected onto the ball), and
-   germ_eval_derivative is the case K = R on [-s/2, s/2]. *)
+(** * Evaluation of the derivative *)
 Section EvalDerivative.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -1087,7 +1046,6 @@ Local Abbreviation G := (germ (J := nat) (E := E)).
 Lemma half_radius_nonneg (g : G) : (0 <= germ_radius g / 2)%Q.
 Proof. pose proof (germ_radius_pos g). apply Qle_shift_div_l; lra. Qed.
 
-(* the partial sums of the series at t, as a power series in t *)
 Lemma eval_series (g : G) (t : K) Hx :
   vconverges_to (vps_sum (fun n => vscale ![n] (germ_coeffs g n)) t) (germ_eval g (time_point t) Hx).
 Proof.
@@ -1146,7 +1104,6 @@ Proof.
 Defined.
 End EvalDerivative.
 
-(* real times on an interval *)
 Section RealEvalDerivative.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).

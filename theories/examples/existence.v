@@ -1,9 +1,15 @@
-(* Lower bounds on blow-up times.  If a run of the ball solver reaches T, then the solution
-   exists on [0, T] (trajectory_correct), so its blow-up time is larger than T.  Here this is
-   instantiated for y' = 1 + y^2, y(0) = 0, with solution tan t and blow-up at pi/2, and for
-   y' = t^2 + y^2, y(0) = 0, as the autonomous system x0' = 1, x1' = x0^2 + x1^2, with
-   blow-up at about 2.00315.  The solutions are functions of the ball reals BR.
-   examples/blowup.v proves bounds for concrete T. *)
+(*
+   Lower bounds on blow-up times
+
+   If a run of the solver reaches T, then the solution exists on [0, T]. See
+   examples/blowup.v for concrete T.
+
+   Main results:
+     ric_exists : a solution of y' = 1 + y^2, y(0) = 0 exists on [0, T] if the run
+         reaches T; the solution is tan t
+     blow_exists : the same for y' = t^2 + y^2, y(0) = 0, as the system x0' = 1, x1' =
+         x0^2 + x1^2
+*)
 From Stdlib Require Import ZArith QArith List Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -40,7 +46,6 @@ Proof.
   rewrite mpoly_add_spec, mpoly_mul_spec, const_to_mpoly_eval, !poly_comp1_eval. try rewrite Q1. reflexivity.
 Qed.
 
-(* y' = 1 + y^2, y(0) = 0 has a solution on [0, T] if the run reaches T *)
 Theorem ric_exists (T : Q) k wmax : reaches T (snd (choose_steps ric_data T k wmax)) = true ->
   { y : BR -> BR & ivp_solution (fun y => 1 + y * y) 0 0 (inject_Q T) y }.
 Proof.
@@ -57,8 +62,6 @@ Proof.
   - exact (fst (is_derivative_components _ _ _ _) DX 0%nat ltac:(lia)).
 Qed.
 
-(* x0' = 1, x1' = x0^2 + x1^2, x(0) = (0, 0) has a solution on [0, T] if the run reaches T;
-   x0(t) = t and x1 is the solution of y' = t^2 + y^2, y(0) = 0 *)
 Theorem blow_exists (T : Q) k wmax : reaches T (snd (choose_steps blow_data T k wmax)) = true ->
   { x : BR -> BR^2 & ivp_solution (fun x => t(1; x\_0 * x\_0 + x\_1 * x\_1)) 0 0 (inject_Q T) x }.
 Proof.

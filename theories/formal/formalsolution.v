@@ -1,11 +1,31 @@
-(* The Lie derivative, and formal solutions of ODEs by the Taylor map. *)
+(*
+   Formal solutions of ODEs in differential semirings
+
+   An ODE y' = F(y), y(0) = y0 is given by a differential semiring (R, D) and a
+   homomorphism eps : R -> K; for polynomials D is the Lie derivative and eps the
+   evaluation at y0. A formal solution is a homomorphism from R to univariate Hurwitz
+   series over K that commutes with the derivatives and whose constant term is eps.
+
+   Definitions:
+     lie_deriv F p == the Lie derivative sum_i F_i * pdiff i p
+     SemiRingHom f == f is a homomorphism of semirings
+     formal_solution phi == phi is a formal solution
+     taylor_map p == the series with the coefficients eps (D^n p)
+     taylor_list D p n == the list D^n p, ..., D p, p
+     solution_coefficients D eps p n == eps p, eps (D p), ..., eps (D^n p)
+
+   Main results:
+     lie_deriv_derivation : the Lie derivative is a derivation
+     general_leibniz : D^n (p q) = sum_k C(n, k) D^k p D^(n-k) q
+     taylor_map_formal_solution, formal_solution_unique : the Taylor map is the unique
+         formal solution
+     solution_coefficients_taylor_map : solution_coefficients computes the Taylor map
+*)
 From Stdlib Require Import Psatz Arith List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import tuple algebra multiindex hurwitz.
 
-(* The Lie derivative along y' = F(y): for a vector field F over a partial differential
-   semiring, lie_deriv F p = sum_i F_i * pdiff i p is a derivation.  The polynomial
-   instance is in polyivp.v. *)
+(** * The Lie derivative *)
 Open Scope algebra_scope.
 
 Section LieDerivative.
@@ -27,8 +47,6 @@ Proof.
   - apply sum_zero; intros i _; rewrite pdiff_one; apply mul0.
 Qed.
 
-(* the Lie derivative of the i-th variable v, i.e. pdiff i v = 1 and pdiff j v = 0 for
-   j <> i, is the i-th component of F *)
 Lemma lie_deriv_variable (F : P^d) v i : (i < d)%nat -> pdiff i v == 1 ->
   (forall j, (j < d)%nat -> j <> i -> pdiff j v == 0) -> lie_deriv F v == F\_i.
 Proof.
@@ -38,20 +56,9 @@ Proof.
 Qed.
 End LieDerivative.
 
-(*
-   Formal solutions of ODEs in differential algebra.
-   An ODE  y' = F(y), y(0) = y0  is described algebraically by a
-   differential semiring (R, D) and a semiring homomorphism eps : R -> K
-   (for polynomials: the Lie derivative and evaluation at y0, polyivp.v).  A formal solution is a homomorphism
-   phi : R -> hurwitz nat K into univariate Hurwitz series that commutes
-   with the derivatives (D on R, the shift on series) and whose head is eps.
-   We show that the Taylor map  p |-> (eps (D^n p))_n  is the unique formal
-   solution.  In other words, Hurwitz series over K form the cofree
-   differential semiring over K (Keigher).
-*)
+(** * Formal solutions *)
 Open Scope algebra_scope.
 
-(* Semiring homomorphisms. *)
 Class SemiRingHom {R K : Type} `{SemiRing (A := R)} `{SemiRing (A := K)} (f : R -> K) := {
   hom_proper :: Proper (equiv ==> equiv) f;
   hom_zero : f 0 == 0;
@@ -60,15 +67,12 @@ Class SemiRingHom {R K : Type} `{SemiRing (A := R)} `{SemiRing (A := K)} (f : R 
   hom_mul : forall a b, f (a * b) == f a * f b
 }.
 
-(* Univariate Hurwitz series as the model of time series. *)
 Section TimeSeries.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Add Ring KRing : (ComSemiRingTheory (A := K)).
 
-(* value at time 0 *)
 Definition hhead (a : H[nat, K]) : K := a 0%nat.
 
-(* the derivative of a univariate Hurwitz series drops the first coefficient *)
 Lemma pdiff0_nat (a : H[nat, K]) n : pdiff 0 a n == a (S n).
 Proof.
   change (hurwitz_pdiff 0 a n == a (S n)). unfold hurwitz_pdiff.
@@ -97,7 +101,6 @@ Section GeneralLeibniz.
 Context {R : Type} `{R_semiRing : SemiRing (A := R)}.
 Context (D : R -> R) `{D_derivation : !Derivation D}.
 
-(* D^n (p * q) = sum_k C(n,k) D^k p * D^(n-k) q *)
 Lemma general_leibniz n p q :
   Nat.iter n D (p * q)
   == hurwitz_mul (fun k => Nat.iter k D p) (fun k => Nat.iter k D q) n.
@@ -110,9 +113,6 @@ Proof.
 Qed.
 End GeneralLeibniz.
 
-(* The first coefficients D^n p, ..., D p, p of the Taylor map with eps the identity,
-   highest order first, computed by iteration.  Only a map D is needed, so the solver
-   can compute the list for polynomials over balls. *)
 Section TaylorList.
 Context {X : Type} (D : X -> X).
 
@@ -125,7 +125,6 @@ Fixpoint taylor_list (p : X) (n : nat) : list X :=
 Lemma taylor_list_length p n : length (taylor_list p n) = S n.
 Proof. induction n; simpl; auto. Qed.
 
-(* the list of order n + k from the list l of order n *)
 Fixpoint taylor_extend (p : X) (k : nat) (l : list X) : list X :=
   match k with
   | O => l
@@ -156,8 +155,6 @@ Qed.
 
 End TaylorList.
 
-(* the coefficients eps p, eps (D p), ..., eps (D^n p) of the Taylor map, computed from
-   the list; for any maps D and eps *)
 Definition solution_coefficients {X K} (D : X -> X) (eps : X -> K) (p : X) (n : nat) : list K :=
   rev (map eps (taylor_list D p n)).
 
@@ -171,7 +168,6 @@ Proof.
   rewrite map_nth. f_equal. apply taylor_list_nth; exact Hk.
 Qed.
 
-(* a relation preserved by the maps is preserved by the lists *)
 Lemma taylor_list_rel {X Y} (D : X -> X) (E : Y -> Y) (Rel : X -> Y -> Prop) p q n :
   (forall a b, Rel a b -> Rel (D a) (E b)) -> Rel p q -> Forall2 Rel (taylor_list D p n) (taylor_list E q n).
 Proof.
@@ -185,14 +181,12 @@ Add Ring KRing : (ComSemiRingTheory (A := K)).
 Context (D : R -> R) `{D_derivation : !Derivation D}.
 Context (eps : R -> K) `{eps_hom : !SemiRingHom eps}.
 
-(* phi is a homomorphism of differential semirings with initial value eps *)
 Record formal_solution (phi : R -> H[nat, K]) : Prop := {
   solution_hom : SemiRingHom phi;
   solution_deriv : forall p, phi (D p) == pdiff 0 (phi p);
   solution_head : forall p, hhead (phi p) == eps p
 }.
 
-(* the Taylor coefficients (with factorials) of the solution *)
 Definition taylor_map (p : R) : H[nat, K] := fun n => eps (Nat.iter n D p).
 
 Lemma hom_ntimes k x : eps (ntimes k x) == ntimes k (eps x).
@@ -220,12 +214,10 @@ Proof.
     apply wsum_ext; intros; apply hom_mul.
 Qed.
 
-(* solution_coefficients computes the Taylor map *)
 Lemma solution_coefficients_taylor_map p n k c : (k <= n)%nat ->
   nth k (solution_coefficients D eps p n) c == taylor_map p k.
 Proof. intros Hk. rewrite solution_coefficients_nth by exact Hk. reflexivity. Qed.
 
-(* existence *)
 Theorem taylor_map_formal_solution : formal_solution taylor_map.
 Proof.
   constructor.
@@ -234,7 +226,6 @@ Proof.
   - intros p; reflexivity.
 Qed.
 
-(* uniqueness: only the commutation with D and the head are needed *)
 Theorem formal_solution_unique phi :
   formal_solution phi -> forall p, phi p == taylor_map p.
 Proof.

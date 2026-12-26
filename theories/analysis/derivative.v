@@ -1,17 +1,28 @@
-(* Uniform derivatives, and the projection of the reals onto an interval. *)
+(*
+   Uniform derivatives
+
+   For f : A -> E with a normed algebra A acting on E, f' is the derivative of f on D if
+   for every rational eps > 0 there is a rational delta > 0 with |f y - f x - (y - x) f'
+   x| <= eps |y - x| for all x, y in D with |y - x| <= delta. The function eps |-> delta
+   is part of a derivative.
+
+   Definitions:
+     is_derivative_on D f f' == f' is the derivative of f on D
+     is_derivative f f' a b == the case of real time in [a, b]
+     in_interval a b t == a <= t <= b
+     interval_proj b, sym_proj b == projections of the reals onto [0, b] and [-b, b]
+
+   Main results:
+     is_derivative_bishop : for real functions this is the uniform derivative of Bishop
+         and Bridges
+     is_derivative_on_components, is_derivative_components : derivatives on E^d are
+         componentwise
+*)
 From Stdlib Require Import Qminmax Classes.CRelationClasses QArith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean powers normedspace.
 
-(* Uniform derivatives of functions A -> E on a domain D, for a normed module E over a normed
-   algebra A (is_derivative_on): f' is the derivative of f on D if for every rational eps > 0
-   there is a rational delta > 0 such that for x, y in D with |y - x| <= delta
-     |f y - f x - (y - x) f' x| <= eps |y - x|.
-   The modulus eps |-> delta is part of a derivative, so derivatives are in Type.
-   A = R acting by scalar multiplication on an interval [a, b] gives the usual uniform
-   derivative of Bishop (is_derivative); A = C gives complex differentiability, A acting on
-   itself the differentiability of Lorch. *)
 Section Derivative.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -29,7 +40,6 @@ Proof.
   rewrite <- archimedean.Qplus. apply injectQ_proper. unfold SetoidClass.equiv. simpl. field.
 Qed.
 
-(* |h| <= r puts h in [-r, r] *)
 Lemma abs_interval (h r : R) : abs h <= r -> in_interval (- r) r h.
 Proof.
   intros Hh. split.
@@ -41,7 +51,6 @@ Qed.
 Section Module.
 Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `{!NormedModule A E}.
 
-(* the estimate for one eps and delta *)
 Definition deriv_bound_on (D : A -> Prop) (f f' : A -> E) (eps delta : Q) : Prop :=
   forall x y, D x -> D y -> `|vsub y x| <= inject_Q delta ->
     `|vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))| <= inject_Q eps * `|vsub y x|.
@@ -49,7 +58,6 @@ Definition deriv_bound_on (D : A -> Prop) (f f' : A -> E) (eps delta : Q) : Prop
 Definition is_derivative_on (D : A -> Prop) (f f' : A -> E) : Type :=
   forall eps, Qlt 0%Q eps -> {delta : Q | Qlt 0%Q delta /\ deriv_bound_on D f f' eps delta}.
 
-(* a derivative on D is a derivative on every subset of D *)
 Lemma is_derivative_on_mono (D D' : A -> Prop) (f f' : A -> E) :
   (forall x, D' x -> D x) -> is_derivative_on D f f' -> is_derivative_on D' f f'.
 Proof.
@@ -57,7 +65,6 @@ Proof.
   intros x y X Y. apply B; auto.
 Defined.
 
-(* the difference of two differentiable functions *)
 Lemma deriv_vsub (D : A -> Prop) (f f' g g' : A -> E) : is_derivative_on D f f' -> is_derivative_on D g g' ->
   is_derivative_on D (fun t => vsub (f t) (g t)) (fun t => vsub (f' t) (g' t)).
 Proof.
@@ -77,7 +84,6 @@ Proof.
     with (inject_Q (eps / 2)%Q * `|vsub y x| + inject_Q (eps / 2)%Q * `|vsub y x|) by ring.
   apply le_le_plus_le; auto.
 Qed.
-(* a differentiable function respects equality on D *)
 Lemma deriv_proper_on (D : A -> Prop) (f f' : A -> E) (Df : is_derivative_on D f f') x y :
   D x -> D y -> x == y -> f x == f y.
 Proof.
@@ -92,7 +98,6 @@ Proof.
   rewrite V, vsub_vzero, Z, norm_vzero in S. apply (le_trans _ _ _ S). setoid_replace (inject_Q 1 * 0) with (0 : R) by ring. apply le_refl.
 Qed.
 
-(* the estimate with f' taken at the other point *)
 Lemma deriv_bound_swap_on (D : A -> Prop) (f f' : A -> E) eps delta x y : deriv_bound_on D f f' eps delta ->
   D x -> D y -> `|vsub y x| <= inject_Q delta ->
   `|vsub (vsub (f y) (f x)) (act (vsub y x) (f' y))| <= inject_Q eps * `|vsub y x|.
@@ -101,7 +106,6 @@ Proof.
   rewrite <- norm_vopp, <- vsub_vopp, !vopp_vsub, <- act_vopp_l, vopp_vsub. exact S.
 Qed.
 
-(* reflecting time t |-> -t *)
 Lemma deriv_reflect_on (D : A -> Prop) (g g' : A -> E) : is_derivative_on D g g' ->
   is_derivative_on (fun t => D (vopp t)) (fun t => g (vopp t)) (fun t => vopp (g' (vopp t))).
 Proof.
@@ -112,7 +116,6 @@ Proof.
   rewrite act_vopp_r, <- act_vopp_l. exact S.
 Qed.
 
-(* adding a constant *)
 Lemma is_derivative_on_vadd_const (D : A -> Prop) (c : E) (f f' : A -> E) :
   is_derivative_on D f f' -> is_derivative_on D (fun t => vadd c (f t)) f'.
 Proof.
@@ -120,7 +123,6 @@ Proof.
   intros x y X Y XY. cbv beta. rewrite vsub_vadd, vsub_diag, vadd0_l. apply B; auto.
 Defined.
 
-(* f and f' may be changed on D *)
 Lemma is_derivative_on_ext (D : A -> Prop) (f f' g g' : A -> E) : (forall x, D x -> f x == g x) ->
   (forall x, D x -> f' x == g' x) -> is_derivative_on D f f' -> is_derivative_on D g g'.
 Proof.
@@ -132,14 +134,13 @@ End Module.
 Section General.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-(* real time on an interval, acting by scalar multiplication *)
+(** * Real time on an interval *)
 Definition deriv_bound (f f' : R -> E) (a b : R) (eps delta : Q) : Prop :=
   deriv_bound_on (NormedModule0 := scalar_module) (in_interval a b) f f' eps delta.
 
 Definition is_derivative (f f' : R -> E) (a b : R) : Type :=
   is_derivative_on (NormedModule0 := scalar_module) (in_interval a b) f f'.
 
-(* the estimate written with real operations *)
 Lemma deriv_bound_elim (f f' : R -> E) a b eps delta : deriv_bound f f' a b eps delta ->
   forall x y, in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
     `|vsub (vsub (f y) (f x)) (vscale (y - x) (f' x))| <= inject_Q eps * abs (y - x).
@@ -151,7 +152,6 @@ Lemma deriv_bound_intro (f f' : R -> E) a b eps delta :
   deriv_bound f f' a b eps delta.
 Proof. exact id. Qed.
 
-(* a derivative on [a, b] is a derivative on every subinterval *)
 Lemma is_derivative_restrict (f f' : R -> E) a b a' b' :
   a <= a' -> b' <= b -> is_derivative f f' a b -> is_derivative f f' a' b'.
 Proof.
@@ -160,7 +160,6 @@ Proof.
     solve [apply (le_trans _ _ _ A1); auto|apply (le_trans _ b'); auto].
 Qed.
 
-(* f and f' may be changed on [a, b] *)
 Lemma is_derivative_ext_on (f f' g g' : R -> E) a b : (forall x, in_interval a b x -> f x == g x) ->
   (forall x, in_interval a b x -> f' x == g' x) -> is_derivative f f' a b -> is_derivative g g' a b.
 Proof. exact (is_derivative_on_ext _ f f' g g'). Defined.
@@ -168,19 +167,16 @@ Proof. exact (is_derivative_on_ext _ f f' g g'). Defined.
 Lemma is_derivative_ext (f f' g g' : R -> E) a b : (forall x, f x == g x) -> (forall x, f' x == g' x) ->
   is_derivative f f' a b -> is_derivative g g' a b.
 Proof. intros Ef Ef'. apply is_derivative_ext_on; auto. Qed.
-(* a differentiable function respects equality *)
 Lemma deriv_proper (f f' : R -> E) a b (D : is_derivative f f' a b) x y :
   in_interval a b x -> in_interval a b y -> x == y -> f x == f y.
 Proof. exact (deriv_proper_on _ f f' D x y). Qed.
 
-(* the estimate at (y, x), written with the difference f y - f x *)
 Lemma deriv_bound_swap (f f' : R -> E) a b eps delta x y : deriv_bound f f' a b eps delta ->
   in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
   `|vsub (vsub (f y) (f x)) (vscale (y - x) (f' y))| <= inject_Q eps * abs (y - x).
 Proof. exact (deriv_bound_swap_on _ f f' eps delta x y). Qed.
 End General.
 
-(* for real-valued functions the estimate reads |f y - f x - f' x (y - x)| <= eps |y - x| *)
 Lemma deriv_bound_real (f f' : R -> R) a b eps delta : deriv_bound f f' a b eps delta <->
   forall x y, in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
     abs (f y - f x - f' x * (y - x)) <= inject_Q eps * abs (y - x).
@@ -190,8 +186,6 @@ Proof.
   split; intros B x y X Y XY; [rewrite <- C|rewrite C]; apply B; auto.
 Qed.
 
-(* for f : R -> R, is_derivative is the uniform derivative of Bishop and Bridges:
-   |f y - f x - f' x (y - x)| <= eps |y - x| whenever x, y in [a, b] and |y - x| <= delta(eps) *)
 Definition bishop_derivative (f f' : R -> R) (a b : R) : Type :=
   forall eps, Qlt 0%Q eps -> {delta : Q | Qlt 0%Q delta /\
     forall x y, in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
@@ -205,7 +199,6 @@ Proof.
   - exact (proj2 (deriv_bound_real f f' a b eps d) B).
 Defined.
 
-(* finitely many deltas have a common lower bound *)
 Lemma common_delta (P : nat -> Q -> Prop) d :
   (forall i q q', Qlt 0%Q q' -> QArith_base.Qle q' q -> P i q -> P i q') ->
   (forall i, (i < d)%nat -> {q | Qlt 0%Q q /\ P i q}) ->
@@ -221,7 +214,6 @@ Proof.
     + apply (Mono _ q); auto; [apply Q.min_glb_lt; auto|apply Q.le_min_l|apply HQ; lia].
 Defined.
 
-(* on E^d with the maximum norm, the derivative is componentwise *)
 Section Components.
 Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `{!NormedModule A E}.
 
@@ -259,13 +251,10 @@ Proof. exact (is_derivative_on_components (NormedModule0 := scalar_module) (in_i
 End RealComponents.
 End Derivative.
 
-(* turn a hypothesis deriv_bound into its form with real operations *)
 Ltac real_bound H := let H' := fresh in
   pose proof (deriv_bound_elim _ _ _ _ _ _ H) as H'; clear H; rename H' into H.
 
-(* The projection of a real t onto [0, b] (interval_proj) and onto [-b, b] (sym_proj):
-   total functions that are the identity on the interval, used to extend functions
-   defined on an interval. *)
+(** * Projections onto intervals *)
 
 Section IntervalProjection.
 Context `{CR : ConstructiveReals}.
@@ -277,7 +266,6 @@ Local Open Scope algebra_scope.
 Section Projection.
 Variables (b : R) (b0 : 0 <= b).
 
-(* interval_proj b t = (|t| + b - |t - b|) / 2 lies in [0, b], is t on [0, b], 0 for t <= 0 and b for t >= b *)
 Definition interval_proj t := inv2 * (abs t + b - abs (t - b)).
 
 Lemma sub_nonneg u v : u <= v -> 0 <= v - u.
@@ -290,7 +278,6 @@ Proof.
   - setoid_replace (0 : R) with (b - b) by ring. apply le_plus_compat. auto.
 Qed.
 
-(* interval_proj u = 0 for u <= 0 *)
 Lemma interval_proj_low u : u <= 0 -> interval_proj u == 0.
 Proof.
   intros U. pose proof b0 as B0. unfold interval_proj.
@@ -307,7 +294,6 @@ Proof.
   setoid_replace (u + b - (u - b)) with ((1 + 1) * b) by ring. apply inv2_twice.
 Qed.
 
-(* the projection onto [-b, b]: sym_proj t = (|t + b| - |t - b|) / 2 lies in [-b, b] and is t on [-b, b] *)
 Definition sym_proj t := inv2 * (abs (t + b) - abs (t - b)).
 
 Lemma abs_between u v : - v <= u -> u <= v -> abs u <= v.

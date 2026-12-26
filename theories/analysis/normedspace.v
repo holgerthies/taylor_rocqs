@@ -1,10 +1,37 @@
-(* Maxima of finitely many reals, normed and Banach spaces, normed algebras and modules. *)
+(*
+   Normed spaces, Banach spaces and normed algebras over the constructive reals
+
+   Structures:
+     VectorSpace E, NormedSpace E == (normed) vector spaces over the reals; the norm is
+         written `|x|
+     BanachSpace E == a normed space in which fast Cauchy sequences have limits
+     NormedAlgebra E == a commutative semiring that is a normed space with a
+         submultiplicative norm
+     NormedModule A E == a normed algebra A acting on a normed space E with |a x| <= |a|
+         |x|
+     AlgebraModule A E == a normed algebra E that is a module over A, with a (x y) = (a
+         x) y
+
+   Definitions:
+     vsub x y, vsum f n == difference and finite sums of vectors
+     max_norm x == the maximum norm on E^d
+     act_pow x k y == x^k y, for x acting on y
+
+   Instances:
+     vector_space_R, banach_space_R, normed_algebra_R == the reals with the absolute
+         value
+     vector_space_tuple, banach_space_tuple, normed_algebra_tuple == E^d with the
+         maximum norm
+     scalar_module, algebra_module, tuple_module == the reals acting on E by scalar
+         multiplication, an algebra acting on itself by multiplication, and A acting on
+         E^d componentwise
+*)
 From Stdlib Require Import QArith Arith Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveMinMax Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean.
 
-(* Maxima of finitely many reals, for the maximum norm on E^d. *)
+(** * Maxima of finitely many reals *)
 Section MaxNorm.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -38,8 +65,7 @@ Lemma tuple_nth_list {d A} (x : A^d) i dflt : tuple_nth i x dflt = nth i (proj1_
 Proof. destruct x; reflexivity. Qed.
 End MaxNorm.
 
-(* Normed vector spaces and Banach spaces over the reals; E^d with componentwise
-   operations, the maximum norm and componentwise limits as an instance, and R. *)
+(** * Normed spaces *)
 
 Section NormedSpace.
 Context `{CR : ConstructiveReals}.
@@ -76,13 +102,11 @@ Class NormedSpace (E : Type) `{E_vs : VectorSpace E} := {
   norm_triangle x y : norm (vadd x y) <= norm x + norm y
 }.
 
-(* a sequence whose neighbours are 2^-(n+1) close has a limit, given as data *)
 Local Notation "`| x |" := (norm x) (at level 0, x at level 99).
 
 Section NormFacts.
 Context {E : Type} `{NormedSpace E}.
 
-(* the class has no nonnegativity axiom for the norm; it follows from the others *)
 Lemma vscale_zero (x : E) : vscale 0 x == vzero.
 Proof.
   assert (Hd : vscale 0 x == vadd (vscale 0 x) (vscale 0 x))
@@ -115,12 +139,10 @@ Proof.
   assert (H2 : 0 <= `|x| + `|x|).
   { rewrite <- norm_vzero, <- (vaddI x); eapply le_trans; [apply norm_triangle|].
     rewrite Hn; apply le_refl. }
-  (* 0 <= |x| + |x| excludes |x| < 0 *)
   intro Hlt; apply H2; eapply CRlt_trans; [apply CRplus_lt_compat_l, Hlt|].
   eapply CRle_lt_trans; [apply CRplus_0_r|exact Hlt].
 Qed.
 
-(* finite sums in E *)
 Fixpoint vsum_list {I} (f : I -> E) (l : list I) : E :=
   match l with nil => vzero | cons i l => vadd (f i) (vsum_list f l) end.
 
@@ -143,7 +165,6 @@ Proof.
   induction l as [|i l IH]; simpl; [rewrite norm_vzero; apply le_refl|].
   apply (le_trans _ _ _ (norm_triangle _ _)), le_le_plus_le; [apply le_refl|exact IH].
 Qed.
-(* vector identities *)
 #[global] Instance vsub_proper : Proper (equiv ==> equiv ==> equiv) (vsub (E := E)).
 Proof. intros u u' Eu w w' Ew; unfold vsub; rewrite Eu, Ew; reflexivity. Qed.
 
@@ -193,7 +214,6 @@ Proof. rewrite !vopp_scale, vscale_addr; reflexivity. Qed.
 Lemma vscale_vopp a (u : E) : vscale a (vopp u) == vopp (vscale a u).
 Proof. rewrite !vopp_scale, <- !vscale_mul; apply vscale_proper; [ring|reflexivity]. Qed.
 
-(* (u1 + u2) - (w1 + w2) = (u1 - w1) + (u2 - w2) *)
 Lemma vsub_vadd (u1 u2 w1 w2 : E) : vsub (vadd u1 u2) (vadd w1 w2) == vadd (vsub u1 w1) (vsub u2 w2).
 Proof.
   unfold vsub; rewrite vopp_vadd, !vaddA; apply vadd_proper; [reflexivity|].
@@ -229,15 +249,12 @@ Proof. unfold vsub; rewrite vopp_vadd, vopp_vopp, vaddC; reflexivity. Qed.
 Lemma norm_vsub_sym (u w : E) : `|vsub u w| == `|vsub w u|.
 Proof. rewrite <- (norm_vopp (vsub w u)). apply norm_proper. symmetry. apply vopp_vsub. Qed.
 
-(* splitting off approximations A', B', C' of A, B, C in A - B - h C *)
-(* two vectors whose distance is at most every eps > 0 are equal *)
 Lemma vsub_eq (u w : E) : `|vsub u w| <= 0 -> u == w.
 Proof.
   intros Z. assert (N0 : `|vsub u w| == 0) by (apply le_anti_sym; [exact Z|apply norm_nonneg]).
   rewrite (vadd_vsub u w), (norm_zero _ N0); apply vadd0_l.
 Qed.
 
-(* finite sums over 0, ..., N - 1 *)
 Definition vsum (f : nat -> E) N : E := vsum_list f (seq 0 N).
 
 Lemma vsum_ext (f g : nat -> E) N : (forall n, (n < N)%nat -> f n == g n) -> vsum f N == vsum g N.
@@ -297,7 +314,6 @@ Class BanachSpace (E : Type) `{E_normed : NormedSpace E} := {
     { x : E | forall n, `|vsub x (xn n)| <= npow inv2 n }
 }.
 
-(* E^d with componentwise operations *)
 Section TupleSpace.
 Context {E : Type} `{E_vs : VectorSpace E}.
 
@@ -343,7 +359,6 @@ Lemma vsub_nth {d} (x y : E^d) i : (i < d)%nat -> tuple_nth i (vsub x y) vzero =
 Proof. intros Hi. unfold vsub at 1. rewrite vadd_nth, vopp_nth by exact Hi. reflexivity. Qed.
 End TupleSpace.
 
-(* the maximum norm max_i |x_i| on E^d *)
 Section MaxNorm.
 Context {E : Type} `{E_normed : NormedSpace E}.
 
@@ -417,7 +432,6 @@ Proof.
   apply (le_trans _ _ _ (norm_le_max_norm _ i Hi)). apply F.
 Qed.
 
-(* the limit is taken componentwise *)
 #[global] Instance banach_space_tuple `{!BanachSpace E} d : BanachSpace (E^d).
 Proof.
   constructor. intros xn F.
@@ -436,7 +450,6 @@ End NormedSpace.
 
 Notation "`| x |" := (norm x) (at level 0, x at level 99, format "`| x |").
 
-(* the reals themselves, with norm abs; limits from has_limit (archimedean.v) *)
 Section RealNormedSpace.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -461,10 +474,7 @@ Defined.
 Proof. constructor; intros xn F; exact (has_limit xn F). Defined.
 End RealNormedSpace.
 
-(* Commutative normed algebras: a commutative semiring and a normed space over the reals
-   with the same addition and zero, a bilinear multiplication and a submultiplicative norm.
-   Instances: R, and E^d for a normed algebra E with the componentwise product and the
-   maximum norm. *)
+(** * Normed algebras *)
 
 Section NormedAlgebra.
 Context `{CR : ConstructiveReals}.
@@ -485,7 +495,6 @@ Class NormedAlgebra (E : Type) `{E_setoid : Setoid E} `{E_rawRing : @RawRing E E
 Section AlgebraFacts.
 Context {E : Type} `{NormedAlgebra E}.
 
-(* n x = (n 1) x: the semiring's multiples are scalar multiples *)
 Lemma ntimes_vscale n (x : E) : ntimes n x == vscale (ntimes n 1) x.
 Proof.
   induction n as [|n IH]; simpl.
@@ -512,7 +521,6 @@ Proof.
 Qed.
 End AlgebraFacts.
 
-(* R with the absolute value *)
 #[global] Instance normed_algebra_R : NormedAlgebra R.
 Proof.
   constructor; intros; try reflexivity.
@@ -520,7 +528,6 @@ Proof.
   - simpl. rewrite abs_mult. apply le_refl.
 Defined.
 
-(* E^d with the componentwise product and the maximum norm *)
 #[global] Instance normed_algebra_tuple {E : Type} `{NormedAlgebra E} d : NormedAlgebra (E^d).
 Proof.
   constructor; intros.
@@ -543,10 +550,7 @@ Proof.
     apply mul_le_le_compat_pos; try apply norm_nonneg; [exact Nx|exact Ny].
 Defined.
 
-(* Normed modules: a normed algebra A acting on a normed space E bilinearly, associatively
-   and unitally with |a e| <= |a| |e|; with E complete, a Banach A-module.  Instances: R acts
-   on every normed space by scalar multiplication, a normed algebra acts on itself by
-   multiplication. *)
+(** * Normed modules *)
 Class NormedModule (A E : Type) `{A_alg : NormedAlgebra A} `{E_normed : NormedSpace (CR := CR) E} := {
   act : A -> E -> E;
   act_proper :: Proper (equiv ==> equiv ==> equiv) act;
@@ -585,7 +589,6 @@ Proof.
 Defined.
 End AlgebraModule.
 
-(* A acts on E^d componentwise *)
 Section TupleModule.
 Context {A E : Type} `{NormedAlgebra A} `{NormedSpace (CR := CR) E} `{!NormedModule A E}.
 
@@ -651,7 +654,6 @@ Proof.
   induction N as [|N IH]; [apply act_vzero_r|]. rewrite !vsum_S, act_vadd_r, IH. reflexivity.
 Qed.
 
-(* splitting an approximation of a difference quotient *)
 Lemma act_approx (P Q C P' Q' C' : E) h :
   vsub (vsub P Q) (act h C) ==
   vadd (vsub (vsub (vsub P P') (vsub Q Q')) (act h (vsub C C'))) (vsub (vsub P' Q') (act h C')).
@@ -661,7 +663,6 @@ Proof.
   rewrite act_vadd_r, !vsub_vadd; reflexivity.
 Qed.
 
-(* x^k y = x (x ... (x y)) *)
 Fixpoint act_pow (x : A) (k : nat) (y : E) : E :=
   match k with O => y | S k => act x (act_pow x k y) end.
 
@@ -700,7 +701,6 @@ Proof.
 Qed.
 End ModuleFacts.
 
-(* real scalars act by scalar multiplication *)
 Lemma act_pow_real {E : Type} `{NormedSpace (CR := CR) E} (t : R) n (y : E) :
   act_pow (NormedModule0 := scalar_module) t n y == vscale (npow t n) y.
 Proof.
@@ -709,8 +709,6 @@ Proof.
   rewrite IH, vscale_mul; reflexivity.
 Qed.
 
-(* a module over A that is an algebra, with a (x y) = (a x) y.  Then a x = (a 1) x, so the
-   actions of several elements commute. *)
 Class AlgebraModule (A E : Type) `{A_alg : NormedAlgebra A} `{E_alg : NormedAlgebra E}
   `{A_mod : !NormedModule A E} := {
   act_mul_r (a : A) (x y : E) : act a (mul x y) == mul (act a x) y

@@ -1,13 +1,29 @@
-(* The solver for real problems with rational coefficients, and the points of a trajectory. *)
+(*
+   The solver for real problems with rational coefficients
+
+   The points of the computed trajectory are real numbers (BReal). Their balls come from
+   runs of the solver at increasing precision.
+
+   Definitions:
+     Qr == rationals in lowest terms, the type of the coefficients
+     trajectory D T k wmax == the times and points after each step, until time T, with
+         at most k steps and precision at most wmax
+     endpoint D T k wmax == only the last time and point
+     reaches T ss == the steps ss reach T; can be checked by vm_compute
+     point D wp ss i == component i of the point after the steps ss
+     z == the exact solution after the steps ss, over the ball reals
+
+   Main results:
+     point_spec : point is the exact solution after the steps
+     reaches_spec : if reaches T ss is true, then the steps reach T
+*)
 From Stdlib Require Import ZArith QArith Qround Qabs Qminmax Qpower List Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import ConstructiveCauchyReals ConstructiveCauchyAbs ConstructiveRcomplete ConstructiveMinMax Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean polynomial polyivp transfer ball.
 Require Import breal ballstep ballsolver.
 
-(* Rationals kept in lowest terms, so that coefficients computed from them stay small.
-   They are the coefficient type of the real solver; a rational q is read as the
-   coefficient or initial value Qred q. *)
+(** * Rational coefficients in lowest terms *)
 Record Qr := mkQr { qr : Q }.
 #[global] Instance Qr_setoid : Setoid Qr.
 Proof. exists (@eq Qr). split; auto. intros a b c -> ->; auto. Defined.
@@ -27,25 +43,11 @@ Coercion toQr : Q >-> Qr.
 Definition QrConst (q : Q) : PolyExpr Qr := PConst (toQr q).
 Coercion QrConst : Q >-> PolyExpr.
 
-(* rationals in tuples t(q; ...) of expected type Qr^n are read as Qr *)
 Arguments tuple_cons {A n} & x t.
 
-(* Trajectories of polynomial IVPs as constructive reals.
-
-   This is the real instance of the generic ball solver (ballsolver.v): coefficients are
-   rationals in lowest terms (Qr), values are BReals and balls are real balls.
-   The derivative polynomials are computed once over Qr.
-   Mapped to balls, they enclose the derivative polynomials over any archimedean
-   field (enclosure_data), so by run_sound (ballstep.v) every ball run encloses the
-   framework trajectory exact_run.  A point of the trajectory is a BReal (breal.v)
-   whose ball k is the ball of a run at a precision w >= k, rounded to precision k,
-   or, if no run gives a small enough ball, a ball of the framework value itself.
-   Either way the framework value lies in the ball, so the value of the point is the
-   framework value without any assumption on the ball computation (point_spec). *)
+(** * Trajectories *)
 Import ListNotations.
 
-(* the real instance of the ball solver (ballsolver.v): coefficients Qr, values in the
-   reals, real balls *)
 #[global] Instance real_coeff_val `{CR : ConstructiveReals} : CoeffVal Qr (CRcarrier CR) := fun c => inject_Q (qr c).
 #[global] Instance real_coeff_ball : CoeffBall Qr ball := fun w c n => of_Q w (qr c * (1 # n))%Q.
 
@@ -67,7 +69,6 @@ Proof.
 Qed.
 End RealCoeffs.
 
-(* balls of ball reals at precision w *)
 #[global] Instance real_approx : BallApprox BR ball := fun w x => bs x (Z.to_nat w).
 
 #[global] Instance real_approx_sound : ApproxSound (CR := BRealConstructive) (E := BR) (Bt := ball).
@@ -76,7 +77,6 @@ Proof.
   pose proof (contains_toC x (Z.to_nat w)) as C. rewrite Z2Nat.id in C; auto.
 Qed.
 
-(* the rational initial value of the IVP *)
 Definition rational_start {d} (ivp : APIVP (C := Qr) (d := S d)) : BR^(S d) := tuple_map c_val ivp.(ivp_y0).
 
 Section Runs.
@@ -108,10 +108,8 @@ Section Point.
 Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data (E := BR) ivp Nmax) (wp : nat) (ss : list Z).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 
-(* the framework runs over the ball reals BR *)
 Definition pA : (@mpoly BR (S d))^(S d) := pE (E := BR) d ivp.(ivp_rhs).
 
-(* for a rational start, start D is the initial value of the IVP *)
 Lemma start_rational : start D = rational_start ivp ->
   forall i, (i < S d)%nat -> tuple_nth i (start D) 0 == inject_Q (qr (tuple_nth i ivp.(ivp_y0) (mkQr 0))).
 Proof.
@@ -122,8 +120,6 @@ Qed.
 
 Lemma wp0 : (0 <= Z.of_nat wp)%Z. Proof. lia. Qed.
 
-(* the framework trajectory after the steps ss; if the run at precision wp succeeds, the
-   steps are inside the domain of the framework solution *)
 Definition z : BR^(S d) :=
   exact_run (CR := BRealConstructive) d pA (Z.of_nat wp) (ball_rhs (Z.of_nat wp) d ivp.(ivp_rhs)) (ball_Fis (Z.of_nat wp) d (Fis_at D Nmax))
     (const_order (order Nmax (Z.of_nat wp)) ss) (start D) (ball_y0 D (Z.of_nat wp)).
@@ -191,39 +187,31 @@ Proof.
   destruct o as [rc|]; [|reflexivity]. apply (proj2 (req_iff _ _)). change (beq (point_at i Hi (Some rc) E) (zi i)). apply (proj2 (beq_toC _ _)). apply toC_contains. apply point_ball_in; auto. rewrite E. discriminate.
 Qed.
 
-(* component i of the trajectory after the steps ss *)
 Definition point (i : nat) : BReal :=
   match lt_dec i (S d) with
   | left Hi => point_at i Hi _ eq_refl
   | right _ => zi i
   end.
 
-(* the point is the framework solution after the steps ss *)
 Lemma point_spec i : (point i : BR) == zi i.
 Proof.
   unfold point. destruct (lt_dec i (S d)) as [Hi|]; [apply point_at_spec|reflexivity].
 Qed.
 End Point.
 
-(* the times and the components after 0, 1, ..., all of the steps ss, which run at
-   precision wp *)
 Definition points {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) wp (ss : list Z)
   : list (Q * list BReal) :=
   map (fun n => let ss' := firstn n ss in (time ss', map (point D wp ss') (List.seq 0 (S d))))
       (List.seq 0 (S (length ss))).
 
-(* the trajectory until time T, with at most k steps and precision at most wmax *)
 Definition trajectory {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) (k : nat) (wmax : Z)
   : list (Q * list BReal) :=
   let '(w, ss) := choose_steps D T k wmax in points D (Z.to_nat w) ss.
 
-(* only the last point *)
 Definition endpoint {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) (k : nat) (wmax : Z)
   : Q * list BReal :=
   let '(w, ss) := choose_steps D T k wmax in (time ss, map (point D (Z.to_nat w) ss) (List.seq 0 (S d))).
 
-(* a run reaches time T: it takes a step, and its steps add up to at least T.  Checked by
-   vm_compute as reaches T (snd (choose_steps D T k wmax)) = true, which runs choose_steps once *)
 Definition reaches (T : Q) (ss : list Z) : bool := (Nat.ltb 0 (length ss) && Qle_bool T (time ss))%bool.
 
 Lemma reaches_spec T ss : reaches T ss = true -> (0 < length ss)%nat /\ (T <= time ss)%Q.

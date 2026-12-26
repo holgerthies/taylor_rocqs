@@ -1,14 +1,23 @@
-(* The solution of one step at any time, and one solution for a whole run. *)
+(*
+   The solution along a sequence of steps
+
+   Definitions:
+     step_solution t0 y0 == the solution of one step from (t0, y0), as a function of
+         time
+     run_end m k s == the time after m steps, starting with step k at time s
+     run_curve m k s == the solution of these steps, glued together
+
+   Main results:
+     run_curve_ode, run_curve_deriv : run_curve solves the ODE on the whole interval
+     run_curve_points : and passes through the points of the run
+*)
 From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean powers polynomial normedspace derivative.
 Require Import powerseries odesolution polystep.
 
-(* The solution of one step from (t_k, y_k):  step_solution t_k y_k s = y_k + sol(s - t_k)
-   (polystep.v), a function from real time to E^(d+1) for a complete normed algebra E.  It starts at y_k and solves the ODE on
-   [t_k - r_k, t_k + r_k],
-   r_k = rad p y_k k (polystep.v) for the weight exponent k of the step. *)
+(** * One step *)
 Section Trajectory.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -16,7 +25,6 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-(* a derivative on [-r, r], shifted to [a - r, a + r] *)
 Lemma is_derivative_shift {V} `{NormedSpace (CR := CR) V} (g g' : R -> V) a r : is_derivative g g' (- r) r ->
   is_derivative (fun s => g (s - a)) (fun s => g' (s - a)) (a - r) (a + r).
 Proof.
@@ -37,11 +45,9 @@ Proof.
   apply le_plus_compat. auto.
 Qed.
 
-(* the state space: a complete normed algebra E *)
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
-(* the solution of the step from (t0, y0) *)
 Definition step_solution kw t0 y0 s : E^(S d) := Ysol d p y0 (qpow 2 kw) (s - t0).
 
 Lemma step_solution_start kw t0 y0 : step_solution kw t0 y0 t0 == y0.
@@ -58,7 +64,6 @@ Lemma step_solution_deriv kw t0 y0 i : (i <= d)%nat ->
              (t0 - rad d p y0 (qpow 2 kw)) (t0 + rad d p y0 (qpow 2 kw)).
 Proof. intros Hi. exact (fst (poly_solution p _ _ _) (step_solution_ode kw t0 y0) i Hi). Qed.
 
-(* on the step itself, [t0, t0 + r] *)
 Lemma step_solution_deriv_step kw t0 y0 i : (i <= d)%nat ->
   is_derivative (fun s => tuple_nth i (step_solution kw t0 y0 s) 0) (fun s => (tuple_nth i p 0).[step_solution kw t0 y0 s])
              t0 (t0 + rad d p y0 (qpow 2 kw)).
@@ -70,9 +75,7 @@ Qed.
 
 End Trajectory.
 
-(* run_curve: one solution for a whole run, given by points pt k and rational step
-   sizes hs k with 0 < h_k <= r(pt k) and pt (k+1) = (step solution from pt k)(h_k);
-   the steps are glued one after the other with ode_glue. *)
+(** * A sequence of steps *)
 
 Section Run.
 Context `{CR : ConstructiveReals}.
@@ -80,12 +83,9 @@ Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing2: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
-(* the state space: a complete normed algebra E *)
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
-(* a rational lower bound of the step size: r = 1 / (4 R) >= 1 / (4 (upper R + 1)),
-   for the weight exponent kw *)
 Definition rad_lower kw y : Q := Qinv (4 * qnat (S (upper (Rb d p y (qpow 2 kw))))).
 
 Lemma rad_lower_pos kw y : Qlt 0 (rad_lower kw y).
@@ -115,7 +115,6 @@ Proof.
     rewrite Einv, mul1. apply le_refl.
 Qed.
 
-(* the run: points pt k, step sizes h k, weight exponents ks k; valid for the steps k < n *)
 Variables (pt : nat -> E^(S d)) (hs : nat -> Q) (ks : nat -> nat) (n : nat).
 Definition h k := inject_Q (hs k).
 Hypothesis hs_pos : forall k, (k < n)%nat -> Qlt 0 (hs k).
@@ -126,7 +125,6 @@ Hypothesis pt_next : forall k i, (k < n)%nat -> (i <= d)%nat ->
 Lemma h_nonneg k : (k < n)%nat -> 0 <= h k.
 Proof. intros K. apply inject_Q_nonneg, Qlt_le_weak, hs_pos, K. Qed.
 
-(* the times of the run *)
 Fixpoint run_end m k s := match m with O => s | S m => run_end m (S k) (s + h k) end.
 
 Lemma le_add_h s k : (k < n)%nat -> s <= s + h k.
@@ -141,7 +139,6 @@ Proof.
   rewrite IHa. replace (S k + a)%nat with (k + S a)%nat by lia. reflexivity.
 Qed.
 
-(* the step from (s, pt k) solves the ODE on [s, s + h k] and ends at pt (k + 1) *)
 Lemma step_ode k s : (k < n)%nat -> ode_solution (poly_field p) s (s + h k) (step_solution d p (ks k) s (pt k)).
 Proof.
   intros K. apply poly_solution. intros i Hi.
@@ -156,7 +153,6 @@ Proof.
   rewrite (sol_proper d p (pt k) (qpow 2 (ks k)) (s + h k - s) (h k)) by ring. reflexivity.
 Qed.
 
-(* the run of m steps from step k at time s: the steps glued one after the other *)
 Fixpoint run_curve m k s : R -> E^(S d) :=
   match m with
   | O => fun _ => pt k
@@ -164,7 +160,6 @@ Fixpoint run_curve m k s : R -> E^(S d) :=
   | S m' => glue (step_solution d p (ks k) s (pt k)) (run_curve m' (S k) (s + h k)) s (s + h k) (run_end m' (S k) (s + h k))
   end.
 
-(* it solves the ODE on [s, end of the run] and passes through the points of the run *)
 Theorem run_curve_ode m : forall k s, (k + S m <= n)%nat ->
   ode_solution (poly_field p) s (run_end (S m) k s) (run_curve (S m) k s) *
   (forall j, (j <= S m)%nat -> run_curve (S m) k s (run_end j k s) == pt (k + j)).
@@ -217,8 +212,6 @@ Proof.
   - exact (snd (run_curve_ode m 0 t0 ltac:(lia)) k K).
 Qed.
 
-(* the run of n steps from (t0, pt 0): run_curve n 0 t0 passes through all points
-   (run_end k 0 t0, pt k) and solves y' = p(y) on [t0, run_end n 0 t0] *)
 Theorem run_curve_points t0 k : (k <= n)%nat -> run_curve n 0 t0 (run_end k 0 t0) == pt k.
 Proof. apply run_curve_points_le, Nat.le_refl. Qed.
 

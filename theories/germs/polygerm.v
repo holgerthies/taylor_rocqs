@@ -1,4 +1,26 @@
-(* Bounds on the formal solution of an ODE, and polynomials as Hurwitz series and as germs. *)
+(*
+   Bounds for the formal solution of an ODE, and polynomials as germs
+
+   Definitions:
+     derivatives f == the Hurwitz series of the partial derivatives of f at a point
+     mpoly_norm e w q == the weighted l1 norm of a polynomial, the sum of |q_a| w^|a|
+     mpoly_vec_norm w p == the maximum of these norms for a tuple of polynomials
+     poly_solution_comp i == the i-th component of the formal solution of a polynomial
+         problem
+
+   Main results:
+     lie_deriv_l1_bounded, lie_deriv_iter_l1_bounded : bounds for the norm of (iterated)
+         Lie derivatives
+     taylor_coefficient_bound : the n-th Taylor coefficient is bounded by K (n M /
+         rho)^n
+     time_germ_bound : hence the solution is a germ in time with radius 4 rho / (27 M)
+     derivatives_l1 : the norm of the series of a polynomial is at most the norm of the
+         polynomial
+     poly_iter_bound, poly_coeff_rate : the bounds for polynomial right-hand sides
+     taylor_map_poly_comp, polynomial_formal_ivp : the formal solution satisfies y_i' =
+         F_i(y), y_i(0) = y0_i
+     poly_germ_eval : the germ of a polynomial evaluates to the values of the polynomial
+*)
 From Stdlib Require Import Psatz QArith Qpower Qround ZArith List Arith Lia Permutation.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -6,8 +28,7 @@ Require Import tuple algebra archimedean combinatorics powers multiindex hurwitz
 Require Import polynomial polyivp normedspace germ.
 Import ListNotations.
 
-(* Bounds on the formal solution of an ODE in the weighted l1 norm: the Lie derivative,
-   its iterates and the Taylor coefficients, and the solution as a germ. *)
+(** * Bounds on the formal solution *)
 Section FormalBound.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -20,7 +41,6 @@ Context {A : Type} `{NormedAlgebra (CR := CR) A}.
 
 Section Cauchy.
 
-(* the coefficients of D q = sum_i F_i d_i q  (lie_deriv, formalsolution.v) *)
 Lemma lie_deriv_at (F : H[J, A]^idx_dim) (q : H[J, A]) a :
   lie_deriv F q a == asum (fun i => hurwitz_mul (F\_i) (hurwitz_pdiff i q) a) (seq 0 idx_dim).
 Proof.
@@ -28,7 +48,6 @@ Proof.
   induction l as [|i l IH]; simpl; [reflexivity|rewrite <- IH; reflexivity].
 Qed.
 
-(* from (r - r') X <= K follows X <= K / (r - r') *)
 Lemma le_div_Q (X : R) (c K : Q) : (0 < c)%Q -> inject_Q c * X <= inject_Q K -> X <= inject_Q (K / c).
 Proof.
   intros Hc HX.
@@ -43,7 +62,6 @@ Proof.
   exact (mul_le_compat_pos Hi HX).
 Qed.
 
-(* ||D q||_r' <= M ||q||_r / (r - r')  when ||F_i||_r' <= M *)
 Theorem lie_deriv_l1_bounded (F : H[J, A]^idx_dim) q r r' M K :
   (0 <= r')%Q -> (r' < r)%Q -> (0 <= M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) r' M) -> l1_bounded q r K ->
@@ -65,7 +83,6 @@ Proof.
   apply Hq, NoDup_nodup.
 Qed.
 
-(* k steps of size h from radius rho:  ||D_F^k q||_(rho - k h) <= K (M / h)^k *)
 Lemma lie_deriv_iter_l1_bounded (F : H[J, A]^idx_dim) q rho h M K k :
   (0 < h)%Q -> (0 <= M)%Q -> (inject_Z (Z.of_nat k) * h <= rho)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
@@ -92,7 +109,6 @@ Proof.
     + intros i Hi; eapply l1_bounded_radius_le; [| |apply HF, Hi]; rewrite Hr; lra.
 Qed.
 
-(* the n-th Taylor coefficient  (D_F^n q)(0)  is bounded by K (n M / rho)^n *)
 Theorem taylor_coefficient_bound (F : H[J, A]^idx_dim) q rho M K n :
   (0 < rho)%Q -> (0 <= M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
@@ -116,7 +132,6 @@ End Cauchy.
 
 End FormalBound.
 
-(* (m+1)^k (m-k) <= m^(k+1) *)
 Lemma pow_succ_sub_le m k : (k <= m)%nat -> ((m + 1) ^ k * (m - k) <= m ^ (k + 1))%nat.
 Proof.
   induction k as [|k IH]; intros Hk; [simpl; lia|].
@@ -127,7 +142,6 @@ Proof.
   nia.
 Qed.
 
-(* 8 (n+1)^n <= 27 n^n, from 2 (3n+1)^n <= 3 (3n)^n and (3n+3)(3n)^2 <= (3n+1)^3 *)
 Lemma succ_pow_le n : (8 * (n + 1) ^ n <= 27 * n ^ n)%nat.
 Proof.
   destruct n as [|n]; [simpl; lia|].
@@ -153,7 +167,6 @@ Proof.
   apply (Nat.mul_le_mono_pos_l _ _ (3 ^ m)); [exact H3m|]; nia.
 Qed.
 
-(* n^n 8^n <= 27^n n! *)
 Lemma pow_le_fact n : (n ^ n * 8 ^ n <= 27 ^ n * fact n)%nat.
 Proof.
   induction n as [|n IH]; [simpl; lia|].
@@ -164,7 +177,6 @@ Proof.
   apply (Nat.mul_le_mono_l _ _ (S n)) in H2; nia.
 Qed.
 
-(* (n q)^n <= n! (27/8 q)^n *)
 Lemma pow_fact_Q (q : Q) n : (0 <= q)%Q ->
   ((inject_Z (Z.of_nat n) * q) ^ Z.of_nat n
    <= inject_Z (Z.of_nat (fact n)) * ((Qmake 27 8) * q) ^ Z.of_nat n)%Q.
@@ -185,7 +197,6 @@ Local Notation R := (CRcarrier CR).
 Add Ring TRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-(* sum of (1/2)^n over distinct n is at most 2 *)
 Lemma half_pow_sum s N :
   (fold_right (fun n acc => (Qmake 1 2) ^ Z.of_nat n + acc)%Q 0%Q (seq s N)
    == 2 * (Qmake 1 2) ^ Z.of_nat s - 2 * (Qmake 1 2) ^ Z.of_nat (s + N))%Q.
@@ -214,14 +225,12 @@ Qed.
 Context {J : Type} `{IndexSet J}.
 Context {A : Type} `{NormedAlgebra (CR := CR) A}.
 
-(* The Taylor coefficients (D_F^n q)(0) form a time germ of radius 4 rho / (27 M) and bound 2 K. *)
 Theorem time_germ_bound (F : H[J, A]^idx_dim) q rho M K :
   (0 < rho)%Q -> (0 < M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
   l1_bounded (fun n : nat => Nat.iter n (lie_deriv F) q idx0) (4 * rho / (27 * M)) (2 * K).
 Proof.
   intros Hrho HM HF Hq L HL.
-  (* K >= 0, from the empty sum *)
   assert (HK : (0 <= K)%Q).
   { destruct (Qlt_le_dec K 0) as [Hn|Hp]; [|exact Hp].
     exfalso; pose proof (Hq [] (NoDup_nil _)) as H0'; simpl in H0'.
@@ -232,7 +241,6 @@ Proof.
   2: { rewrite <- lsum_mul_l, (archimedean.Qmult 2 K), mulC.
        rewrite (mulC _ (inject_Q K)), (mulC (inject_Q 2)).
        apply mul_le_compat_pos; [rewrite <- Q0; apply archimedean.Qle, HK|apply half_pow_list, HL]. }
-  (* each term: |tau_n| s^n / n! <= K (n M / rho)^n s^n / n! <= K (27 M / (8 rho))^n s^n = K (1/2)^n *)
   apply lsum_le; intros n _; unfold weight_term.
   pose proof (taylor_coefficient_bound F q rho M K n Hrho ltac:(lra) HF Hq) as Hb.
   assert (Hw : 0 <= inject_Q (hurwitz_weight (4 * rho / (27 * M)) n))
@@ -261,12 +269,8 @@ Proof.
 Qed.
 End TimeGerm.
 
-(* An element f of a partial differential ring as the Hurwitz series of its partial
-   derivatives at a point:  derivatives f a = ev (Dx[a] f)  for a semiring homomorphism ev
-   (for polynomials: evaluation at a point).  This map is a ring homomorphism that turns
-   pdiff i into the shift by e_i, so it commutes with lie_deriv. *)
+(** * The series of partial derivatives *)
 
-(* the coefficient of x^k of a polynomial *)
 Section PolynomialCoefficient.
 Context `{RawRing}.
 
@@ -286,7 +290,6 @@ Qed.
 
 End PolynomialCoefficient.
 
-(* Dx[k] respects equality of the multi-index *)
 #[global] Instance derive_helper_proper_full `{PartialDifferentialRing} {d} i :
   Proper (SetoidClass.equiv ==> SetoidClass.equiv ==> SetoidClass.equiv) (derive_rec_helper (d := d) i).
 Proof.
@@ -314,7 +317,6 @@ Proof.
     replace (S i + j)%nat with (i + S j)%nat by lia. apply IHm; lia.
 Qed.
 
-(* multi-indices as the tuples used by Dx[k] *)
 Fixpoint to_tuple (d : nat) : multi_index d -> nat^d :=
   match d return multi_index d -> nat^d with
   | O => fun _ => 0
@@ -408,7 +410,6 @@ Proof.
   cbn [map fold_right]; rewrite derivatives_add, IH; reflexivity.
 Qed.
 
-(* derivatives turns the derivative along y' = F(y) into the one along y' = derivatives o F *)
 Lemma derivatives_lie_deriv (F : P^d) p :
   derivatives (lie_deriv F p) == lie_deriv (tuple_map derivatives F) (derivatives p).
 Proof.
@@ -425,7 +426,6 @@ Proof.
   rewrite derivatives_lie_deriv; unfold lie_deriv at 1 2; apply sum_ext; intros i _.
   rewrite IH; reflexivity.
 Qed.
-(* a Hurwitz series is determined by its constant term and its partial derivatives *)
 Lemma hurwitz_eq_pdiff (f g : H[multi_index d, K]) :
   f idx0 == g idx0 -> (forall i, (i < d)%nat -> hurwitz_pdiff i f == hurwitz_pdiff i g) -> f == g.
 Proof.
@@ -445,7 +445,6 @@ Proof.
 Qed.
 End Derivatives.
 
-(* the derivative Dx[a] p at 0 is a! times the coefficient of x^a (over any semiring) *)
 Section PolynomialCoefficientDerivative.
 Context `{A_semiRing : SemiRing}.
 Add Ring KRing : (ComSemiRingTheory (A := A)).
@@ -509,7 +508,6 @@ Proof.
   replace (fact (S k)) with (fact k * S k)%nat by (simpl; lia). reflexivity.
 Qed.
 
-(* (Dx[a] p)(0) = a! * (coefficient of x^a in p) *)
 Lemma poly_deriv_coeff {d} (p : A{x^S d}) (a : multi_index (S d)) :
   (Dx[to_tuple (S d) a] p).[0] == ntimes (idx_fact a) (poly_coeff p (to_tuple (S d) a)).
 Proof.
@@ -534,9 +532,7 @@ Proof.
 Qed.
 End PolynomialCoefficientDerivative.
 
-(* For polynomials over a normed algebra E and evaluation at 0, derivatives q a = a! q_a
-   (q_a the coefficient of x^a), so the weighted l1 norm of this Hurwitz series is at most
-   the weighted coefficient norm mpoly_norm w q = sum_a |q_a| w^|a|. *)
+(** * The norm of a polynomial *)
 Section PolynomialNorm.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -545,14 +541,12 @@ Add Ring RRing : (ComRingTheory (A := R)).
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 Local Open Scope algebra_scope.
 
-(* the weighted coefficient norm, with the weight w for each power of a variable *)
 Fixpoint mpoly_norm (e : nat) (w : R) : @mpoly E e -> R :=
   match e return @mpoly E e -> R with
   | O => fun c => `|c|
   | S e' => fun p => fold_right (fun c s => mpoly_norm e' w c + w * s) 0 p
   end.
 
-(* the maximum of the norms of the components *)
 Definition mpoly_vec_norm {d e} (w : R) (p : (@mpoly E (S d))^e) : R.
 Proof.
   induction e.
@@ -577,7 +571,6 @@ Proof.
   rewrite tuple_nth_cons_tl; eapply le_trans; [apply IH; lia|apply max_le_right].
 Qed.
 
-(* the sum of |q_a| w^|a| over distinct indices is at most the weighted norm *)
 Lemma poly_coeff_sum e (w : R) (q : @mpoly E e) (L : list (multi_index e)) : 0 <= w -> NoDup L ->
   lsum (fun a => `|poly_coeff q (to_tuple e a)| * npow w (degree a)) L <= mpoly_norm e w q.
 Proof.
@@ -628,7 +621,6 @@ Qed.
 Variable d : nat.
 Local Notation T := (derivatives (eval_at (0 : E^(S d))) (S d)).
 
-(* the coordinate x_j at 0 is the Hurwitz variable *)
 Lemma derivatives_var j : (j < S d)%nat -> T (poly_comp1 j) == hurwitz_var j.
 Proof.
   intros Hj. pose proof (eval_at_hom (K := E) (0 : E^(S d))) as Hev. apply (hurwitz_eq_pdiff (S d)).
@@ -647,7 +639,6 @@ Lemma derivatives_coeff (q : @mpoly E (S d)) a :
   T q a == ntimes (idx_fact a) (poly_coeff q (to_tuple (S d) a)).
 Proof. unfold derivatives, eval_at. apply poly_deriv_coeff. Qed.
 
-(* the weight w is a real number with w^n = rho^n for a rational rho *)
 Lemma derivatives_l1 (w : R) (rho : Q) (q : @mpoly E (S d)) L : 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> NoDup L ->
   weighted_sum (T q) rho L <= mpoly_norm (S d) w q.
@@ -665,8 +656,6 @@ Proof.
   rewrite (mulC (inject_Q k) x), mulA, <- archimedean.Qmult, Eq, <- Hw; apply le_refl.
 Qed.
 
-(* the n+1-st derivative of x_j along y' = fs(y) at 0 is the n-th derivative of fs_j, so it is
-   bounded by M (n M / rho)^n for M >= the norm of fs with weight rho *)
 Theorem poly_iter_bound (fs : (@mpoly E (S d))^(S d)) j w rho M n : (j < S d)%nat -> (0 < rho)%Q -> 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= M)%Q ->
   mpoly_vec_norm w fs <= inject_Q M ->
@@ -690,7 +679,6 @@ Proof.
     eapply le_trans; [apply mpoly_vec_norm_nth, Hj|exact HF].
 Qed.
 
-(* in the form used by the solver:  |(D^n x_j)(0)| / n! <= rho (27/8 q / rho)^n *)
 Corollary poly_coeff_rate (fs : (@mpoly E (S d))^(S d)) j w rho q n : (j < S d)%nat -> (0 < rho)%Q -> 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= q)%Q ->
   mpoly_vec_norm w fs <= inject_Q q ->
@@ -703,7 +691,6 @@ Proof.
   - pose proof (poly_iter_bound fs j w rho q m Hj Hr Hw0 Hw Hq HF) as Bd.
     rewrite npow_inject_Qpower.
     set (Y := inject_Q ((Qmake 27 8 * q / rho) ^ Z.of_nat m) : R).
-    (* (m q / rho)^m <= m! (27/8 q / rho)^m *)
     assert (C : inject_Q (q * (inject_Z (Z.of_nat m) * q / rho) ^ Z.of_nat m) <= inject_Q q * ([m]! * Y)).
     { unfold Y; rewrite factorial_fact, embNatQ, <- !archimedean.Qmult; apply archimedean.Qle.
       rewrite !(Qmult_comm q); apply Qmult_le_compat_r; [|exact Hq].
@@ -711,7 +698,6 @@ Proof.
       assert (E1 : (inject_Z (Z.of_nat m) * q / rho == inject_Z (Z.of_nat m) * (q / rho))%Q) by (field; apply Qnot_eq_sym, Qlt_not_eq, Hr).
       assert (E2 : (Qmake 27 8 * q / rho == Qmake 27 8 * (q / rho))%Q) by (field; apply Qnot_eq_sym, Qlt_not_eq, Hr).
       rewrite E1, E2; apply pow_fact_Q, Hd. }
-    (* m! / (m+1)! <= 1 *)
     assert (F : [m]! * ![S m] <= 1).
     { rewrite factorial_fact, embNatQ, invfact_Q, <- archimedean.Qmult, <- Q1. apply archimedean.Qle.
       unfold QArith_base.Qle; cbn [Qnum Qden QArith_base.Qmult inject_Z].
@@ -727,7 +713,6 @@ Proof.
     apply (le_trans _ (inject_Q q * Y)).
     { apply mul_le_compat_pos; [apply inject_Q_nonneg, Hq|].
       apply (le_trans _ (Y * 1)); [rewrite (mulC _ Y); apply mul_le_compat_pos; [exact Y0|exact F]|rewrite mul1; apply le_refl]. }
-    (* q y^m <= rho y^(m+1) for y = 27/8 q / rho *)
     unfold Y; rewrite <- !archimedean.Qmult; apply archimedean.Qle.
     rewrite Nat2Z.inj_succ. unfold Z.succ. rewrite Qpower_plus' by lia.
     set (y := (Qmake 27 8 * q / rho)%Q). set (P := (y ^ Z.of_nat m)%Q).
@@ -738,8 +723,7 @@ Proof.
 Qed.
 End PolynomialNorm.
 
-(* For the polynomial IVP  y' = F(y), y(0) = y0  the Taylor map is composition of the
-   Taylor expansion at y0 with the formal solution, which reduces to the power series case. *)
+(** * The formal solution of a polynomial problem *)
 Section PolynomialIVP.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Context {d : nat}.
@@ -749,7 +733,6 @@ Variable y0 : K^d.
 #[local] Existing Instance eval_at_hom.
 
 Local Abbreviation taup := (taylor_map (lie_deriv F) (eval_at y0)).
-(* the Taylor expansion at y0 *)
 Local Abbreviation expand := (derivatives (eval_at y0) d).
 Local Abbreviation tauh := (taylor_map (lie_deriv (tuple_map expand F)) hurwitz_const).
 
@@ -761,7 +744,6 @@ Proof.
   apply eval_at_hom.
 Qed.
 
-(* the components y_i = tau(x_i) of the formal solution *)
 Definition poly_solution_comp (i : nat) : H[nat, K] := taup (poly_comp1 i).
 
 Theorem taylor_map_poly_comp p : taup p == hcomp poly_solution_comp (expand p).
@@ -773,7 +755,6 @@ Proof.
   rewrite (tuple_map_nth expand F i 0 0) by exact Hi. symmetry. apply taylor_map_expand.
 Qed.
 
-(* the formal solution satisfies  y_i' = F_i(y)  and  y_i(0) = y0_i *)
 Theorem polynomial_formal_ivp i : (i < d)%nat ->
   pdiff 0 (poly_solution_comp i) == hcomp poly_solution_comp (expand (F\_i))
   /\ hhead (poly_solution_comp i) == y0\_i.
@@ -783,21 +764,15 @@ Proof.
 Qed.
 End PolynomialIVP.
 
-(* Polynomials as germs: a germ whose coefficients are the derivatives at 0 of a polynomial q
-   in S d variables over a complete normed algebra E has the value q(x) at every point
-   x : E^(S d) of its domain (poly_germ_eval).  E is a module over itself by
-   multiplication (algebra_module). *)
+(** * Polynomials as germs *)
 
-(* evaluation uses E acting on itself by multiplication *)
 #[local] Remove Hints normedspace.scalar_module : typeclass_instances.
 
-(* evaluation of a polynomial over a semiring as a sum over a box of multi-indices *)
 Section Box.
 Context `{A_semiRing : SemiRing}.
 Add Ring BRing : (ComSemiRingTheory (A := A)).
 Local Open Scope algebra_scope.
 
-(* a bound on all list lengths in q: q has no coefficients outside the box [0, B)^e *)
 Fixpoint pbound (e : nat) : @mpoly A e -> nat :=
   match e return @mpoly A e -> nat with
   | O => fun _ => O
@@ -813,7 +788,6 @@ Proof.
   - rewrite nth_overflow by exact Hi. destruct e; simpl; lia.
 Qed.
 
-(* the multi-indices in the box [0, B)^e *)
 Fixpoint mi_box (e B : nat) : list (multi_index e) :=
   match e return list (multi_index e) with
   | O => [tt]
@@ -846,7 +820,6 @@ Proof.
   specialize (IH b Hb); lia.
 Qed.
 
-(* coefficients outside the box vanish *)
 Lemma coeff_outside e (q : @mpoly A e) B a : (pbound e q <= B)%nat -> mi_inbox e B a = false ->
   poly_coeff q (to_tuple e a) == 0.
 Proof.
@@ -858,7 +831,6 @@ Proof.
   - apply Nat.ltb_ge in Hn. rewrite nth_overflow by (simpl in Hq; lia). apply poly_coeff0.
 Qed.
 
-(* the monomial x^a for the coordinates x_i = f i *)
 Fixpoint mono (e : nat) (f : nat -> A) : multi_index e -> A :=
   match e return multi_index e -> A with
   | O => fun _ => 1
@@ -886,7 +858,6 @@ Proof.
     apply lsum_ext; intros i _; ring.
 Qed.
 
-(* evaluation as a sum over the box *)
 Lemma eval_box e (q : @mpoly A e) (x : A^e) B : (pbound e q <= B)%nat ->
   q.[x] == lsum (fun a => poly_coeff q (to_tuple e a) * mono e (fun i => tuple_nth i x 0) a) (mi_box e B).
 Proof.
@@ -919,7 +890,6 @@ Local Open Scope algebra_scope.
 Variable d : nat.
 Local Notation T := (derivatives (eval_at (0 : E^(S d))) (S d)).
 
-(* the terms of the germ are q_a x^a *)
 Lemma act_mono_mul e f a (y : E) : act_mono e f a y == mono e f a * y.
 Proof.
   assert (P : forall k n (z : E), act_pow k n z == npow k n * z).
@@ -943,7 +913,6 @@ Proof.
   rewrite <- ntimes_mult, ntimes_vscale, <- vscale_mul, F, vscale1. apply mulC.
 Qed.
 
-(* finite sums of vectors are sums in the semiring *)
 Lemma vsum_list_lsum {I} (f : I -> E) l : vsum_list f l == lsum f l.
 Proof. induction l as [|i l IH]; simpl; [symmetry; apply alg_zero|rewrite IH, alg_add; reflexivity]. Qed.
 
@@ -956,7 +925,6 @@ Proof.
   - intros Hl; exists (mi_degree (S d) a); split; [apply in_seq; lia|apply of_degree_spec; reflexivity].
 Qed.
 
-(* the partial sums of degree < N are q(x) once N exceeds the degree of q *)
 Lemma poly_germ_partial (g : germ (J := multi_index (S d)) (E := E)) q :
   (forall a, germ_coeffs g a == T q a) -> forall (x : E^(S d)) N, (S d * pbound (S d) q < N)%nat ->
   germ_partial g x N == q.[x].
@@ -976,7 +944,6 @@ Proof.
     unfold h; rewrite (coeff_outside (S d) q B a) by (unfold B; lia || exact Ha); ring.
 Qed.
 
-(* the value of a polynomial as a germ is its value as a polynomial *)
 Theorem poly_germ_eval (g : germ (J := multi_index (S d)) (E := E)) q :
   (forall a, germ_coeffs g a == T q a) -> forall (x : E^(S d)) Hx, germ_eval g x Hx == q.[x].
 Proof.

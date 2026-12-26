@@ -1,11 +1,24 @@
-(* Powers of rational numbers, and powers and inverses of constructive reals. *)
+(*
+   Powers of rational numbers and of constructive reals
+
+   Definitions:
+     qpow x n == x^n for a rational x and a natural number n
+     qhalf n == 2^-n in Q
+     qnat n == the natural number n in Q
+     QPos q == q is positive, as a class
+
+   Main results:
+     bernoulli, bernoulli_inv : Bernoulli's inequality, and the bound for 1 + x that
+         follows from it
+     two_pow_ceiling, inv2_ceiling : powers of 1/2 below a given bound
+     le_of_inv2 : an error 2^-m for every m can be dropped from <=
+*)
 From Stdlib Require Import ZArith QArith Qpower Qround Psatz Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean.
 
-(* General facts about powers of rational numbers. *)
-(* rho'^n <= rho^n for 0 <= rho' <= rho *)
+(** * Powers of rational numbers *)
 Lemma Qpower_nat_le_compat (r r' : Q) (n : nat) :
   (0 <= r')%Q -> (r' <= r)%Q -> (r' ^ Z.of_nat n <= r ^ Z.of_nat n)%Q.
 Proof.
@@ -32,7 +45,6 @@ Proof. intros; apply Qpower_0_le; auto. Qed.
 Lemma inject_Z_S n : (inject_Z (Z.of_nat (S n)) == 1 + inject_Z (Z.of_nat n))%Q.
 Proof. rewrite Nat2Z.inj_succ, <- Z.add_1_l, inject_Z_plus; reflexivity. Qed.
 
-(* r'^(n+1) + (r - r') (n+1) r'^n <= r^(n+1) *)
 Lemma Qpow_diff (r r' : Q) n : (0 <= r')%Q -> (r' <= r)%Q ->
   (r' ^ Z.of_nat (S n) + (r - r') * inject_Z (Z.of_nat (S n)) * r' ^ Z.of_nat n
    <= r ^ Z.of_nat (S n))%Q.
@@ -52,7 +64,6 @@ Proof.
     nra.
 Qed.
 
-(* (r - r') n r'^(n-1) <= r^n *)
 Lemma Qpow_diff_pred (r r' : Q) n : (0 <= r')%Q -> (r' <= r)%Q ->
   ((r - r') * inject_Z (Z.of_nat n) * r' ^ Z.of_nat (pred n) <= r ^ Z.of_nat n)%Q.
 Proof.
@@ -67,7 +78,6 @@ Proof.
   rewrite Qpow_S, IH, Nat.pow_succ_r', Nat2Z.inj_mul, inject_Z_mult; reflexivity.
 Qed.
 
-(* powers with natural exponents by recursion: qpow x n = x^n *)
 Fixpoint qpow (x : Q) (n : nat) : Q := match n with O => 1%Q | S n => (x * qpow x n)%Q end.
 
 Lemma qpow_nonneg x n : (0 <= x)%Q -> (0 <= qpow x n)%Q.
@@ -76,7 +86,6 @@ Proof. intros. induction n; simpl; [discriminate|]. apply Qmult_le_0_compat; aut
 Lemma qpow_pos x n : (0 < x)%Q -> (0 < qpow x n)%Q.
 Proof. intros. induction n; simpl; [reflexivity|]. apply Qmult_lt_0_compat; auto. Qed.
 
-(* positive rationals, found by instance resolution *)
 Class QPos (q : Q) : Prop := qpos : (0 < q)%Q.
 
 #[global] Instance qpow2_pos k : QPos (qpow 2 k).
@@ -106,7 +115,6 @@ Proof. induction n as [|n IH]; [reflexivity|]. rewrite Qpow_S, IH. reflexivity. 
 Lemma qpow_one n : (qpow 1 n == 1)%Q.
 Proof. induction n; simpl; [reflexivity|]. rewrite IHn. reflexivity. Qed.
 
-(* Bernoulli's inequality, and the form in which it bounds 1 + x *)
 Local Open Scope Q_scope.
 Lemma bernoulli x n : 0 <= x -> 1 + inject_Z (Z.of_nat n) * x <= qpow (1 + x) n.
 Proof.
@@ -130,7 +138,6 @@ Proof.
 Qed.
 Local Close Scope Q_scope.
 
-(* natural numbers as rationals *)
 Definition qnat (n : nat) : Q := inject_Z (Z.of_nat n).
 
 Lemma nat_Q_nonneg n : (0 <= inject_Z (Z.of_nat n))%Q.
@@ -142,7 +149,6 @@ Proof. unfold qnat. rewrite Nat2Z.inj_succ. unfold Z.succ. rewrite inject_Z_plus
 Lemma qnat_nonneg n : (0 <= qnat n)%Q.
 Proof. unfold qnat, QArith_base.Qle. simpl. lia. Qed.
 
-(* rational powers of 1/2 *)
 Fixpoint qhalf n : Q := match n with O => 1%Q | S n => (Qmake 1 2 * qhalf n)%Q end.
 
 Lemma qhalf_nonneg n : (0 <= qhalf n)%Q.
@@ -176,8 +182,7 @@ Proof.
   lra.
 Qed.
 
-(* Facts about powers in the constructive reals: |x^n| = |x|^n, rational powers, and
-   powers of 1/2. *)
+(** * Powers of constructive reals *)
 Require combinatorics.
 
 Lemma two_pow_le n m : (n <= m)%nat -> (Z.pos (two_pow n) <= Z.pos (two_pow m))%Z.
@@ -185,7 +190,6 @@ Proof.
   intros Hnm; rewrite !two_pow_Z; apply Z.pow_le_mono_r; lia.
 Qed.
 
-(* 2^-p q <= 1 for p = ceil q *)
 Lemma two_pow_ceiling q : (QArith_base.Qmult (1 # two_pow (Z.to_nat (Qceiling q))) q <= 1)%Q.
 Proof.
   set (p := Z.to_nat (Qceiling q)).
@@ -215,7 +219,6 @@ Qed.
 Lemma npow_inject_qpow (x : Q) n : npow (inject_Q x) n == (inject_Q (qpow x n) : R).
 Proof. rewrite npow_inject_Qpower. apply injectQ_proper, Qpower_qpow. Qed.
 
-(* 2^-m <= eps for m = denominator of eps *)
 Lemma inv2_den_le eps : (0 < eps)%Q -> npow (inv2 : R) (Pos.to_nat (Qden eps)) <= inject_Q eps.
 Proof.
   intros Heps; rewrite npow_inv2; apply Qle.
@@ -223,7 +226,6 @@ Proof.
   destruct eps as [en ed]; unfold Qlt in Heps; unfold QArith_base.Qle; simpl in *; nia.
 Qed.
 
-(* <= is closed: an error 2^-m for every m can be dropped *)
 Lemma le_of_inv2 (u v : R) : (forall m, u <= v + npow inv2 m) -> u <= v.
 Proof.
   intros Huv; apply le_closed; intros eps Heps.

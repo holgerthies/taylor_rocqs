@@ -1,10 +1,17 @@
 (*
-   Hurwitz series over an index set J and a commutative semiring A.
-   A Hurwitz series is the formal sum  sum_a f(a) x^a / a!,  stored only
-   through its coefficient function f : J -> A.  In these coefficients the
-   product becomes the divided-power (Hurwitz) product
-     (f * g)(a) = sum_{b + c = a} C(a, b) f(b) g(c),
-   which needs no division, so it works over any commutative semiring.
+   Hurwitz series over an index set J and a commutative semiring A
+
+   A series is stored by its derivatives at 0: f : J -> A stands for the sum of f(a) x^a
+   / a!. The operations need no division.
+
+   Definitions:
+     H[J, A] == the Hurwitz series, i.e. functions J -> A
+     hurwitz_mul f g == the product, (f g)(a) = sum of C(a, b) f(b) g(c) over a = b + c
+     hurwitz_pdiff i f == the partial derivative, (d_i f)(a) = f(a + e_i)
+
+   Main results:
+     hurwitz_semiRing, hurwitz_pdiffRing : Hurwitz series are a partial differential
+         semiring
 *)
 From Stdlib Require Import Ring List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -78,10 +85,8 @@ Proof.
 Qed.
 End Hurwitz.
 
-(* H[J, A]: Hurwitz series over the index set J with coefficients in A *)
 Notation "H[ J , A ]" := (@hurwitz J A) (format "H[ J ,  A ]").
 
-(* The partial derivatives of Hurwitz series are shifts:  (d_i f)(a) = f(a + e_i). *)
 Section HurwitzDerivative.
 Context {J : Type} `{IndexSet J}.
 Context {A : Type} `{A_semiRing : SemiRing (A := A)}.

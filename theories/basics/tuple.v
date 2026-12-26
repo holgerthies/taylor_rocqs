@@ -1,6 +1,17 @@
-(* 
-   Definitions and Lemmas for working with tuples (fixed-length lists)
-   and a setoid structure for them.
+(*
+   Tuples of a fixed length
+
+   Definitions:
+     A ^ d, tuple d A == lists of length d over A, with componentwise equality for a
+         setoid A
+     t(x; y; z) == the tuple with these entries
+     tuple_nth i x d == the i-th entry of x, with default value d
+     tuple_map f x, tuple_map2 f x y == componentwise application of a function
+     seq_to_tuple f d == the tuple of f 0, ..., f (d - 1)
+
+   Main results:
+     tuple_eq_compat : tuples with the same list are equal
+     tuple_nth_ext' : tuples with equal entries are equal
 *)
 From Stdlib Require Import SetoidList Psatz Classical List ZArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -234,7 +245,6 @@ Proof.
   apply IHn;lia.
 Qed.
 
-(* componentwise application of a binary function *)
 Definition tuple_map2 {n A B C} (f : A -> B -> C) (x : @tuple n A) (y : @tuple n B) : @tuple n C.
 Proof.
   revert x y. induction n; intros x y; [apply nil_tuple|].
@@ -250,7 +260,6 @@ Proof.
   destruct i; [rewrite !tuple_nth_cons_hd; auto|]. rewrite !tuple_nth_cons_tl. apply IHn. lia.
 Qed.
 
-(* the default value does not matter below the length *)
 Lemma tuple_nth_default {n A} (x : @tuple n A) i d d' : i < n -> tuple_nth i x d = tuple_nth i x d'.
 Proof. intros Hi. destruct x as [l L]. unfold tuple_nth. simpl. apply nth_indep. lia. Qed.
 

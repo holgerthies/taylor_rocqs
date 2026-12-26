@@ -1,6 +1,21 @@
-(* A relation between two instances of the raw operations that is preserved by the
-   operations is preserved by the polynomial functions of polynomial.v built from them.
-   Used for enclosures: a ball computation encloses the computation on reals. *)
+(*
+   Transfer of relations through the polynomial functions
+
+   If a relation between two types is preserved by the raw operations, then it is
+   preserved by the functions on polynomials built from them. With "x lies in the ball
+   b" as the relation, computations on balls enclose those on reals.
+
+   Definitions:
+     mrel R d == the relation R for the coefficients of polynomials in d variables
+     trel R == the relation R for the components of tuples
+
+   Main results:
+     eval_tuple_rel, mpoly_composition_rel, poly_pdiff_rel, make_poly_rel,
+         taylor_coeffs_rel, lie_taylor_list_rel : the relation is preserved by these
+         functions
+     taylor_coeffs_with_rel, poly_norm_with_rel : the same for the Taylor coefficients
+         and the weighted norm
+*)
 From Stdlib Require Import Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import tuple algebra archimedean formalsolution polynomial polyivp.
@@ -64,14 +79,12 @@ Proof.
 Qed.
 End Transfer.
 
-(* the relation on multivariate polynomials (coefficientwise) and on tuples *)
 Fixpoint mrel {X Y : Type} (R : X -> Y -> Prop) (n : nat) : @mpoly X n -> @mpoly Y n -> Prop :=
   match n return @mpoly X n -> @mpoly Y n -> Prop with
   | 0 => R
   | S n => Forall2 (mrel R n)
   end.
 
-(* componentwise; the defaults of tuple_nth do not matter for i < n *)
 Definition trel {X Y : Type} (R : X -> Y -> Prop) {n} (t : X^n) (u : Y^n) :=
   forall i, (i < n)%nat -> forall a b, R (tuple_nth i t a) (tuple_nth i u b).
 
@@ -149,7 +162,6 @@ Proof.
     apply (mrel_ops R R0 R1 Radd Rmul).
 Qed.
 
-(* the polynomials of an expression, with coefficient maps related by R *)
 Lemma make_poly_rel {C : Type} `{RawRingWithOpp (A := C)} (inj1 : C -> X) (inj2 : C -> Y)
   (Hinj : forall c, R (inj1 c) (inj2 c)) n (p : PolyExpr C) : mrel R n (make_poly inj1 n p) (make_poly inj2 n p).
 Proof.
@@ -173,8 +185,6 @@ Proof.
 Qed.
 End Composition.
 
-(* Horner with an action and the Taylor coefficients with a scaling: preserved when the
-   action and the scaling are *)
 Section ActTransfer.
 Context {X Y K1 K2 : Type} `{SX : Setoid X} `{SY : Setoid Y}
         `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
@@ -214,8 +224,6 @@ Proof.
 Qed.
 End ScaleTransfer.
 
-(* the weighted norms: a relation of the norms to an upper-bound relation U that is
-   preserved by 0, +, max and by multiplication with an exact weight *)
 Section NormTransfer.
 Context {X Y A B : Type} `{FA : RawFieldOps (A := A)} `{FB : RawFieldOps (A := B)}
         `{SX : Setoid X} `{SY : Setoid Y} `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.

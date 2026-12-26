@@ -1,16 +1,32 @@
-(* Multi-indices, and the interface of index sets used by Hurwitz series. *)
+(*
+   Multi-indices, and index sets of power series
+
+   Definitions:
+     multi_index d == the multi-indices N^d as nested pairs
+     mi_add, mi_degree, mi_fact, mi_unit == addition, degree, factorial and the unit
+         vectors e_i
+     mi_splits a == the decompositions a = b + c, each once, with the binomial
+         coefficient C(a, b)
+     mi_of_degree n == the multi-indices of degree n
+     wsum l g == the sum of k * g(b, c) over the decompositions (b, c, k) in l
+     IndexSet J == J is in bijection with N^d for some d (idx_dim); the operations
+         idx_add, splits, degree, idx_fact, of_degree and idx_unit are those of N^d
+
+   Instances:
+     multi_index_IndexSet, nat_IndexSet == N^d itself, and nat as N^1
+
+   Main results:
+     splits_comm, splits_assoc : the laws of decompositions behind the laws of the
+         product of Hurwitz series
+     splits_add_unit : Pascal's rule, which gives the Leibniz rule
+*)
 From Stdlib Require Import ArithRing Psatz Arith List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import algebra.
 Import ListNotations.
 
-(* Multi-indices N^d, concretely as nested pairs nat * (nat * ... * unit), with their
-   combinatorics: addition, the decompositions a = b + c with the binomial coefficients
-   C(a,b), degree, factorial, the indices of each degree and the unit vectors e_i.
-   IndexSet below transports all of this to any type isomorphic to N^d. *)
 Open Scope algebra_scope.
 
-(* Sum of ntimes k (g b c) over a list of weighted decompositions (b,c,k). *)
 Fixpoint wsum {A} `{RawRing (A:=A)} {J} (l : list (J * J * nat)) (g : J -> J -> A) : A :=
   match l with
   | [] => 0
@@ -116,7 +132,7 @@ Proof.
 Qed.
 End WeightedSums.
 
-(* Binomial coefficients on nat *)
+(** * Binomial coefficients *)
 Fixpoint binomial (n k : nat) : nat :=
   match k with
   | O => 1
@@ -189,7 +205,7 @@ Proof.
 Qed.
 End Binomial.
 
-(* nat: the decompositions of n are (k, n-k) with coefficient C(n,k) *)
+(** * Decompositions of natural numbers *)
 Definition nat_splits (n : nat) : list (nat * nat * nat) :=
   map (fun k => (k, n - k, binomial n k)%nat) (seq 0 (S n)).
 
@@ -225,7 +241,6 @@ Lemma nat_splits_assoc (f : nat -> nat -> nat -> A) n :
 Proof.
   setoid_rewrite nat_wsum.
   set (T := fun m k => ntimes (binomial n m * binomial m k) (f k (m - k) (n - m))%nat).
-  (* extend the inner sums to the full range and exchange them *)
   transitivity (sum (fun m => sum (fun k => T m k) (S n)) (S n)).
   { apply sum_ext; intros m Hm; rewrite nat_wsum, ntimes_sum.
     assert (Hz : forall k, (k >= S m)%nat -> T m k == 0)
@@ -233,7 +248,6 @@ Proof.
     rewrite (sum_fin _ _ Hz (S n)) by lia.
     apply sum_ext; intros k Hk; unfold T; rewrite ntimes_mul; reflexivity. }
   rewrite sum_swap; apply sum_ext; intros k Hk; rewrite nat_wsum, ntimes_sum.
-  (* drop the vanishing terms m < k and shift m = k + j *)
   replace (S n) with (k + S (n - k))%nat at 1 by lia.
   rewrite sum_split, (sum_zero _ k).
   - rewrite addC, add0; apply sum_ext; intros j Hj; unfold T.
@@ -242,7 +256,6 @@ Proof.
     replace (n - (k + j))%nat with (n - k - j)%nat by lia; reflexivity.
   - intros m Hm; unfold T; rewrite (binomial_gt m k), Nat.mul_0_r by lia; reflexivity.
 Qed.
-(* Pascal's rule:  decompositions of n + 1 from those of n *)
 Lemma nat_splits_succ (g : nat -> nat -> A) n :
   wsum (nat_splits (S n)) g == wsum (nat_splits n) (fun b c => g (S b) c + g b (S c)).
 Proof.
@@ -276,7 +289,7 @@ Proof.
   apply in_seq in Hin; injection Hx; intros; subst; lia.
 Qed.
 
-(* products: decompositions componentwise, coefficients multiply *)
+(** * Decompositions in products *)
 Fixpoint prod_splits {J1 J2} (s1 : list (J1 * J1 * nat)) (s2 : list (J2 * J2 * nat))
   : list ((J1 * J2) * (J1 * J2) * nat) :=
   match s1 with
@@ -306,7 +319,6 @@ Proof.
   rewrite IH2, ntimes_mul, ntimes_comm; reflexivity.
 Qed.
 
-(* the coefficient of a product split is the product of the coefficients *)
 Lemma in_prod_splits_coeff {J1 J2} (s1 : list (J1 * J1 * nat)) (s2 : list (J2 * J2 * nat)) b c k :
   In (b, c, k) (prod_splits s1 s2) ->
   exists k1 k2, k = (k1 * k2)%nat /\ In (fst b, fst c, k1) s1 /\ In (snd b, snd c, k2) s2.
@@ -318,7 +330,6 @@ Proof.
   - destruct (IH Hin) as [k1' [k2 [Hk [H1 H2]]]]; exists k1', k2; auto.
 Qed.
 
-(* a concatenation of duplicate-free lists that share no element is duplicate-free *)
 Lemma NoDup_flat_map_disjoint {A B} (f : A -> list B) (l : list A) :
   NoDup l -> (forall i, In i l -> NoDup (f i)) ->
   (forall i j b, In i l -> In j l -> In b (f i) -> In b (f j) -> i = j) ->
@@ -361,7 +372,7 @@ Proof.
     injection Heq'; intros; subst; simpl in Hin; split; [reflexivity|exact Hin].
 Qed.
 
-(* N^d *)
+(** * Multi-indices *)
 Fixpoint multi_index (d : nat) : Type :=
   match d with
   | O => unit
@@ -384,7 +395,6 @@ Proof.
   destruct (Nat.eq_dec a1 b1), (IH a2 b2); [left; congruence|right; congruence..].
 Defined.
 
-(* all decompositions a = b + c, each once, with the coefficient C(a,b) *)
 Fixpoint mi_splits d : multi_index d -> list (multi_index d * multi_index d * nat) :=
   match d return multi_index d -> list (multi_index d * multi_index d * nat) with
   | O => fun _ => [(tt, tt, 1%nat)]
@@ -403,14 +413,12 @@ Fixpoint mi_fact d : multi_index d -> nat :=
   | S d' => fun a => (fact (fst a) * mi_fact d' (snd a))%nat
   end.
 
-(* the indices of degree n *)
 Fixpoint mi_of_degree d (n : nat) : list (multi_index d) :=
   match d return list (multi_index d) with
   | O => match n with O => [tt] | S _ => [] end
   | S d' => flat_map (fun k => map (pair k) (mi_of_degree d' (n - k))) (seq 0 (S n))
   end.
 
-(* the unit vector e_i and the entry a_i *)
 Fixpoint mi_unit d (i : nat) : multi_index d :=
   match d return multi_index d with
   | O => tt
@@ -427,7 +435,6 @@ Section Laws.
 Context {S : Type} `{SemiRing (A := S)}.
 Add Ring SRing : (ComSemiRingTheory (A := S)).
 
-(* the decompositions of (a1, a2) in N^(d+1) are pairs of decompositions of a1 and a2 *)
 Lemma mi_wsum_S d a (g : multi_index (Datatypes.S d) -> multi_index (Datatypes.S d) -> S) :
   wsum (mi_splits (Datatypes.S d) a) g
   == wsum (nat_splits (fst a)) (fun b1 c1 => wsum (mi_splits d (snd a)) (fun b2 c2 => g (b1, b2) (c1, c2))).
@@ -574,7 +581,6 @@ Proof.
   - f_equal; lia.
 Qed.
 
-(* every index of positive degree is b + e_i *)
 Lemma mi_pred d (a : multi_index d) : mi_degree d a <> 0%nat ->
   exists i b, (i < d)%nat /\ a = mi_add d b (mi_unit d i).
 Proof.
@@ -652,7 +658,6 @@ Proof.
   rewrite IH; reflexivity.
 Qed.
 
-(* Pascal's rule: the decompositions of a + e_i from those of a *)
 Lemma mi_splits_add_unit {S} {SS : Setoid S} {SR : @RawRing S SS} {SSR : @SemiRing S SS SR}
   d (g : multi_index d -> multi_index d -> S) i a : (i < d)%nat ->
   wsum (mi_splits d (mi_add d a (mi_unit d i))) g
@@ -667,7 +672,6 @@ Proof.
     apply wsum_ext; intros b2 c2; rewrite !mi_add_unit; reflexivity.
 Qed.
 
-(* at 0 the decomposition is 0 = 0 + 0 *)
 Lemma mi_wsum0 {S} {SS : Setoid S} {SR : @RawRing S SS} {SSR : @SemiRing S SS SR}
   d (g : multi_index d -> multi_index d -> S) : wsum (mi_splits d (mi0 d)) g == g (mi0 d) (mi0 d).
 Proof.
@@ -676,11 +680,7 @@ Proof.
   rewrite (IH (fun b2 c2 => g (0%nat, b2) (0%nat, c2))), !add0; reflexivity.
 Qed.
 
-(* Index sets for multivariate (Hurwitz) series: a type J with a bijection to the
-   multi-indices N^d.  All operations (zero, addition, the decompositions a = b + c
-   with their binomial coefficients, degree, factorial, the indices of each degree,
-   unit vectors) are those of N^d, carried over along the bijection.
-   This fixes no representation of the indices; nat and N^1 are both instances. *)
+(** * Index sets *)
 Open Scope algebra_scope.
 
 Class IndexSet (J : Type) := {
@@ -829,7 +829,6 @@ Proof.
   rewrite mi_splits_assoc; apply wsum_ext; intros b h; rewrite wsum_splits, to_of_mi; reflexivity.
 Qed.
 
-(* Leibniz rule for the shift by e_i *)
 Lemma splits_add_unit (g : J -> J -> S) i a : (i < idx_dim)%nat ->
   wsum (splits (idx_add a (idx_unit i))) g
   == wsum (splits a) (fun b c => g (idx_add b (idx_unit i)) c + g b (idx_add c (idx_unit i))).
@@ -840,12 +839,10 @@ Qed.
 End Sums.
 End Operations.
 
-(* N^d itself *)
 #[global] Instance multi_index_IndexSet d : IndexSet (multi_index d) :=
   {| idx_dim := d; to_mi := fun a => a; of_mi := fun a => a;
      to_of_mi := fun a => eq_refl; of_to_mi := fun a => eq_refl |}.
 
-(* nat as N^1 *)
 #[global] Instance nat_IndexSet : IndexSet nat :=
   {| idx_dim := 1; to_mi := fun n => (n, tt); of_mi := fun a => fst a;
      to_of_mi := fun a => match a with (n, tt) => eq_refl end; of_to_mi := fun n => eq_refl |}.

@@ -1,8 +1,23 @@
-(* Steps and runs on balls over a normed algebra E (ball.v), and their soundness:
-   a ball step encloses the exact step, the value of the solution (sol of polystep.v),
-   when the balls of the right-hand side, the derivative polynomials and the initial
-   value enclose the exact ones (step_sound); a ball run encloses the exact trajectory
-   exact_run (run_sound).  Norm bounds, the weight and the step size are real balls. *)
+(*
+   Steps and runs of the solver on balls
+
+   Definitions:
+     weight_exp w y == k such that 2^k is about the largest norm of the y_i, and at
+         least 1; the weight of the step from y is 2^k
+     radius w k p y == an upper bound of the rate 4 M / 2^k (Rb in polystep.v)
+     trunc N k r s == a bound of the truncation error of a step of size 2^-s and order N
+     step p Fis N s y == the step of size 2^-s and order N from the balls y, if the step
+         size is valid; Fis are the derivative polynomials, divided by k!
+     run p Fis l y == the steps with the orders and exponents (N, s) in l
+     encl w pb Fb == the balls enclose the right-hand side and its derivative
+         polynomials at precision w
+     exact_run l y yb == the exact solution along the steps of l, starting at y
+
+   Main results:
+     step_sound : a successful step encloses the solution at time 2^-s
+     run_sound : a successful run encloses the exact solution along its steps, at any
+         precision and with any orders
+*)
 From Stdlib Require Import Psatz List ZArith QArith Qabs Qminmax Qround.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -10,7 +25,6 @@ Require Import tuple algebra archimedean combinatorics powers formalsolution pol
 Require Import normedspace polystep ball.
 Import ListNotations.
 
-(* q^n in Q (archimedean.v shadows Qmult) *)
 Section Step.
 Context {Bt : Type} `{BO : BallOps Bt}.
 Variable w : Z.
@@ -20,28 +34,20 @@ Variable w : Z.
 #[local] Existing Instance bt_setoid.
 #[local] Instance step_bt_ring : @RawRing Bt bt_setoid := bt_rawRing w.
 
-(* the weight 2^k as an exact ball *)
 Definition bpow2 (k : nat) : ball := B (Z.shiftl 1 (w + Z.of_nat k)) 0.
 
-(* the weight exponent of a step from y: 2^k is about the largest norm of the y_i, and at least 1 *)
 Definition weight_exp {d} (y : Bt^(S d)) : nat :=
   Z.to_nat (Z.log2 (fold_right (fun i a => let nb := bt_norm w (tuple_nth i y (bt_zero w)) in
                                   Z.max a (Z.abs (m nb) + e nb))
                        0%Z (seq 0 (S d))) - w).
 
-(* an upper bound for the rate Rb = 4 M 2^-k of polystep.v, with weight 2^k *)
 Definition radius {d} (k : nat) (p : (@mpoly Bt (S d))^(S d)) (y : Bt^(S d)) : Q :=
   (4 * sup w (poly_M_with (bt_norm w) (bpow2 k) p y) * Qmake 1 (two_pow k))%Q.
 
-(* the truncation error bound of a step of size 2^-s and order N, with weight exponent k and
-   rate r *)
 Definition trunc N k r s : Q := qpow 2 k * (2 * qpow (r * Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (S N)).
 
-(* one step of size h = 2^-s and order N, from the derivative polynomials Fis (highest
-   order first, as taylor_lists computes them, of order >= N, the k-th one divided by k!).  With q >= h Rb and
-   q <= 1/4, h is in the domain |h| <= 1/(4 Rb) of the step and the Taylor polynomial,
-   evaluated by Horner with the action of the real ball h, is within 2^k 2 q^(N+1) of
-   it (taylor_error_on); one more ulp covers the rounding. *)
+(* q >= h Rb and q <= 1/4 put h in the domain of the step; tr bounds the truncation
+   error, and one more ulp covers the rounding *)
 Definition step_at {d} (r tr : Q) (Fis : (list (@mpoly Bt (S d)))^(S d))
   (N : nat) (s : Z) (y : Bt^(S d)) : option (Bt^(S d)) :=
   let q := (r * (Qmake 1 (Z.to_pos (Z.shiftl 1 s))))%Q in
@@ -53,7 +59,6 @@ Definition step_at {d} (r tr : Q) (Fis : (list (@mpoly Bt (S d)))^(S d))
       bt_widen w (taylor_value_with (bt_act w) (fun _ c => c) (skipn (length l - S N) l) y h) err) (S d)))
   else None.
 
-(* step_at with the rate r of y and the truncation error bound; the solver computes them once per step *)
 Definition step {d} (p : (@mpoly Bt (S d))^(S d)) Fis N s (y : Bt^(S d)) : option (Bt^(S d)) :=
   let k := weight_exp y in let r := radius k p y in step_at r (trunc N k r s) Fis N s y.
 
@@ -63,12 +68,10 @@ Proof.
   rewrite !andb_true_iff, !Z.leb_le in C. lia.
 Qed.
 
-(* the steps of l, each given by its order N and the exponent s of its size 2^-s *)
 Fixpoint run {d} p Fis (l : list (nat * Z)) (y : Bt^(S d)) : option (Bt^(S d)) :=
   match l with [] => Some y | (N, s) :: l' =>
     match step p Fis N s y with Some y' => run p Fis l' y' | None => None end end.
 
-(* the weight exponent of step j of the run along l from y *)
 Definition run_weight {d} p Fis l (y : Bt^(S d)) j : nat :=
   match run p Fis (firstn j l) y with Some b => weight_exp b | None => O end.
 End Step.
@@ -76,7 +79,6 @@ End Step.
 Lemma Forall2_skipn {X Y} (R : X -> Y -> Prop) l l' k : Forall2 R l l' -> Forall2 R (skipn k l) (skipn k l').
 Proof. intros F. revert k. induction F; intros [|k]; simpl; auto. Qed.
 
-(* the derivative polynomials of the component i, the k-th one divided by k! *)
 Section ScaledList.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -134,7 +136,6 @@ Proof.
   unfold QArith_base.Qle, QArith_base.Qmult, inject_Z in *. simpl in *. rewrite Hp. nia.
 Qed.
 
-(* multiplication by an exact nonnegative ball *)
 Lemma upb_mul_exact (x y : A) a b : x == inject_Q (Qmake (m a) P) -> e a = 0%Z -> (0 <= m a)%Z ->
   upb w y b -> upb w (x * y) (bmul w a b).
 Proof.
@@ -183,9 +184,6 @@ Proof.
     + apply (shift_mpoly_rel I I0 I1 Iadd Imul); auto.
 Qed.
 
-(* the step on balls encloses the exact step: if the balls pb, Fb, yb enclose the
-   right-hand side p, its derivative polynomials up to order Nmax and the value y, then
-   h = 2^-s is in the domain of the solution and the result encloses y_i + sol at h *)
 Lemma step_sound d (p : (@mpoly E (S d))^(S d)) pb Fb Nmax N s (y : E^(S d)) yb yb' :
   trel (mrel I (S d)) p pb ->
   (forall i, (i < S d)%nat -> Forall2 (mrel I (S d)) (scaled_list p i Nmax) (tuple_nth i Fb [])) ->
@@ -211,7 +209,6 @@ Proof.
     assert (Zk : forall n, (2 ^ Z.of_nat n)%Z = Z.pos (two_pow n)).
     { intros n; induction n as [|n IHn]; [reflexivity|]. rewrite Nat2Z.inj_succ, Z.pow_succ_r, IHn by lia. reflexivity. }
     rewrite Zk. reflexivity. }
-  (* q bounds |h| Rb *)
   set (sp := sup w (poly_M_with (bt_norm w) (bpow2 w k) pb yb)) in *.
   assert (Er : inject_Q q == inject_Q 4 * inject_Q sp * inject_Q rk * inject_Q hq).
   { unfold q, radius. rewrite <- !Qmult. reflexivity. }
@@ -226,7 +223,6 @@ Proof.
   assert (Hq2 : (1 + 1) * inject_Q q <= (1 : A)).
   { rewrite <- Q1, <- Qplus, <- Qmult. apply Qle. apply (Qle_trans _ (2 * Qmake 1 4)); [|unfold QArith_base.Qle; simpl; lia].
     apply Qmult_le_l; auto. reflexivity. }
-  (* h is in the domain of the step: |h| = |h| (4 Rb rad) <= 4 q rad <= rad *)
   assert (Hh : abs h <= rad d p y (qpow 2 k)).
   { pose proof (rad_spec d p y (qpow 2 k)) as Es. pose proof (rad_nonneg d p y (qpow 2 k)) as R0.
     assert (E' : abs h == inject_Q 4 * (abs h * Rb d p y (qpow 2 k)) * rad d p y (qpow 2 k)).
@@ -243,7 +239,6 @@ Proof.
   assert (LL : length L = S Nmax)
     by (pose proof (Forall2_length (HF i Hi)) as El; unfold scaled_list in El; rewrite scale_list_length, taylor_list_length in El; unfold L; lia).
   rewrite LL. replace (S Nmax - S N)%nat with (Nmax - N)%nat by lia.
-  (* the step size is exact on balls *)
   set (hb := {| m := Z.shiftl 1 (w - s); e := 0 |}).
   assert (Ih : inb w h hb).
   { split; [simpl; lia|]. apply near_inject_Q. unfold hb. cbn [m e].
@@ -253,7 +248,6 @@ Proof.
       assert (0 < 2 ^ w)%Z by (apply Z.pow_pos_nonneg; lia).
       rewrite !Z2Pos.id by lia. rewrite <- Z.pow_add_r by lia. replace (w - s + s)%Z with w by lia. ring. }
     rewrite Eq. unfold Qminus. rewrite Qplus_opp_r. unfold QArith_base.Qle. simpl. lia. }
-  (* the Taylor polynomial of order N on balls encloses the exact one *)
   set (TV := taylor_value_with vscale (fun k c => vscale ![k] c) (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y h).
   assert (E1 : I TV (taylor_value_with (bt_act w) (fun _ c => c) (skipn (Nmax - N) L) yb hb)).
   { refine (inbE_proper w _ _ _ (scaled_value p i N y h) _). unfold taylor_value_with. apply (eval_poly_act_rel I (inb w) vscale (bt_act w)).
@@ -266,7 +260,6 @@ Proof.
       + apply Forall2_skipn, HF; auto.
       + exact Hy.
     - exact Ih. }
-  (* the truncation error: 2^k 2 q^(N+1) (taylor_error_on) *)
   set (err := (qpow 2 k * (2 * qpow q (S N)))%Q).
   assert (Q0' : QArith_base.Qle 0 err).
   { apply Qmult_le_0_compat; [apply qpow_nonneg; unfold QArith_base.Qle; simpl; lia|].
@@ -302,14 +295,12 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 #[local] Existing Instance bt_setoid.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (Nmax : nat).
 
-(* pb and Fb enclose p and its derivative polynomials divided by k!, up to order Nmax, at precision w *)
 Definition encl w (pb : (@mpoly Bt (S d))^(S d)) (Fb : (list (@mpoly Bt (S d)))^(S d)) :=
   trel (mrel (inbE w) (S d)) p pb /\
   forall i, (i < S d)%nat -> Forall2 (mrel (inbE w) (S d)) (scaled_list p i Nmax) (tuple_nth i Fb []).
 
 Definition hstep (s : Z) : A := inject_Q (Qmake 1 (Z.to_pos (Z.shiftl 1 s))).
 
-(* the exact solution after a step of size 2^-s, given that 2^-s is in its domain *)
 Definition next k (y : E^(S d)) s : E^(S d) :=
   proj1_sig (seq_to_tuple (def := 0) (fun i => (sol d p y (qpow 2 k) (hstep s)) \_ i + y\_i) (S d)).
 
@@ -324,11 +315,9 @@ Qed.
 Variables (wc : Z) (Hwc : (0 <= wc)%Z) (pc : (@mpoly Bt (S d))^(S d)) (Fc : (list (@mpoly Bt (S d)))^(S d)).
 Hypothesis Hc : encl wc pc Fc.
 
-(* the orders of the steps of l are at most Nmax *)
 Definition orders_ok (l : list (nat * Z)) := Forall (fun x => (fst x <= Nmax)%nat) l.
 
-(* the exact trajectory along the steps of l; the weights come from the steps on balls at
-   precision wc, which must succeed, so that the steps are in the domain of the solution *)
+(* the weights come from the steps on balls at precision wc *)
 Fixpoint exact_run (l : list (nat * Z)) (y : E^(S d)) (yb : Bt^(S d)) : E^(S d) :=
   match l with
   | [] => y
@@ -339,8 +328,6 @@ Fixpoint exact_run (l : list (nat * Z)) (y : E^(S d)) (yb : Bt^(S d)) : E^(S d) 
     end
   end.
 
-(* runs on balls with the same step sizes, at any precision w and with any orders, enclose
-   the exact trajectory *)
 Lemma run_sound w (Hw : (0 <= w)%Z) pb Fb (He : encl w pb Fb) :
   forall l l' y yb yw r, orders_ok l -> orders_ok l' -> map snd l' = map snd l ->
   trel (inbE wc) y yb -> trel (inbE w) y yw -> run wc pc Fc l yb <> None ->
@@ -362,7 +349,6 @@ Proof.
     exact (inbE_proper w _ _ _ Ew (Hw2 i Hi)).
 Qed.
 
-(* the run along l, cut after j + 1 steps, is one step after the run cut after j steps *)
 Lemma exact_run_prefix l : forall y yb j, orders_ok l -> trel (inbE wc) y yb -> (j < length l)%nat -> run wc pc Fc l yb <> None ->
   let s := nth j (map snd l) 0%Z in
   abs (hstep s) <= rad d p (exact_run (firstn j l) y yb) (qpow 2 (run_weight wc pc Fc l yb j)) /\

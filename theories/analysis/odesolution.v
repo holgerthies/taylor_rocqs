@@ -1,34 +1,48 @@
-(* Solutions of ODEs: definition, gluing of two solutions, and uniqueness. *)
+(*
+   Solutions of ODEs: definition, gluing and uniqueness
+
+   Definitions:
+     ode_solution_on D F y == y solves y' = F(y) on D
+     ivp_solution_on D F t0 y0 y == moreover y(t0) = y0
+     ode_solution F a b y, ivp_solution F t0 y0 t1 y == the case of real time on [a, b]
+         and [t0, t1]
+     poly_field p == the vector field on E^d given by the polynomials p
+     glue y1 y2 a b c == y1 on [a, b] and y2 on [b, c]
+     box_lipschitz F B L == F is bounded by L and Lipschitz with constant L on the ball
+         |x| <= B
+
+   Main results:
+     deriv_cont_start, deriv_cont_end : a derivative is continuous at the ends of the
+         interval
+     ode_glue : two solutions on [a, b] and [b, c] that agree at b give a solution on
+         [a, c]
+     solution_bound : a solution on [a, b] is bounded
+     ode_unique, ode_unique_back : if F is Lipschitz on every ball, solutions that agree
+         at a (or at b) are equal on [a, b]
+     solution_unique, solution_unique_back : the same for polynomial vector fields
+*)
 From Stdlib Require Import Classes.CRelationClasses QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean powers polynomial normedspace derivative powerseries.
 
-(* Solutions of ordinary differential equations y' = F(y) for a right-hand side
-   F : E -> E, with time in a normed algebra K acting on the normed space E (real time on an
-   interval as the main instance), and the polynomial right-hand sides on E^d for a
-   normed algebra E used by the solver. *)
 Section ODESolution.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Local Open Scope algebra_scope.
 
-(* y solves y' = F(y) on a domain D of a normed algebra K acting on E *)
 Definition ode_solution_on {K E} `{NormedAlgebra (CR := CR) K} `{NormedSpace (CR := CR) E} `{!NormedModule K E}
   (D : K -> Prop) (F : E -> E) (y : K -> E) : Type :=
   is_derivative_on D y (fun t => F (y t)).
 
-(* y solves y' = F(y), y(t0) = y0 on D, for a given t0 in D *)
 Definition ivp_solution_on {K E} `{NormedAlgebra (CR := CR) K} `{NormedSpace (CR := CR) E} `{!NormedModule K E}
   (D : K -> Prop) (F : E -> E) (t0 : K) (y0 : E) (y : K -> E) : Type :=
   (y t0 == y0) * ode_solution_on D F y.
 
-(* real time: y solves y' = F(y) on [a, b] *)
 Definition ode_solution {E} `{NormedSpace (CR := CR) E} (F : E -> E) (a b : R) (y : R -> E) : Type :=
   ode_solution_on (NormedModule0 := scalar_module) (in_interval a b) F y.
 
-(* y solves y' = F(y), y(t0) = y0 on [t0, t1] *)
 Definition ivp_solution {E} `{NormedSpace (CR := CR) E} (F : E -> E) (t0 : R) (y0 : E) (t1 : R) (y : R -> E) : Type :=
   ivp_solution_on (NormedModule0 := scalar_module) (in_interval t0 t1) F t0 y0 y.
 
@@ -36,8 +50,6 @@ Lemma solution_restrict {E} `{NormedSpace (CR := CR) E} (F : E -> E) a b a' b' y
   a <= a' -> b' <= b -> ode_solution F a b y -> ode_solution F a' b' y.
 Proof. apply is_derivative_restrict. Qed.
 
-(* a solution stays one for an equal right-hand side, an equal initial value and a
-   shorter interval *)
 Lemma ivp_solution_change {E} `{NormedSpace (CR := CR) E} (F G : E -> E) t0 y0 y0' t1 t1' y :
   (forall x, F x == G x) -> y0 == y0' -> t1' <= t1 -> ivp_solution F t0 y0 t1 y -> ivp_solution G t0 y0' t1' y.
 Proof.
@@ -46,7 +58,6 @@ Proof.
   apply (is_derivative_restrict _ _ t0 t1); auto. apply le_refl.
 Qed.
 
-(* the right-hand side given by polynomials p_0, ..., p_(d-1) over a semiring A *)
 Definition poly_field {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) (x : A^d) : A^d := tuple_map (fun q => q.[x]) p.
 
 Lemma poly_field_nth {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) x i : (i < d)%nat ->
@@ -59,8 +70,6 @@ Proof.
   apply (pmeval_proper2 (R := A) d (tuple_nth i p 0) (tuple_nth i p 0)); [reflexivity|exact Exy].
 Qed.
 
-(* for polynomials over a normed algebra E, the components of a solution on E^(d+1)
-   satisfy y_i' = p_i(y), for time in a normed algebra K acting on E *)
 Lemma poly_solution_on {K E} `{NormedAlgebra (CR := CR) K} `{NormedAlgebra (CR := CR) E} `{!NormedModule K E}
   {d} (p : (@mpoly E (S d))^(S d)) (D : K -> Prop) y :
   iffT (ode_solution_on D (poly_field p) y)
@@ -83,14 +92,7 @@ Lemma poly_solution {E} `{NormedAlgebra (CR := CR) E} {d} (p : (@mpoly E (S d))^
 Proof. exact (poly_solution_on (NormedModule0 := scalar_module) p (in_interval a b) y). Defined.
 End ODESolution.
 
-(* Gluing solutions.
-   - deriv_glue: derivatives on [a, b] and [b, c] whose derivatives are continuous at b
-     give a derivative on [a, c]; the continuity follows from the uniform derivative
-     itself (deriv_cont_end, deriv_cont_start).
-   - ode_glue: for a < b < c, two solutions of y' = F(y) on [a, b] and [b, c], E a normed space, that
-     agree at b glue to one solution on [a, c]; the time is projected onto [a, b] and onto
-     [b, c], so no case distinction on t is needed.
-   The case distinctions x <= b or b <= x in the proofs use le_cases (archimedean.v). *)
+(** * Gluing solutions *)
 
 Section Glue.
 Context `{CR : ConstructiveReals}.
@@ -105,7 +107,6 @@ Proof. intros. apply abs_pos. apply sub_nonneg. auto. Qed.
 Lemma abs_sym u v : abs (u - v) == abs (v - u).
 Proof. setoid_replace (u - v) with (- (v - u)) by ring. apply abs_opp. Qed.
 
-(* D s <= c s with s >= k > 0 gives D <= c *)
 Lemma le_div D c s k : Qlt 0 k -> inject_Q k <= s -> D * s <= c * s -> D <= c.
 Proof.
   intros K Ks L. apply (le_cases D c); auto. intros C.
@@ -132,7 +133,6 @@ Proof. intros L. apply (le_plus_compat _ _ u) in L. setoid_replace (0 + u) with 
 Section General.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-(* the derivative estimates at (x, y) and (y, x) together *)
 Lemma deriv_swap f f' a b e d (D : deriv_bound f f' a b e d) x y :
   in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q d ->
   `|vsub (f' y) (f' x)| * abs (y - x) <= (inject_Q e + inject_Q e) * abs (y - x).
@@ -152,7 +152,6 @@ Proof.
   apply (le_div _ _ (abs (u - w)) k); auto. apply (deriv_swap f f' a b e d D); auto.
 Qed.
 
-(* the derivative is continuous at the ends of the interval *)
 Lemma deriv_cont_end f f' a b (D : is_derivative f f' a b) h e : Qlt 0 h -> Qlt 0 e -> inject_Q h <= b - a ->
   {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> b - x <= inject_Q c -> `|vsub (f' x) (f' b)| <= inject_Q e}.
 Proof.
@@ -232,7 +231,6 @@ Proof.
   apply le_le_plus_le; auto.
 Qed.
 
-(* joining derivatives on [a, b] and [b, c] *)
 Lemma glue_split (fx fy fb gx gb : E) (s1 s2 : R) :
   vsub (vsub fy fx) (vscale (s1 + s2) gx) ==
   vadd (vsub (vsub fb fx) (vscale s1 gx)) (vadd (vsub (vsub fy fb) (vscale s2 gb)) (vscale s2 (vsub gb gx))).
@@ -283,7 +281,7 @@ Proof.
   assert (Sp : vscale (y - x) (f' x) == vscale ((b - x) + (y - b)) (f' x)) by (apply vscale_proper; [ring|reflexivity]).
   apply (le_cases x b); intros Xb; apply (le_cases y b); intros Yb.
   - apply (le_trans _ _ _ (Sl x y (conj X0 Xb) (conj Y0 Yb) R1)). exact Sc.
-  - (* x <= b <= y *)
+  -
     rewrite Sp, (glue_split (f x) (f y) (f b)), Ee.
     assert (Bx : abs (b - x) <= abs (y - x)).
     { rewrite !abs_le_sub; auto; [|apply (le_trans _ _ _ Xb Yb)]. apply le_plus_compat. auto. }
@@ -298,7 +296,7 @@ Proof.
                                 (le_trans _ _ _ By R2))).
       apply mul_le_compat_pos; auto.
     + rewrite norm_vsub_sym. apply Cl; auto; [split; auto|]. rewrite <- (abs_le_sub x b Xb). apply (le_trans _ _ _ Bx R3).
-  - (* y <= b <= x *)
+  -
     rewrite Sp, (glue_split (f x) (f y) (f b)), Ee.
     assert (Bx : abs (b - x) <= abs (y - x)).
     { rewrite (abs_sym b x), (abs_sym y x), !abs_le_sub; auto; [|apply (le_trans _ _ _ Yb Xb)].
@@ -318,13 +316,9 @@ Proof.
   - apply (le_trans _ _ _ (Sr x y (conj Xb X1) (conj Yb Y1) R2)). exact Sc.
 Qed.
 
-(* two solutions of y' = F(y) on [a, b] and on [b, c] that agree at b, glued into one
-   solution on [a, c] by projecting the time onto [a, b] and onto [b, c]; this needs no case
-   distinction on t *)
 Definition glue (y1 y2 : R -> E) (a b c t : R) : E :=
   vsub (vadd (y1 (a + interval_proj (b - a) (t - a))) (y2 (b + interval_proj (c - b) (t - b)))) (y1 b).
 
-(* a rational 0 < h <= b - a gives a < b *)
 Lemma gap_lt (x y : R) (h : Q) : Qlt 0 h -> inject_Q h <= y - x -> CRlt CR x y.
 Proof.
   intros H0 L. apply (CRle_lt_trans _ (x + inject_Q 0)).
@@ -335,7 +329,6 @@ Proof.
       apply le_le_plus_le; [apply le_refl|exact L].
 Qed.
 
-(* a < b gives a rational 0 < h <= b - a *)
 Lemma lt_gap (x y : R) : CRlt CR x y -> {h : Q | Qlt 0 h /\ inject_Q h <= y - x}.
 Proof.
   intros L. destruct (CR_Q_dense CR x y L) as [q1 [X1 Y1]].
@@ -396,17 +389,10 @@ Defined.
 End General.
 End Glue.
 
-(* Uniqueness of solutions of y' = F(y) on a normed space E for a field F that is
-   bounded and Lipschitz on every ball |x| <= B (box_lipschitz): two solutions on [a, b]
-   with the same value at a are equal on [a, b] (ode_unique), and the same from b
-   (ode_unique_back).  Polynomial fields on E^(d+1) for a normed algebra E are an
-   instance (poly_field_lip, solution_unique).  The proof is constructive:
-   - a function with |f'| <= C on [x, y] satisfies |f y - f x| <= C (y - x) (mean_value);
-   - both solutions are bounded on [a, b] (solution_bound);
-   - on a subinterval of length h with L h <= 1/2 the difference e of two solutions that
-     agree at its start satisfies |e| <= D 2^-n for every n, so e = 0 (local_unique);
-   - [a, b] is covered by finitely many such subintervals (ode_unique);
-   - polynomials over a normed algebra are Lipschitz on boxes (poly_lip). *)
+(** * Uniqueness *)
+(* On a subinterval of length h with L h <= 1/2 the difference of two solutions that
+   agree at its start is at most D 2^-n for every n, hence 0; finitely many such
+   subintervals cover [a, b]. *)
 
 Section Lipschitz.
 Context `{CR : ConstructiveReals}.
@@ -415,10 +401,8 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-(* polynomials over a normed algebra E *)
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
-(* x and y lie in the box |x_k|, |y_k| <= B and differ by at most e in every component *)
 Definition comp_close {n} (B : Q) (x y : E^n) (e : R) := forall k, (k < n)%nat ->
   `|tuple_nth k x 0| <= inject_Q B /\ `|tuple_nth k y 0| <= inject_Q B /\
   `|vsub (tuple_nth k x 0) (tuple_nth k y 0)| <= e.
@@ -462,7 +446,6 @@ Proof.
         rewrite add0. apply mul_le_le_compat_pos; auto; apply norm_nonneg.
       * set (a0 := eval_tuple h0 xs) in *. set (b0 := eval_tuple h0 ys) in *.
         set (a1 := eval_tuple _ (tuple_cons x0 xs)) in *. set (b1 := eval_tuple _ (tuple_cons y0 ys)) in *.
-        (* a0 + x0 a1 - (b0 + y0 b1) = (a0 - b0) + x0 (a1 - b1) + (x0 - y0) b1 *)
         assert (Eq : vsub (a0 + x0 * a1) (b0 + y0 * b1) == vadd (vsub a0 b0) (vadd (x0 * vsub a1 b1) (vsub x0 y0 * b1))).
         { rewrite !alg_add, vsub_vadd, (vsub_split (x0 * a1) (x0 * b1) (y0 * b1)), mul_vsub_r, (mulC (vsub x0 y0)), mul_vsub_r, !(mulC b1).
           reflexivity. }
@@ -486,8 +469,6 @@ Local Open Scope algebra_scope.
 Section General.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-(* mean value inequality: |f'| <= C on [x, y] implies |f y - f x| <= C (y - x).
-   [x, y] is cut into N pieces of length at most the delta for eps. *)
 Lemma mean_value (f f' : R -> E) a b (D : is_derivative f f' a b) (C x y : R) :
   in_interval a b x -> in_interval a b y -> x <= y ->
   (forall s, in_interval x y s -> `|f' s| <= C) -> `|vsub (f y) (f x)| <= C * (y - x).
@@ -571,7 +552,6 @@ Qed.
 End General.
 End MeanValue.
 
-(* maxima and minima of finitely many rationals *)
 Lemma fold_max_ge (f : nat -> Q) l i : In i l -> (f i <= fold_right Qmax 0 (map f l))%Q.
 Proof.
   induction l; simpl; [tauto|]. intros [E|I].
@@ -599,22 +579,17 @@ Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-(* x and y lie in the ball |x| <= B and are at distance at most e *)
 Definition close (B : Q) (x y : E) (e : R) := `|x| <= inject_Q B /\ `|y| <= inject_Q B /\ `|vsub x y| <= e.
 
-(* F is bounded by L on the ball |x| <= B and Lipschitz there with constant L *)
 Definition box_lipschitz (F : E -> E) (B L : Q) := (0 <= L)%Q /\
   forall x y e, 0 <= e -> close B x y e -> `|F x| <= inject_Q L /\ `|vsub (F x) (F y)| <= inject_Q L * e.
 
-(* the field F, bounded and Lipschitz on every ball *)
 Variable F : E -> E.
 Variable F_lip : forall B : Q, (0 <= B)%Q -> { L : Q | box_lipschitz F B L }.
 Variables (a b : R).
 
-(* w solves y' = F(y) on [a, b] *)
 Local Notation solves w := (ode_solution F a b w).
 
-(* the constant of F on the ball |x| <= B *)
 Definition lip (B : Q) : Q := proj1_sig (F_lip (Qmax 0 B) (Q.le_max_l 0 B)).
 
 Lemma lip_spec B x y e : 0 <= e -> close B x y e ->
@@ -628,7 +603,6 @@ Qed.
 Lemma lip_nonneg B : (0 <= lip B)%Q.
 Proof. unfold lip. destruct (F_lip (Qmax 0 B) (Q.le_max_l 0 B)) as [L [L0 HL]]. exact L0. Qed.
 
-(* the points a + j del cover [a, b] for some N *)
 Lemma cover (del : Q) : (0 < del)%Q -> { N : nat | b <= a + inject_Q (qnat N * del) }.
 Proof.
   intros Hd. set (U := qupper (b - a)). destruct (Qarchimedean (U / del)) as [P HP].
@@ -663,7 +637,6 @@ Proof.
   setoid_replace (qnat 0 * del)%Q with 0%Q by (unfold qnat; simpl; ring). rewrite Q0. ring.
 Qed.
 
-(* a solution is bounded on [a, b] *)
 Lemma solution_bound w (Dw : solves w) :
   exists B : Q, (0 <= B)%Q /\ forall t, in_interval a b t -> `|w t| <= inject_Q B.
 Proof.
@@ -702,8 +675,6 @@ Proof.
   intros t It. apply (Claim N); auto. apply (le_trans _ _ _ (proj2 It) HN).
 Qed.
 
-(* two solutions that agree at s and are bounded by B agree on [s, t] if t - s <= h and
-   lip B h <= 1/2: by the mean value inequality |y - z| <= 2 B 2^-n for every n *)
 Lemma local_unique y z (Dy : solves y) (Dz : solves z) (B h : Q) :
   (0 <= B)%Q -> (0 <= h)%Q -> (lip B * h <= Qmake 1 2)%Q ->
   (forall t, in_interval a b t -> `|y t| <= inject_Q B) ->
@@ -774,8 +745,6 @@ Proof.
 Qed.
 End Unique.
 
-(* uniqueness from the right end: reflect time, t -> -t, which turns y' = F(y) into
-   y' = -F(y) *)
 Section Backward.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -796,7 +765,6 @@ Qed.
 Variable F : E -> E.
 Variable F_lip : forall B : Q, (0 <= B)%Q -> { L : Q | box_lipschitz F B L }.
 
-(* the field -F *)
 Definition neg_field (x : E) : E := vopp (F x).
 
 Lemma neg_field_lip B : (0 <= B)%Q -> { L : Q | box_lipschitz neg_field B L }.
@@ -809,7 +777,6 @@ Qed.
 Lemma solves_reflect a b w : ode_solution F a b w -> ode_solution neg_field (- b) (- a) (fun t => w (- t)).
 Proof. intros Dw. exact (deriv_reflect _ _ _ _ Dw). Qed.
 
-(* two solutions that agree at b agree on [a, b] *)
 Theorem ode_unique_back a b y z (Dy : ode_solution F a b y) (Dz : ode_solution F a b z) :
   y b == z b -> forall t, in_interval a b t -> y t == z t.
 Proof.
@@ -828,7 +795,7 @@ Proof.
 Qed.
 End Backward.
 
-(* polynomial fields on E^(d+1) with the maximum norm, E a normed algebra *)
+(** * Polynomial vector fields *)
 Section Polynomial.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -837,7 +804,6 @@ Local Open Scope algebra_scope.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
-(* the maximum of the constants of the components *)
 Lemma poly_field_lip (B : Q) : (0 <= B)%Q -> { L : Q | box_lipschitz (poly_field p) B L }.
 Proof.
   intros HB. set (Lf := fun i => proj1_sig (poly_lip _ (tuple_nth i p 0) B HB)).
@@ -864,7 +830,6 @@ Proof.
     apply (le_trans _ _ _ (proj2 (HLi x y e He C))). rewrite !(mulC _ e). apply mul_le_compat_pos; auto. apply archimedean.Qle, G.
 Qed.
 
-(* componentwise statements, as used by the solver *)
 Theorem solution_unique a b y z
   (Dy : ode_solution (poly_field p) a b y) (Dz : ode_solution (poly_field p) a b z) :
   (forall k, (k <= d)%nat -> tuple_nth k (y a) 0 == tuple_nth k (z a) 0) ->

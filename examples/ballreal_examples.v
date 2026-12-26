@@ -1,3 +1,6 @@
+(*
+   Runs of the solver for real problems
+*)
 From Stdlib Require Import ZArith QArith List.
 Require Import tuple polyivp ball breal ballsolver ballreal testsystems.
 Import ListNotations.

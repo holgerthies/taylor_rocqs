@@ -1,11 +1,31 @@
-(* The ball solver for polynomial IVPs y' = p(y), y(0) = y0 with coefficients in an exact
-   ring C, over a complete normed algebra E, on a ball type Bt (ball.v).
+(*
+   The solver on balls, for coefficients in an exact ring
 
-   C gives the values c_val : C -> E and balls c_ball w c n enclosing c / n, and bt_of w
-   encloses a value of E in a ball at precision w.  The derivative polynomials are
-   computed over C up to the order needed (Fis_at) and mapped to balls at each precision; they enclose
-   the derivative polynomials over E (enclosure_data).  The steps of the solver are chosen
-   by next_step / steps / solve on balls only. *)
+   The coefficients lie in a ring C, the solution in a complete normed algebra E, and
+   the computations use balls of type Bt.
+
+   Definitions:
+     CoeffVal, CoeffBall, CoeffsSound == coefficients as elements of E and as balls
+     BallApprox, ApproxSound == balls enclosing given elements of E
+     ivp_data ivp Nmax == the initial value in E and the derivative polynomials computed
+         so far, for orders up to Nmax
+     prepare ivp Nmax == the data of the problem ivp
+     with_start D y0 == the same problem with the initial value y0
+     order Nmax w == the order w / 3 of the Taylor polynomials, at most Nmax
+     step_size j r == the exponent s of the step size 2^-s = 2^-j h_max
+     next_step == the next step and its exponent, if it succeeds
+     approx_run D T w N j == the steps until T at the precision w, with order N and step
+         sizes 2^-j h_max, and whether they reach T
+     raise_prec == repeats approx_run with a higher precision until T is reached
+     solve D T k wmax == the precision and the steps until T with their balls, for at
+         most k steps and precision at most wmax
+     choose_steps D T k wmax == only the precision and the exponents of the steps
+
+   Main results:
+     encl_D : the balls enclose the data of the problem
+     approx_run_is_run, solve_run, choose_steps_run : the results are runs of the steps
+         of next_step
+*)
 From Stdlib Require Import ZArith QArith Qround Qabs Qminmax Qpower List Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -13,11 +33,9 @@ Require Import tuple algebra archimedean formalsolution polynomial polyivp trans
 Require Import ball ballstep.
 Import ListNotations.
 
-(* the coefficients of C as elements of E and as balls *)
 Class CoeffVal (C E : Type) := c_val : C -> E.
 Class CoeffBall (C Bt : Type) := c_ball : Z -> C -> positive -> Bt.
 
-(* balls enclosing elements of E *)
 Class BallApprox (E Bt : Type) := bt_of : Z -> E -> Bt.
 
 Lemma mrel_map {X Y Z} (R : X -> Y -> Prop) (S : Y -> Z -> Prop) (g : X -> Z) n p q :
@@ -27,7 +45,6 @@ Proof.
   intros p q F. induction F; simpl; constructor; auto.
 Qed.
 
-(* the same for maps on both sides, and for the lists scaled by scale_list *)
 Lemma mrel_map_both {X Y X' Y'} (R : X -> Y -> Prop) (S : X' -> Y' -> Prop) (f : X -> X') (g : Y -> Y') n p q :
   (forall a b, R a b -> S (f a) (g b)) -> mrel R n p q -> mrel S n (mpoly_map f p) (mpoly_map g q).
 Proof. intros G. revert p q. induction n; simpl; auto. intros p q F. induction F; simpl; constructor; auto. Qed.
@@ -58,7 +75,6 @@ Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt := Bt)}.
 Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB : !CoeffBall C Bt} `{BA : !BallApprox E Bt}.
 
-(* c_val is a ring homomorphism and the balls enclose the values *)
 Class CoeffsSound := {
   c_val0 : c_val 0 == 0;
   c_val1 : c_val 1 == 1;
@@ -69,9 +85,6 @@ Class CoeffsSound := {
 Class ApproxSound := bt_of_inb w : (0 <= w)%Z -> forall x, inbE w x (bt_of w x).
 End Sound.
 
-(* The initial value of an IVP in E, and its derivative polynomials over C up to order ord.
-   The solver uses orders up to Nmax; it computes the polynomials of order above ord when it
-   needs them (Fis_at) *)
 Record ivp_data {C : Type} `{RawRingWithOpp (A := C)} {E : Type} {d} (ivp : APIVP (C := C) (d := S d)) (Nmax : nat) := {
   Fis : (list (@mpoly C (S d)))^(S d);
   ord : nat;
@@ -85,28 +98,23 @@ Arguments start {C _ _ _ E d ivp Nmax}.
 Section Data.
 Context {C : Type} `{RawRingWithOpp (A := C)} {E Bt : Type} `{CV : CoeffVal C E} `{CB : CoeffBall C Bt} `{BA : BallApprox E Bt}.
 
-(* no derivative polynomials computed yet *)
 Definition prepare {d} (ivp : APIVP (C := C) (d := S d)) Nmax : ivp_data (E := E) ivp Nmax :=
   {| Fis := taylor_lists (vecp (fun c : C => c) (S d) ivp.(ivp_rhs)) 0; ord := 0; Fis_ok := eq_refl;
      start := tuple_map c_val ivp.(ivp_y0) |}.
 
-(* the derivative polynomials of order exactly N *)
 Definition Fis_at {d} {ivp : APIVP (C := C) (d := S d)} {Nmax} (D : ivp_data (E := E) ivp Nmax) N :=
   taylor_lists_from (vecp (fun c : C => c) (S d) ivp.(ivp_rhs)) (ord D) (Fis D) N.
 Lemma Fis_at_ok {d} {ivp : APIVP (C := C) (d := S d)} {Nmax} (D : ivp_data (E := E) ivp Nmax) N :
   Fis_at D N = taylor_lists (vecp (fun c : C => c) (S d) ivp.(ivp_rhs)) N.
 Proof. unfold Fis_at. rewrite (Fis_ok D). apply taylor_lists_from_ok. Qed.
 
-(* the same data with the derivative polynomials up to order at least N *)
 Definition extend {d} {ivp : APIVP (C := C) (d := S d)} {Nmax} (D : ivp_data (E := E) ivp Nmax) N : ivp_data ivp Nmax :=
   if Nat.leb N (ord D) then D else {| Fis := Fis_at D N; ord := N; Fis_ok := Fis_at_ok D N; start := start D |}.
 
-(* the same IVP from the initial value y0 *)
 Definition with_start {d} {ivp : APIVP (C := C) (d := S d)} {Nmax} (D : ivp_data (E := E) ivp Nmax) (y0 : E^(S d)) : ivp_data ivp Nmax :=
   {| Fis := Fis D; ord := ord D; Fis_ok := Fis_ok D; start := y0 |}.
 
-(* the initial balls, the right-hand side and the derivative polynomials divided by k! at
-   precision w; dividing before rounding is more precise than multiplying by a ball for 1/k! *)
+(* dividing by k! before rounding is more precise than multiplying by a ball for 1/k! *)
 Definition ball_y0 {d} {ivp : APIVP (C := C) (d := S d)} {Nmax} (D : ivp_data (E := E) ivp Nmax) w : Bt^(S d) :=
   tuple_map (bt_of w) (start D).
 Definition ball_rhs w d (rhs : (PolyExpr C)^(S d)) : (@mpoly Bt (S d))^(S d) :=
@@ -115,11 +123,9 @@ Definition ball_Fis w d (F : (list (@mpoly C (S d)))^(S d)) : (list (@mpoly Bt (
   tuple_map (scale_list (fun k => let n := fact_pos k in fun c => c_ball w c n)) F.
 End Data.
 
-(* The choices of the solver.  None of them matters for correctness; solver_reaches (reach.v)
-   shows that the solver reaches T if the solution exists until then.
-   - order: the Taylor polynomials have order w / 3 (rounded up), but at most Nmax;
-   - the step sizes are h = 2^-j h_max, where j = 0 as long as the order is less than Nmax, and j
-     is increased by 1 after every attempt with the order Nmax (raise_prec). *)
+(** * The choices of the solver *)
+(* None of them matters for correctness; solver_reaches (reach.v) shows that the solver
+   reaches T if the solution exists until then. *)
 Definition order Nmax w := Nat.min (Z.to_nat (- (- w / 3))) Nmax.
 
 Lemma order_le Nmax w : (order Nmax w <= Nmax)%nat.
@@ -128,11 +134,8 @@ Proof. unfold order. lia. Qed.
 Lemma order_pos Nmax w : (1 <= Nmax)%nat -> (0 < w)%Z -> (1 <= order Nmax w)%nat.
 Proof. intros HN W. unfold order. pose proof (Z.div_lt_upper_bound (- w) 3 0 ltac:(lia) ltac:(lia)). lia. Qed.
 
-(* the exponent s of the step size 2^-s = 2^-j h_max, where r = 4 M / rho and h_max = rho / (16 M)
-   (4 r <= 1 / h) is rounded down to a power of 2 *)
 Definition step_size (j : Z) (r : Q) : Z := (Z.log2_up (Qceiling (4 * r)%Q) + j)%Z.
 
-(* the balls enclose the polynomials over E *)
 Section Enclosure.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -155,7 +158,6 @@ Qed.
 
 Variables (w : Z) (w0 : (0 <= w)%Z) (d : nat) (rhs : (PolyExpr C)^(S d)) (Nmax : nat).
 
-(* the right-hand side over E *)
 Definition pE : (@mpoly E (S d))^(S d) := vecp c_val (S d) rhs.
 
 Lemma enclosure_data :
@@ -188,7 +190,6 @@ Context {C : Type} `{RawRingWithOpp (A := C)} {Ev Bt : Type} `{CB : CoeffBall C 
 #[local] Existing Instance bt_setoid.
 Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := Ev) ivp Nmax).
 
-(* a step of order N only uses the derivative polynomials up to order N *)
 Lemma step_lists f w p N n s y : (N <= n)%nat ->
   step w p (ball_Fis w d (taylor_lists f N)) N s y = step w p (ball_Fis w d (taylor_lists f n)) N s y.
 Proof.
@@ -201,7 +202,6 @@ Proof.
   rewrite <- (taylor_list_skipn _ _ n N L). rewrite Nat.sub_diag. cbn [skipn]. f_equal.
 Qed.
 
-(* the steps with the exponents ss, all of order N *)
 Definition const_order (N : nat) (ss : list Z) : list (nat * Z) := map (pair N) ss.
 
 Lemma const_order_snd N ss : map snd (const_order N ss) = ss.
@@ -217,7 +217,6 @@ Proof.
   destruct step; [apply IH|reflexivity].
 Qed.
 
-(* all steps ss at precision w with order N *)
 Definition brun w N ss :=
   run w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D N)) (const_order N ss) (ball_y0 D w).
 
@@ -225,14 +224,9 @@ Lemma brun_run w N ss : (N <= Nmax)%nat ->
   brun w N ss = run w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) (const_order N ss) (ball_y0 D w).
 Proof. intros L. unfold brun. rewrite !Fis_at_ok. apply run_lists, L. Qed.
 
-(* the radii of the balls y are at most 1 *)
 Definition narrow w (y : Bt^(S d)) : bool :=
   forallb (fun i => Z.leb (e (bt_norm w (tuple_nth i y (bt_zero w)))) (Z.shiftl 1 w)) (seq 0 (S d)).
 
-(* The next step from the balls y, with its exponent s: the step of ballstep.v (next_step_ok) of the
-   size 2^-j h_max (step_size).  It fails if the radius of a ball is larger than 1, or if the
-   step size is below 2^-w.  p and F are the right-hand side and its derivative polynomials;
-   the weight exponent and the rate r = 4 M / rho are computed once *)
 Definition next_step (p : (@mpoly Bt (S d))^(S d)) F w N j (y : Bt^(S d)) : option (Z * Bt^(S d)) :=
   if narrow w y then
     let k := weight_exp w y in
@@ -255,7 +249,6 @@ Proof.
   destruct step eqn:St; [|discriminate]. intros Hs. injection Hs as <- <-. split; [reflexivity|exact St].
 Qed.
 
-(* the run whose steps are those of next_step, with the exponents ss *)
 Fixpoint srun w N j (ss : list Z) (y : Bt^(S d)) : option (Bt^(S d)) :=
   match ss with [] => Some y | s :: ss' =>
     match next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) w N j y with
@@ -277,11 +270,9 @@ Proof.
   destruct next_step as [[s1 y']|]; [|reflexivity]. destruct Z.eqb; [apply IH|reflexivity].
 Qed.
 
-(* The steps until time T at the fixed precision w, with order N and step sizes 2^-j h_max (the
-   first algorithm in the paper); w, N and j are arbitrary: l are the steps so far (last step first), each with its exponent s, i.e. size 2^-s,
-   and the ball after it; t is the time in units of 2^-w, a the ball at this time, and k the
-   number of steps that are left.  The result is true if the steps reach T, and false if there
-   are no steps left or a step fails. *)
+(* l are the steps so far, last step first, each with its exponent and the ball after
+   it; t is the time in units of 2^-w, a the ball at this time, and k the number of
+   steps that are left *)
 Fixpoint approx_run_with p F (T : Q) (w : Z) (N : nat) (j : Z) (k : nat) (l : list (Z * Bt^(S d))) (t : Z) (a : Bt^(S d))
   : bool * list (Z * Bt^(S d)) :=
   if Qle_bool T (t # Z.to_pos (Z.shiftl 1 w)) then (true, rev' l) else
@@ -295,7 +286,6 @@ Fixpoint approx_run_with p F (T : Q) (w : Z) (N : nat) (j : Z) (k : nat) (l : li
 
 Definition approx_run T w N j := approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) T w N j.
 
-(* the polynomials up to the order N are enough *)
 Lemma approx_run_order (D' : ivp_data (E := Ev) ivp Nmax) T w N j k : (N <= Nmax)%nat -> forall l t a,
   approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D' N)) T w N j k l t a = approx_run T w N j k l t a.
 Proof.
@@ -304,14 +294,11 @@ Proof.
   rewrite (step_lists _ _ _ _ _ _ _ L). destruct step; [apply IH|reflexivity].
 Qed.
 
-(* the time after steps with the exponents ss *)
 Definition time (ss : list Z) : Q :=
   Qred (fold_left (fun t s => t + Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q ss 0%Q).
 
-(* The outer loop (the second algorithm in the paper): the steps from time 0 at precision w, with
-   the order given by order and step sizes 2^-j h_max; if they do not reach T, again at the
-   precision 3/2 w, at most wmax, and with j + 1 if the order was already Nmax.  D' contains the
-   derivative polynomials computed so far *)
+(* The next attempt has the precision 3/2 w, at most wmax, and j + 1 if the order was
+   already Nmax. D' contains the derivative polynomials computed so far. *)
 Definition next_j (w j : Z) : Z := if Nat.eqb (order Nmax w) Nmax then (j + 1)%Z else j.
 
 Fixpoint raise_prec (D' : ivp_data (E := Ev) ivp Nmax) (T : Q) (k : nat) (wmax : Z) (n : nat) (w j : Z)
@@ -332,22 +319,17 @@ Definition start_prec (T : Q) : Z :=
   let s := step_size 0 (radius 20 (weight_exp 20 y) (ball_rhs 20 d ivp.(ivp_rhs)) y) in
   (20 + Z.max 0 (Qceiling (T * inject_Z (Z.shiftl 1 s) / 32)))%Z.
 
-(* the precision and the steps until time T with their balls, with at most k steps and
-   precision at most wmax *)
 Definition solve T k wmax : Z * list (Z * Bt^(S d)) :=
   raise_prec D T k wmax (Z.to_nat wmax) (Z.max 0 (Z.min (start_prec T) wmax)) 0.
 
-(* only the precision and the exponents of the steps *)
 Definition choose_steps T k wmax : Z * list Z :=
   let '(w, l) := solve T k wmax in (w, map fst l).
 
-(* the ball after the steps l from the ball y *)
 Definition last_ball (y : Bt^(S d)) (l : list (Z * Bt^(S d))) := last (map snd l) y.
 
 Lemma last_ball_snoc y l s a : last_ball y (l ++ [(s, a)]) = a.
 Proof. unfold last_ball. rewrite map_app. apply last_last. Qed.
 
-(* the balls of l are those of the run of its steps at precision w *)
 Definition is_run w N j (l : list (Z * Bt^(S d))) := forall i,
   srun w N j (map fst (firstn i l)) (ball_y0 D w) = Some (last_ball (ball_y0 D w) (firstn i l)).
 
@@ -385,11 +367,9 @@ Proof.
   apply IH, Z.min_glb; [lia|apply Z.div_pos; lia].
 Qed.
 
-(* the balls of solve are those of the run of its steps at its precision *)
 Lemma solve_run T k wmax : let '(w, l) := solve T k wmax in (0 <= w)%Z /\ exists j, is_run w (order Nmax w) j l.
 Proof. unfold solve. apply raise_prec_run. lia. Qed.
 
-(* the steps of choose_steps run at its precision *)
 Lemma choose_steps_run T k wmax : let '(w, ss) := choose_steps T k wmax in
   (0 <= w)%Z /\ exists j, srun w (order Nmax w) j ss (ball_y0 D w) <> None.
 Proof.
@@ -399,7 +379,6 @@ Qed.
 
 End Runs.
 
-(* the balls enclose the data of an IVP *)
 Section EnclosureData.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.

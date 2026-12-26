@@ -1,15 +1,29 @@
-(* Complex balls, and the solver for complex problems with Gaussian rational coefficients. *)
+(*
+   Complex balls, and the solver for complex problems
+
+   Definitions:
+     cball, CB x y e == the ball with center (x + i y) 2^-w and radius e 2^-w in the l1
+         norm, at the working precision w
+     cb_add, cb_mul, cb_act, cb_norm == the operations on complex balls
+     inbC w z b == the complex number z lies in b
+     GQ, mkGQ p q == the Gaussian rational p + i q, the type of the coefficients
+
+   Instances:
+     complex_ball_ops, complex_ball_sound == complex balls as balls over the normed
+         algebra of complex numbers (ball.v)
+     complex_rounding, complex_size_sound == their rounding errors are bounded (reach.v)
+
+   Main results:
+     solver_reaches_complex : the solver reaches every time up to which a complex
+         solution exists
+*)
 From Stdlib Require Import ZArith QArith Qround Qabs Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean polyivp normedspace complex odesolution ball breal.
 Require Import ballsolver reach.
 
-(* Complex balls: the center (cr + i ci) 2^-w with l1 radius ce 2^-w at working precision w,
-   an instance of the balls over a normed algebra (ball.v) for the complex numbers
-   with the l1 norm (complex.v).  The product rounds both components of the center down
-   and adds their rounding error 2 2^-w to the radius; the action of a real ball is the
-   product with the complex ball of radius e on the real axis. *)
+(** * Complex balls *)
 Record cball := CB { cr : Z; ci : Z; ce : Z }.
 
 #[global] Instance cball_setoid : Setoid cball.
@@ -19,7 +33,6 @@ Section COps.
 Open Scope Z_scope.
 Variable w : Z.
 
-(* the l1 norm of the center, times 2^w *)
 Definition cn a := Z.abs (cr a) + Z.abs (ci a).
 Definition cb_zero := CB 0 0 0.
 Definition cb_one := CB (Z.shiftl 1 w) 0 0.
@@ -27,7 +40,6 @@ Definition cb_add a b := CB (cr a + cr b) (ci a + ci b) (ce a + ce b).
 Definition cb_mul a b :=
   CB (shr w (cr a * cr b - ci a * ci b)) (shr w (cr a * ci b + ci a * cr b))
      (shr_up w (cn a * ce b + cn b * ce a + ce a * ce b) + 2).
-(* a real ball as a complex ball on the real axis *)
 Definition cb_real (c : ball) := CB (m c) 0 (e c).
 Definition cb_act (c : ball) a := cb_mul (cb_real c) a.
 Definition cb_norm a := B (cn a) (ce a).
@@ -39,7 +51,6 @@ End COps.
   bt_zero := fun _ => cb_zero; bt_one := cb_one; bt_add := fun _ => cb_add; bt_mul := cb_mul;
   bt_act := cb_act; bt_norm := fun _ => cb_norm; bt_widen := fun _ => cb_widen |}.
 
-(* rounding facts in Q *)
 Section CRounding.
 Variable w : Z.
 Hypothesis w0 : (0 <= w)%Z.
@@ -52,7 +63,6 @@ Proof. apply (P_spec w w0). Qed.
 Lemma Qmake_add a b : Qeq ((a + b)%Z # P) ((a # P) + (b # P)).
 Proof. unfold Qeq, QArith_base.Qplus. simpl. rewrite ?Pos2Z.inj_mul. ring. Qed.
 
-(* 0 <= X 2^-2w - shr X 2^-w <= 2^-w *)
 Lemma shr_round X : 0 <= (X # (P * P)) - (shr w X # P) <= 1 # P.
 Proof.
   pose proof (shr_spec w w0 X) as [S1 S2]. pose proof Pq as Hp.
@@ -63,7 +73,6 @@ Qed.
 Lemma shr_round_abs X : Qabs ((X # (P * P)) - (shr w X # P)) <= 1 # P.
 Proof. destruct (shr_round X). rewrite Qabs_pos; auto. Qed.
 
-(* Y 2^-2w <= shr_up Y 2^-w *)
 Lemma shr_up_round Y : (Y # (P * P)) <= (shr_up w Y # P).
 Proof.
   pose proof (shr_up_spec w w0 Y) as U. pose proof Pq as Hp.
@@ -71,7 +80,6 @@ Proof.
 Qed.
 End CRounding.
 
-(* x lies in the complex ball b: |x - center| <= radius in the l1 norm *)
 Section CSound.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -150,7 +158,6 @@ Proof.
   set (u := x - ca) in *. set (v := y - cb) in *. set (cm := ccenter (cb_mul w a b)).
   assert (Ex : x * y - cm == (u * v + ca * v + cb * u) + (ca * cb - cm)) by (unfold u, v; ring).
   rewrite Ex. apply (le_trans _ _ _ (cnorm_add (u * v + ca * v + cb * u) (ca * cb - cm))).
-  (* the exact part *)
   assert (Hu : `|u * v + ca * v + cb * u| <= inject_Q (ce a # P) * inject_Q (ce b # P) +
       inject_Q (cn a # P) * inject_Q (ce b # P) + inject_Q (cn b # P) * inject_Q (ce a # P)).
   { apply (le_trans _ _ _ (cnorm_add (u * v + ca * v) (cb * u))). apply le_le_plus_le;
@@ -160,7 +167,6 @@ Proof.
       apply mul_le_compat_pos; auto. apply Qmake_nonneg. unfold cn. lia.
     - apply (le_trans _ _ _ (norm_mul cb u)). unfold cb. rewrite norm_center.
       apply mul_le_compat_pos; auto. apply Qmake_nonneg. unfold cn. lia. }
-  (* the rounding of the center *)
   set (Xr := (cr a * cr b - ci a * ci b)%Z). set (Xi := (cr a * ci b + ci a * cr b)%Z).
   assert (Hr : `|ca * cb - cm| == inject_Q (Qabs ((Xr # (P * P)) - (shr w Xr # P)) + Qabs ((Xi # (P * P)) - (shr w Xi # P)))%Q).
   { cbn [norm cx_normed_space cnorm].
@@ -175,7 +181,6 @@ Proof.
       cbn [re im minus add mul opp cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_mul cr ci] in *. unfold ca, cb, cm. cbn [ccenter cb_mul cr ci re im]. unfold Xi. ring. }
   rewrite Hr. eapply le_trans; [apply le_le_plus_le; [exact Hu|apply le_refl]|].
   rewrite <- !Qmult, <- !Qplus. apply Qle.
-  (* in Q *)
   pose proof (shr_round_abs w w0 Xr) as R1. pose proof (shr_round_abs w w0 Xi) as R2. fold P in R1, R2.
   set (Y := (cn a * ce b + cn b * ce a + ce a * ce b)%Z).
   pose proof (shr_up_round w w0 Y) as U. fold P in U.
@@ -186,7 +191,6 @@ Proof.
   cbn [ce cb_mul]. fold Y. rewrite E2. rewrite EY. lra.
 Qed.
 
-(* a real in a real ball lies on the real axis of the complex ball *)
 Lemma inbC_real c cb : inb w c cb -> inbC (Cx c 0) (cb_real cb).
 Proof.
   intros [E N]. split; [exact E|]. cbn [norm cx_normed_space cnorm re im minus add opp cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_real cr ci ce].
@@ -226,7 +230,6 @@ Qed.
 Lemma cnorm_sym (x y : cx) : `|x - y| == `|y - x|.
 Proof. exact (norm_vsub_sym x y). Qed.
 
-(* the norm of the center is at most the norm of a point plus the radius *)
 Lemma inbC_size x b : inbC x b -> (0 <= ce b)%Z /\ inject_Q (cn b # P) <= `|x| + inject_Q (ce b # P).
 Proof.
   intros [E N]. split; [exact E|]. rewrite <- norm_center.
@@ -235,7 +238,6 @@ Proof.
   rewrite cnorm_sym. exact N.
 Qed.
 
-(* a complex number whose parts lie in real balls *)
 Lemma inbC_parts x a b : inb w (re x) a -> inb w (im x) b -> inbC x (CB (m a) (m b) (e a + e b)).
 Proof.
   intros [Ea Na] [Eb Nb]. split; [simpl; lia|].
@@ -263,11 +265,8 @@ Proof.
 Defined.
 End CBallSound.
 
-(* The complex instance of the solver of reach.v: sizes and bounds of complex balls,
-   Gaussian rational coefficients, complex balls of complex ball reals, and the theorem
-   solver_reaches for complex initial value problems. *)
+(** * The complex instance of the solver *)
 
-(* sizes: cn b 2^-w is the l1 norm of the center *)
 #[global] Instance complex_ball_size : BallSize cball :=
   {| bt_center := fun w b => cn b # Z.to_pos (Z.shiftl 1 w); bt_radius := fun w b => ce b # Z.to_pos (Z.shiftl 1 w) |}.
 
@@ -279,7 +278,6 @@ Hypothesis w0 : (0 <= w)%Z.
 Lemma cn_nonneg a : (0 <= cn a)%Z.
 Proof. unfold cn. lia. Qed.
 
-(* the l1 norm of the product of the centers *)
 Lemma cn_mul_Z a b : (Z.abs (cr a * cr b - ci a * ci b) + Z.abs (cr a * ci b + ci a * cr b) <= cn a * cn b)%Z.
 Proof.
   unfold cn.
@@ -338,8 +336,6 @@ Proof.
 Defined.
 End CRounding.
 
-(* complex balls of complex numbers over the ball reals: both parts at precision w + 2,
-   rounded to precision w (radius <= 2 each) *)
 #[global] Instance complex_approx : BallApprox (@cx BRealConstructive) cball := fun w x =>
   let a := round 2 (bs (re x) (Z.to_nat w + 2)) in let b := round 2 (bs (im x) (Z.to_nat w + 2)) in
   CB (m a) (m b) (e a + e b).
@@ -374,7 +370,6 @@ Proof.
     rewrite <- Zle_Qle. cbv [bt_of complex_approx]. cbn [ce]. lia.
 Qed.
 
-(* Gaussian rationals, kept in lowest terms, as coefficients *)
 Record GQ := mkGQ { gre : Q; gim : Q }.
 
 #[global] Instance GQ_setoid : Setoid GQ.
@@ -387,7 +382,6 @@ Proof. exists (@eq GQ). split; auto. intros a b c -> ->; auto. Defined.
 #[global] Instance GQ_rawRingWithOpp : @RawRingWithOpp GQ _ _ :=
   {| opp := fun a => mkGQ (- gre a)%Q (- gim a)%Q |}.
 
-(* round to nearest at precision w *)
 Definition rnd (w : Z) (q : Q) : Z := Qfloor (q * inject_Z (Z.shiftl 1 w) + (1 # 2))%Q.
 
 #[global] Instance complex_coeff_val `{CR : ConstructiveReals} : CoeffVal GQ (@cx CR) :=
@@ -504,8 +498,6 @@ Proof.
     unfold rounded in X |- *. rewrite En in X. exact X.
 Qed.
 
-(* the solver reaches every time T up to which a solution of a complex IVP with
-   Gaussian rational coefficients exists *)
 Corollary solver_reaches_complex {d} {ivp : APIVP (C := GQ) (d := S d)} {Nmax : nat}
   (D : ivp_data (E := @cx BRealConstructive) ivp Nmax) (HN : (1 <= Nmax)%nat)
   (Y : BR -> @tuple (S d) (@cx BRealConstructive)) (T : Q) :

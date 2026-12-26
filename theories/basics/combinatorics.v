@@ -1,3 +1,11 @@
+(*
+   The semiring of natural numbers, and factorials
+
+     factorial n, inv_factorial n == n! and 1 / n! in a semiring (with inverses of n +
+         1)
+     nth1 d i == the unit vector e_i in nat^d
+     nat_semiring == the natural numbers as a semiring
+*)
 From Stdlib Require Import Psatz ZArith List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -36,7 +44,6 @@ Proof.
   exists (fun n => n);simpl;auto;lia.
 Defined.
 
-(* factorial and inverse factorial *)
 Section factorial.
 Context `{SemiRing} `{@EmbedNat A _ _}.
 Context `{Sn_invertible (A := A) (H := H) (R_rawRing := R_rawRing) (H0 := H0)}.

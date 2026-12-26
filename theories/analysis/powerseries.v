@@ -1,22 +1,31 @@
-(* Power series: termwise derivative, products, and the Taylor series of a formal solution. *)
+(*
+   Power series with values in a normed space
+
+   Definitions:
+     vconverges_to s v == the sequence s converges to v
+     geo_series a K q v == |a_n| <= K q^n, and the partial sums of a differ from v by at
+         most the tail K q^M / (1 - q)
+     cprod a b == the Cauchy product
+     tterm f t n == t^n f_n / n!, the terms of a univariate Hurwitz series f at t
+     taylor_conv tau t g v == the terms of the series tau(g) at t form a geometric
+         series with limit v
+
+   Main results:
+     ps_derivative : a power series can be differentiated termwise
+     series_geometric_tail : the truncation error of a series whose terms decay
+         geometrically
+     tterm_mul : the Hurwitz product gives the Cauchy product of the terms
+     taylor_conv_add, taylor_conv_mul : taylor_conv is closed under sums and products,
+         for a homomorphism tau
+*)
 From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean combinatorics powers multiindex hurwitz formalsolution normedspace derivative.
 
-(* The derivative of a power series with coefficients in a normed module E over a normed
-   algebra A (normedspace.v).
-   Let K, z, rho >= 0 with 2 rho z <= 1, let |c_n| <= K z^n, and let s, s' be the
-   limits of
-     sum_n x^n c_n   and   sum_n (n+1) x^n c_(n+1)
-   for every x in a domain D, where |x| <= rho.  Then s' is the derivative of s on
-   D (is_derivative_on, derivative.v); for A = R and D = [a, b] this is is_derivative.  K, z and rho are elements of R, as in the ODE solver,
-   whose radius and bounds are not rationals; for eps the rational delta is
-     eps / (U + 1),   U = upper (8 K z^2).
-   The proof bounds  y^n - x^n - n x^(n-1) (y - x)  by  E_n |y - x|^2  and shows
-   sum_n K z^n E_n <= 8 K z^2.  To pass from partial sums to the limits we need
-   that <= is closed (le_closed, archimedean.v). *)
-(* rational facts for the modulus eps / (L + 1) and the split of the tolerance eta *)
+(** * The derivative of a power series *)
+(* For |c_n| <= K z^n and 2 rho z <= 1; the modulus is eps / (U + 1) with U = upper (8 K
+   z^2). *)
 Lemma mod_facts eps L : (0 < eps)%Q -> (0 <= L)%Q ->
   (0 < eps / (L + 1))%Q /\ (L * (eps / (L + 1)) <= eps)%Q.
 Proof.
@@ -44,7 +53,6 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-(* a rational upper bound *)
 Definition qupper (x : R) : Q := inject_Z (Z.of_nat (upper x)).
 
 Lemma qupper_spec x : x <= inject_Q (qupper x).
@@ -52,14 +60,11 @@ Proof.
   apply (le_trans _ _ _ (upper_spec _)). rewrite ntimes_spec, mul1, embNatQ. apply le_refl.
 Qed.
 
-(* for |x|, |y| <= rho:  |n x^(n-1) c| <= dbound rho n |c|  and
-   |y^n c - x^n c - (y - x) n x^(n-1) c| <= ebound rho n |y - x|^2 |c| *)
 Fixpoint dbound (rho : R) n : R :=
   match n with O => 0 | S n => npow rho n + rho * dbound rho n end.
 Fixpoint ebound (rho : R) n : R :=
   match n with O => 0 | S n => rho * ebound rho n + dbound rho n end.
 
-(* the sums of the bounds, for 2 rho z <= 1 *)
 Section Sums.
 Variables (rho z : R).
 Hypothesis (Hr : 0 <= rho) (Hz : 0 <= z) (Hw : (1 + 1) * (rho * z) <= 1).
@@ -67,7 +72,6 @@ Hypothesis (Hr : 0 <= rho) (Hz : 0 <= z) (Hw : (1 + 1) * (rho * z) <= 1).
 Lemma w_nonneg : 0 <= rho * z.
 Proof. apply mul_pos_pos; auto. Qed.
 
-(* 2 rho z u <= u  for 0 <= u *)
 Lemma half_step u : 0 <= u -> (1 + 1) * (rho * z) * u <= u.
 Proof.
   intros U. setoid_replace u with (1 * u) at 2 by ring.
@@ -128,7 +132,6 @@ Proof.
 Qed.
 End Sums.
 
-(* power series with coefficients in a normed module E over a normed algebra A *)
 Section VectorSeries.
 Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `{!NormedModule A E}.
 
@@ -171,7 +174,6 @@ Hypothesis (Hx : `|x| <= rho) (Hy : `|y| <= rho).
 Lemma rho_nonneg : 0 <= rho.
 Proof. apply (le_trans _ _ _ (norm_nonneg x) Hx). Qed.
 
-(* dact n c = n x^(n-1) c *)
 Fixpoint dact n (c : E) : E := match n with O => vzero | S n => vadd (act_pow x n c) (act x (dact n c)) end.
 
 Lemma dact_S n c : dact (S n) c == vscale (ntimes (S n) 1) (act_pow x n c).
@@ -225,10 +227,8 @@ Variables (c : nat -> E) (K z rho : R).
 Hypothesis (HK : 0 <= K) (Hz : 0 <= z) (Hr : 0 <= rho) (Hw : (1 + 1) * (rho * z) <= 1).
 Hypothesis Hc : forall n, `|c n| <= K * npow z n.
 
-(* the constant of the error bound *)
 Definition ps_lip := K * ((1 + 1) * (1 + 1) * (1 + 1) * (z * z)).
 
-(* the error of the partial sums *)
 Lemma partial_err x y N : `|x| <= rho -> `|y| <= rho ->
   `|vsub (vsub (vps_sum c y (S N)) (vps_sum c x (S N))) (act (vsub y x) (vps_sum (vps_deriv c) x N))|
   <= ps_lip * (`|vsub y x| * `|vsub y x|).
@@ -265,7 +265,6 @@ Proof.
   set (L := qupper ps_lip) in *. set (r := `|vsub y x|).
   assert (Bx := HD x Hx). assert (By := HD y Hy).
   destruct (mod_facts eps L He L0) as [_ ML].
-  (* L |y - x| <= eps and |y - x| <= 2 upper(rho) *)
   assert (LR : inject_Q L * r <= inject_Q eps).
   { apply (le_trans _ (inject_Q L * inject_Q (ps_mod eps))).
     - apply mul_le_compat_pos; auto. apply inject_Q_nonneg; auto.
@@ -276,7 +275,6 @@ Proof.
     setoid_replace (inject_Q (2 * rq)%Q) with (inject_Q rq + inject_Q rq)
       by (rewrite <- archimedean.Qplus; apply injectQ_proper; unfold SetoidClass.equiv; simpl; ring).
     apply le_le_plus_le; apply (le_trans _ rho); auto; apply qupper_spec. }
-  (* it suffices to show the bound up to every eta > 0 *)
   apply le_closed. intros eta Heta.
   destruct (split_facts eta rq Heta (nat_Q_nonneg _)) as [T1 [T3 ST]].
   set (t1 := (eta / 3)%Q) in *. set (t3 := (eta / (3 * (2 * rq + 1)))%Q) in *.
@@ -312,13 +310,8 @@ End Main.
 End VectorSeries.
 End PowerSeriesDerivative.
 
-(* Sums and Cauchy products of series with explicit geometric bounds, with values in a
-   normed space E.  geo_series a K q v says: |a_n| <= K q^n and |v - sum_(n<M) a_n| <= K q^M / (1 - q)
-   for all n, M, with a rational ratio 0 <= q < 1.  Such series converge to v; the
-   class is closed under sums (same q) and, in a normed algebra, under Cauchy products (with
-   the ratio (1 + q) / 2).  All bounds are explicit, so no limits are taken in the proofs. *)
+(** * Geometric series and Cauchy products *)
 
-(* rational facts *)
 Definition cq (q : Q) : Q := Qinv (1 - q).
 Definition qmid (q : Q) : Q := ((1 + q) * Qmake 1 2)%Q.
 Definition econst (q : Q) : Q := ((1 + q) * cq q)%Q.
@@ -330,7 +323,6 @@ Proof. intros. unfold cq. split; [apply Qmult_inv_r; intro; lra|apply Qinv_lt_0_
 Lemma cq_ge1 q : (0 <= q)%Q -> (q < 1)%Q -> (1 <= cq q)%Q.
 Proof. intros. destruct (cq_spec q H0) as [E P]. set (c := cq q) in *. clearbody c. nra. Qed.
 
-(* (n + 1) s^n (1 - s) <= 1 *)
 Lemma key_bound s n : (0 <= s)%Q -> (s < 1)%Q -> ((qnat n + 1) * qpow s n * (1 - s) <= 1)%Q.
 Proof.
   intros S0 S1. induction n.
@@ -351,7 +343,6 @@ Proof.
   unfold cq. field. split; intro; lra.
 Qed.
 
-(* (n + 1) q^n <= E q'^n  with  q' = (1 + q) / 2,  E = (1 + q) / (1 - q) *)
 Lemma conv_bound q n : (0 <= q)%Q -> (q < 1)%Q ->
   ((qnat n + 1) * qpow q n <= econst q * qpow (qmid q) n)%Q.
 Proof.
@@ -386,7 +377,6 @@ Proof.
   nra.
 Qed.
 
-(* the tail bound of a Cauchy product: c (c + M) q^M <= D q'^M c(q') *)
 Lemma tail_bound q M : (0 <= q)%Q -> (q < 1)%Q ->
   (cq q * (cq q + qnat M) * qpow q M <= dconst q * qpow (qmid q) M * cq (qmid q))%Q.
 Proof.
@@ -407,7 +397,6 @@ Proof.
   nra.
 Qed.
 
-(* K q^M / (1 - q) becomes small *)
 Lemma geo_small Kq q eps : (0 <= Kq)%Q -> (0 <= q)%Q -> (q < 1)%Q -> (0 < eps)%Q ->
   exists N, forall M, (N <= M)%nat -> (Kq * (qpow q M * cq q) <= eps)%Q.
 Proof.
@@ -421,7 +410,6 @@ Proof.
   pose proof (key_bound q M Q0 Q1) as Kb. pose proof (qpow_nonneg q M Q0). pose proof (qnat_nonneg M).
   set (c := cq q) in *. set (X := qpow q M) in *. set (m := qnat M) in *. set (ie := Qinv eps) in *.
   set (pp := Qmake (Z.pos p) 1) in *. clearbody c X m ie pp.
-  (* (m + 1) Kq X c <= Kq c c  and  Kq c c < (m + 1) eps *)
   assert (H1 : (0 <= Kq * c * c * (1 - (m + 1) * X * (1 - q)))%Q).
   { apply Qmult_le_0_compat; [|lra]. repeat apply Qmult_le_0_compat; lra. }
   assert (H1' : ((m + 1) * (Kq * X * c) * ((1 - q) * c) == (m + 1) * (Kq * X * c))%Q)
@@ -460,7 +448,6 @@ Lemma geo_sum_le K q M k : 0 <= K -> (0 <= q)%Q -> (q < 1)%Q ->
   sum (fun j => K * inject_Q (qpow q (M + j))) k <= K * inject_Q (qpow q M * cq q)%Q.
 Proof.
   intros K0 Q0 Q1'. destruct (cq_spec q Q1') as [Ec Pc].
-  (* sum_(j<k) q^(M+j) + q^(M+k) / (1-q) = q^M / (1-q) *)
   assert (I : sum (fun j => K * inject_Q (qpow q (M + j))) k + K * inject_Q (qpow q (M + k) * cq q)%Q
               == K * inject_Q (qpow q M * cq q)%Q).
   { induction k.
@@ -550,7 +537,6 @@ Proof.
     apply le_le_plus_le; auto.
 Qed.
 
-(* a series with |a_n| <= K q^n converging to v is a geometric series with limit v *)
 Lemma geo_of_limit a K q v : (0 <= q)%Q -> (q < 1)%Q -> 0 <= K ->
   (forall n, `|a n| <= K * inject_Q (qpow q n)) -> vconverges_to (vsum a) v -> geo_series a K q v.
 Proof.
@@ -569,7 +555,6 @@ Section Algebra.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 Add Ring ERing : (ComSemiRingTheory (A := E)).
 
-(* the Cauchy product *)
 Definition cprod (a b : nat -> E) n := vsum (fun k => mul (a k) (b (n - k)%nat)) (S n).
 
 Lemma mertens a b M : vsum (cprod a b) M == vsum (fun k => mul (a k) (vsum b (M - k)%nat)) M.
@@ -666,7 +651,6 @@ Qed.
 End Algebra.
 End GeoSeries.
 
-(* the truncation error of a series whose terms decay geometrically *)
 Section GeometricTail.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -675,7 +659,6 @@ Add Ring GTRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 Context {E : Type} `{BanachSpace (CR := CR) E}.
 
-(* with |a_n| <= K th^n and 2 th <= 1:  |s_m - s_N| <= 2 K th^N - 2 K th^m for m >= N *)
 Lemma geometric_partial_diff (a : nat -> E) (K th : R) N m :
   0 <= th -> (1 + 1) * th <= 1 -> (forall n, `|a n| <= K * npow th n) -> (N <= m)%nat ->
   `|vsub (vsum a m) (vsum a N)| <= (1 + 1) * K * npow th N - (1 + 1) * K * npow th m.
@@ -698,8 +681,6 @@ Proof.
     apply le_iff_le0 in Th1. exact Th1.
 Qed.
 
-(* geometric decay of the terms: if |a_n| <= K th^n with 2 th <= 1 and the series converges
-   to v, then v is within 2 K th^N of the partial sum of the first N terms *)
 Theorem series_geometric_tail (a : nat -> E) v (K th : R) N :
   0 <= th -> (1 + 1) * th <= 1 -> (forall n, `|a n| <= K * npow th n) -> vconverges_to (vsum a) v ->
   `|vsub v (vsum a N)| <= (1 + 1) * K * npow th N.
@@ -721,16 +702,7 @@ Proof.
 Qed.
 End GeometricTail.
 
-(* The series of a Taylor homomorphism at a time t.
-   The time t is an element of a normed algebra K over which the normed algebra E is a
-   module with k (x y) = (k x) y (AlgebraModule), e.g. K = R by scalar multiplication or
-   K = E by multiplication.
-   For a univariate Hurwitz series f over E, tterm f t n = t^n f_n / n! are the terms of
-   f at t.  Sums of Hurwitz series give sums of terms, and the Hurwitz
-   product gives the Cauchy product of the terms (the Leibniz rule).  Hence for every
-   semiring homomorphism tau : P -> H[nat, E], such as the Taylor map of a derivation,
-   the relation  taylor_conv tau t g v  (the terms of tau(g) at t form a geometric series
-   with limit v) is closed under sums and products. *)
+(** * The series of a Taylor homomorphism *)
 
 Section TaylorSeries.
 Context `{CR : ConstructiveReals}.
@@ -758,7 +730,6 @@ Add Ring ERing : (ComSemiRingTheory (A := E)).
 Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K} `{K_act : !NormedModule (CR := CR) K E}
   `{!AlgebraModule K E}.
 
-(* the terms t^n f_n / n! of a univariate series f at t *)
 Definition tterm (f : H[nat, E]) (t : K) n : E := vscale ![n] (act_pow t n (f n)).
 
 Lemma sum_vsum (f : nat -> E) N : sum f N == vsum f N.
@@ -785,7 +756,6 @@ Proof.
   - rewrite alg_zero, act_pow_vzero. apply vscale_vzero.
 Qed.
 
-(* |t^n f_n / n!| <= |t|^n |f_n| / n! *)
 Lemma tterm_norm (f : H[nat, E]) (t : K) n : `|tterm f t n| <= npow (`|t|) n * ![n] * `|f n|.
 Proof.
   unfold tterm. rewrite norm_scale, (abs_pos ![n]) by apply invfact_pos.
@@ -793,7 +763,6 @@ Proof.
   apply mul_le_compat_pos; [apply invfact_pos|]. apply act_pow_bound; [apply norm_nonneg|apply le_refl].
 Qed.
 
-(* the Leibniz rule: t^n / n! times the Hurwitz product is the Cauchy product of the terms *)
 Lemma tterm_mul (f g : H[nat, E]) (t : K) n :
   tterm (hurwitz_mul f g) t n == cprod (tterm f t) (tterm g t) n.
 Proof.
@@ -808,7 +777,6 @@ Proof.
   exact (invfact_binomial n k ltac:(lia)).
 Qed.
 
-(* real times: t^n f_n / n! by scalar multiplication *)
 End TaylorSeries.
 
 Section RealTime.
@@ -833,7 +801,6 @@ Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 Context `{K_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
-(* the terms of tau(g) at t form a geometric series with limit v *)
 Section Conv.
 Context {P : Type} `{P_semiRing : SemiRing (A := P)}.
 Context (tau : P -> H[nat, E]) `{tau_hom : !SemiRingHom tau}.
@@ -854,7 +821,6 @@ Proof.
   intros n. rewrite <- (tterm_const e t). symmetry. apply tterm_proper. intros m. apply Hg.
 Qed.
 
-(* bring two geometric series to a common ratio *)
 Lemma geo_common a b K1 K2 q1 q2 va vb : geo_series a K1 q1 va -> geo_series b K2 q2 vb ->
   geo_series a K1 (Qmax q1 q2) va /\ geo_series b K2 (Qmax q1 q2) vb.
 Proof.

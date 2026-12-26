@@ -1,12 +1,32 @@
-(* Real numbers as sequences of balls, and their instance of ConstructiveReals. *)
+(*
+   Real numbers as sequences of balls
+
+   Ball k of a real number has precision k and radius at most 4 * 2^-k, and any two of
+   its balls overlap. The operations compute balls from balls. Their laws follow from
+   those of the Cauchy reals of the standard library, through the value toC.
+
+   Definitions:
+     BReal == real numbers as sequences of balls
+     contains v f == the real number v lies in every ball of f
+     toC x == the value of x as a Cauchy real, the limit of the centers
+     mkB f v == the BReal with the balls f, given that they contain v
+     cadd, copp, cmul, cabs, cmax, cinv, climit == the operations on balls; cinv x is 1
+         / max(1, x)
+     gap x y k == ball k of x lies below ball k of y
+     blt x y == x < y, a level k with a gap
+     binv x == 1 / x for x apart from 0
+     BRealConstructive == BReal as an instance of ConstructiveReals
+
+   Main results:
+     contains_eq : a real number that lies in every ball of x is the value of x
+     gap_sound, gap_complete : x < y has a level with a gap if and only if toC x < toC y
+     bcomplete : completeness, with the limit computed on balls
+*)
 From Stdlib Require Import Qpower Qround Qminmax ZArith QArith Qabs Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals ConstructiveCauchyAbs ConstructiveEpsilon ConstructiveCauchyReals ConstructiveRcomplete ConstructiveAbs.
 Require Import algebra archimedean ball.
 
-(* The Cauchy reals of the standard library as reals of the development.
-   The instances for any R : ConstructiveReals are in archimedean.v; completeness
-   (has_limit) is derived there from CR_complete. *)
 Definition q (x : Z) (y : positive) := ({| Qnum := x; Qden := y |}).
 Notation RQ := (CRcarrier CRealConstructive).
 
@@ -22,21 +42,7 @@ Proof.
   rewrite npow_inv2. apply injectQ_proper. rewrite Qpower_opp, two_pow_Qpower. reflexivity.
 Qed.
 
-(* Real numbers as sequences of balls.
-
-   A BReal is a sequence of balls (ball.v) in which ball k has working precision
-   k, i.e. center m 2^-k and radius e 2^-k with 0 <= e <= 4, and any two balls
-   overlap.  Its value toC x : RQ is the limit of the centers.  Equality and
-   order of BReals are those of their values.
-
-   Every operation computes its balls from balls of its arguments, without going
-   through RQ: ball k of x + y is ball k + 2 of x plus ball k + 2 of y, rounded to
-   precision k; products, abs, max, the inverse of max 1 x and limits are similar.
-   An operation is built with mkB from its balls and the exact result of the
-   operation on the values, together with a proof that this result lies in every
-   ball.  By contains_eq the value of the new BReal is then that exact result
-   (toC_mkB), so toC is a homomorphism and each law of the interface classes
-   follows from the same law for RQ. *)
+(** * Real numbers as sequences of balls *)
 
 Lemma le_pow_log q : QArith_base.Qle q (2 ^ Z.log2_up (Qceiling q)).
 Proof.
@@ -54,7 +60,6 @@ Proof. intros. assert (QArith_base.Qle (Qabs (q - q)) 0) by (apply Qabs_Qle_cond
 Lemma pow2_pos k : Qlt 0 (2 ^ k).
 Proof. apply Qpower_0_lt. reflexivity. Qed.
 
-(* two approximations of the same point are close *)
 Section Dist.
 Context `{R : ConstructiveReals}.
 Local Notation A := (CRcarrier R).
@@ -72,7 +77,6 @@ Proof.
 Qed.
 End Dist.
 
-(* 2^k as a positive *)
 Definition pw (k : nat) : positive := Z.to_pos (Z.shiftl 1 (Z.of_nat k)).
 
 Lemma pw_spec k : Zpos (pw k) = (2 ^ Z.of_nat k)%Z.
@@ -89,7 +93,6 @@ Proof.
   rewrite Qpower_opp, <- Zpower_Qpower by lia. rewrite <- pw_spec. reflexivity.
 Qed.
 
-(* center and radius of a ball at working precision k *)
 Definition ball_center k (b : ball) : Q := Qmake (m b) (pw k).
 Definition ball_radius k (b : ball) : Q := Qmake (e b) (pw k).
 
@@ -102,7 +105,6 @@ Record BReal := mkBReal {
   bs_overlap : forall k l,
     QArith_base.Qle (Qabs (ball_center k (bs k) - ball_center l (bs l))) (ball_radius k (bs k) + ball_radius l (bs l)) }.
 
-(* the real v lies in every ball of f *)
 Definition contains (v : RQ) (f : nat -> ball) := forall k, inb (Z.of_nat k) v (f k).
 
 Lemma overlap_of v f : contains v f ->
@@ -115,7 +117,6 @@ Qed.
 Definition mkB (f : nat -> ball) (He : forall k, (0 <= e (f k) <= 4)%Z) (v : RQ) (Hv : contains v f) : BReal :=
   let mb := (Z.abs (m (f 0%nat)) + 8)%Z in mkBReal f mb (eq_refl mb) He (overlap_of v f Hv).
 
-(* rounding a ball from precision k + j to precision k *)
 Definition round (j : nat) (b : ball) : ball :=
   B (shr (Z.of_nat j) (m b)) (shr_up (Z.of_nat j) (e b) + 1).
 
@@ -135,7 +136,6 @@ Proof.
   fold s u. rewrite (Z.abs_eq (m b * pk + - s * (pk * pj))) by lia. nia.
 Qed.
 
-(* the overlap of two balls of a BReal, as an inequality of integers *)
 Lemma overlap_Z (x : BReal) k l :
   (Z.abs (m (bs x k) * Zpos (pw l) - m (bs x l) * Zpos (pw k))
    <= e (bs x k) * Zpos (pw l) + e (bs x l) * Zpos (pw k))%Z.
@@ -151,7 +151,6 @@ Qed.
 Section ToC.
 Local Open Scope algebra_scope.
 
-(* the centers of the balls of x, as reals *)
 Definition centers (x : BReal) (n : nat) : RQ := inject_Q (ball_center (n + 4) (bs x (n + 4))).
 
 Lemma centers_fast x : fast_cauchy_neighboring (centers x).
@@ -169,14 +168,12 @@ Proof.
   rewrite P4, P3 in *. pose proof (Pos2Z.is_pos q). nia.
 Qed.
 
-(* the value of x: the limit of its centers *)
 Definition toC (x : BReal) : RQ := proj1_sig (has_limit (centers x) (centers_fast x)).
 
 Lemma toC_spec x n : abs (toC x - centers x n) <= npow inv2 n.
 Proof. exact (proj2_sig (has_limit (centers x) (centers_fast x)) n). Qed.
 End ToC.
 
-(* a level n with 2^-n <= eps, computed from eps *)
 Definition pw_level (eps : Q) : nat := Z.to_nat (Z.log2_up (Qceiling (/ eps))).
 
 Lemma pw_level_spec eps : Qlt 0 eps -> QArith_base.Qle (1 # pw (pw_level eps)) eps.
@@ -211,7 +208,6 @@ Proof.
   intros N. apply le_closed. intros eps E. rewrite <- archimedean.Qplus. apply N; auto.
 Qed.
 
-(* toC x lies in every ball of x *)
 Lemma contains_toC x : contains (toC x) (bs x).
 Proof.
   intros k. split; [apply bs_e|]. apply near_closed. intros eps E.
@@ -232,7 +228,6 @@ Proof.
   apply (le_trans _ _ _ (abs_triangle _ _)). rewrite abs_opp. apply le_le_plus_le; auto.
 Qed.
 
-(* two reals in every ball of a sequence with radii <= 4 2^-k are equal *)
 Lemma contains_eq u v f : (forall k, (e (f k) <= 4)%Z) -> contains u f -> contains v f -> u == v.
 Proof.
   intros He Cu Cv.
@@ -248,7 +243,6 @@ Proof.
   apply (proj1 (abs_zero _)) in Z0. setoid_replace u with ((u - v) + v) by ring. rewrite Z0. ring.
 Qed.
 
-(* the value of x is any real that lies in every ball of x *)
 Lemma toC_contains x v : contains v (bs x) -> toC x == v.
 Proof. intros C. apply (contains_eq _ _ (bs x)); auto. intros k. apply bs_e. apply contains_toC. Qed.
 
@@ -256,7 +250,6 @@ Lemma toC_mkB f He v Hv : toC (mkB f He v Hv) == v.
 Proof. apply (contains_eq _ _ f); auto. intros k. apply He. apply (contains_toC (mkB f He v Hv)). Qed.
 End Values.
 
-(* rounding bounds *)
 Lemma shr_up_bounds j x : (0 <= x)%Z ->
   (0 <= shr_up (Z.of_nat j) x /\ Zpos (pw j) * shr_up (Z.of_nat j) x < x + Zpos (pw j))%Z.
 Proof.
@@ -281,7 +274,6 @@ Qed.
 Lemma mbound_pos x : (8 <= mbound x)%Z.
 Proof. rewrite mbound_eq. lia. Qed.
 
-(* extra precision for a product *)
 Definition mulj (x y : BReal) : nat := Z.to_nat (Z.log2_up (mbound x + mbound y)).
 
 Lemma mulj_spec x y : (mbound x + mbound y <= Zpos (pw (mulj x y)))%Z.
@@ -398,7 +390,6 @@ Proof.
   unfold Qeq, QArith_base.Qmult. cbn [Qnum Qden]. rewrite Pos2Z.inj_mul, pw_add. change (Zpos (pw 1)) with 2%Z. lia.
 Qed.
 
-(* the balls of v, read at one more bit of precision, are balls of v / 2 *)
 Lemma inb_half k (v : RQ) b : inb (Z.of_nat k) v b -> inb (Z.of_nat (k + 1)) (v * inject_Q (1 # 2)) b.
 Proof.
   intros [E N]. split; auto.
@@ -417,7 +408,6 @@ Definition chalf x : BReal := mkB _ (half_e x) _ (half_in x).
 
 Definition cmax x y : BReal := chalf (cadd (cadd x y) (cabs (cadd y (copp x)))).
 
-(* the balls of a CReal, from its rational approximations *)
 Definition ofC_ball (c : RQ) (k : nat) : ball :=
   B (m (of_Q (Z.of_nat k) (seq c (- Z.of_nat k - 1)))) 2.
 
@@ -442,7 +432,6 @@ Proof.
 Qed.
 End MoreOps.
 
-(* toC is a homomorphism *)
 Section Hom.
 Local Open Scope algebra_scope.
 Add Ring RQRing4 : (ComRingTheory (A := RQ)).
@@ -481,7 +470,6 @@ Qed.
 
 End Hom.
 
-(* inverse of y >= 1: ball k is 1/c rounded, for the center c of ball k + 3 of y *)
 Definition invball (y : BReal) (k : nat) : ball :=
   B (m (of_Q (Z.of_nat k) (/ ball_center (k + 3) (bs y (k + 3)%nat)))) 2.
 
@@ -592,7 +580,6 @@ Proof.
   apply round_e; simpl; change (Zpos (pw 3)) with 8%Z; lia.
 Qed.
 
-(* xn converges fast: the values toC (xn n) form a fast Cauchy sequence *)
 Lemma lim_in xn (H : fast_cauchy_neighboring (fun n => toC (xn n))) :
   contains (proj1_sig (has_limit _ H)) (limball xn).
 Proof.
@@ -611,19 +598,13 @@ Qed.
 
 Definition climit xn (H : fast_cauchy_neighboring (fun n => toC (xn n))) : BReal := mkB _ (lim_e xn) _ (lim_in xn H).
 
-(* BReal as an instance of ConstructiveReals of the standard library.
-
-   x < y is the type of levels k at which ball k of x lies below ball k of y (gap).
-   Every function that returns such a level computes it from balls and rationals
-   (gap_by, pw_level); only find_gap, the field CRltEpsilon, searches k = 0, 1, 2, ...
-   (ConstructiveEpsilon).  The laws, which are propositions, are proved through the
-   values toC x : CReal, since x < y has a level exactly if toC x < toC y
-   (gap_sound, gap_complete). *)
+(** * The instance of ConstructiveReals *)
+(* Every function that returns a level of a gap computes it from balls and rationals;
+   only find_gap, the field CRltEpsilon, searches k = 0, 1, 2, ... *)
 
 Definition ball_upper (x : BReal) k : Q := (ball_center k (bs x k) + ball_radius k (bs x k))%Q.
 Definition ball_lower (x : BReal) k : Q := (ball_center k (bs x k) - ball_radius k (bs x k))%Q.
 
-(* ball k of x lies below ball k of y *)
 Definition gap (x y : BReal) (k : nat) : Prop := QArith_base.Qlt (ball_upper x k) (ball_lower y k).
 
 Definition gap_dec x y k : {gap x y k} + {~ gap x y k} :=
@@ -634,7 +615,6 @@ Definition gap_dec x y k : {gap x y k} + {~ gap x y k} :=
 
 Definition blt (x y : BReal) : Set := { k : nat | gap x y k }.
 
-(* the first level with a gap *)
 Definition find_gap x y (H : exists k, gap x y k) : blt x y :=
   constructive_indefinite_ground_description_nat _ (gap_dec x y) H.
 
@@ -700,7 +680,6 @@ Proof. exact (Q_le_of _ _ _ (toC_lower x k) (toC_upper x l)). Qed.
 Lemma width_le x k : QArith_base.Qle (ball_upper x k - ball_lower x k) (8 * (1 # pw k)).
 Proof. pose proof (radius_quarter x k). unfold ball_upper, ball_lower. lra. Qed.
 
-(* bounds a of x and b of y that are far enough apart give a gap at level k *)
 Lemma gap_of x y (a b : Q) k : CRle _ (toC x) (CR_of_Q _ a) -> CRle _ (CR_of_Q _ b) (toC y) ->
   QArith_base.Qlt a b -> QArith_base.Qle (1 # pw k) ((b - a) * (1 # 32)) -> gap x y k.
 Proof.
@@ -711,7 +690,6 @@ Qed.
 Lemma pos32 a b : QArith_base.Qlt a b -> QArith_base.Qlt 0 ((b - a) * (1 # 32)).
 Proof. intros. lra. Qed.
 
-(* the level of the gap given by rational bounds a < b, computed from a and b *)
 Definition gap_by x y (a b : Q) (A : CRle _ (toC x) (CR_of_Q _ a)) (B : CRle _ (CR_of_Q _ b) (toC y))
   (L : QArith_base.Qlt a b) : blt x y :=
   exist _ (pw_level ((b - a) * (1 # 32))) (gap_of x y a b _ A B L (pw_level_spec _ (pos32 a b L))).
@@ -725,7 +703,6 @@ Proof.
   apply (gap_of x y q0 q3); [apply CRlt_asym, X0|apply CRlt_asym, Y3|lra|apply pw_level_spec; lra].
 Qed.
 
-(* the order and equality of the ConstructiveReals record *)
 Definition ble (x y : BReal) : Prop := blt y x -> False.
 Definition beq (x y : BReal) : Prop := ble y x /\ ble x y.
 
@@ -762,7 +739,6 @@ Definition blt_trans x y z (H1 : blt x y) (H2 : blt y z) : blt x z :=
 Lemma blt_asym x y : blt x y -> blt y x -> False.
 Proof. intros H1 H2. exact (CRlt_asym _ _ (blt_sound _ _ H1) (blt_sound _ _ H2)). Qed.
 
-(* a level at which balls are narrower than half the gap between x and y at level k *)
 Definition gap_level x y k : nat := pw_level ((ball_lower y k - ball_upper x k) * (1 # 16)).
 
 Lemma gap_level_width x y z k : gap x y k ->
@@ -787,8 +763,6 @@ Proof.
   intros G C. pose proof (gap_level_width x z y k G). unfold gap, ball_upper, ball_lower in *. lra.
 Qed.
 
-(* cotransitivity on balls: compare the center of a ball of y, narrower than half the
-   gap between x and z, with the middle of the gap *)
 Definition blt_cotrans x y z (H : blt x z) : blt x y + blt y z :=
   let k := proj1_sig H in let K := gap_level x z k in
   match Qlt_le_dec ((ball_upper x k + ball_lower z k) * (1 # 2)) (ball_center K (bs y K)) with
@@ -800,7 +774,6 @@ Definition bltProp x y : Prop := exists k, gap x y k.
 
 Definition blt_forget x y (H : blt x y) : bltProp x y := ex_intro _ (proj1_sig H) (proj2_sig H).
 
-(* search for a level with a gap for one of the two pairs *)
 Definition blt_disjunct a b c d (H : bltProp a b \/ bltProp c d) : blt a b + blt c d.
 Proof.
   assert (E : exists k, gap a b k \/ gap c d k) by (destruct H as [[k G]|[k G]]; exists k; auto).
@@ -850,7 +823,6 @@ Qed.
 
 Definition bzero_lt_one : blt (cinject_Q 0) (cinject_Q 1) := bQ_lt 0 1 ltac:(reflexivity).
 
-(* r + r1 < r + r2 from bounds of r narrower than the gap between r1 and r2 *)
 Lemma plus_upper r s j k : toC (cadd r s) <= inject_Q (ball_upper r j + ball_upper s k).
 Proof. rewrite toC_add, archimedean.Qplus. apply le_le_plus_le; apply toC_upper. Qed.
 
@@ -925,7 +897,6 @@ Proof. intros. lra. Qed.
 Lemma mid_right u l : QArith_base.Qlt u l -> QArith_base.Qlt ((u + l) * (1 # 2)) l.
 Proof. intros. lra. Qed.
 
-(* a rational between x and y: the middle of the gap *)
 Definition bQ_dense x y (H : blt x y) :
   { q : Q & prod (blt x (cinject_Q q)) (blt (cinject_Q q) y) } :=
   let k := proj1_sig H in let q := ((ball_upper x k + ball_lower y k) * (1 # 2))%Q in
@@ -933,7 +904,6 @@ Definition bQ_dense x y (H : blt x y) :
     (gap_by _ _ _ _ (toC_upper x k) (ge_eq _ _ (toC_inject_Q q)) (mid_left _ _ (proj2_sig H)),
      gap_by _ _ _ _ (le_eq _ _ (toC_inject_Q q)) (toC_lower y k) (mid_right _ _ (proj2_sig H))).
 
-(* x is below |m0| + e0 + 1 *)
 Definition arch_bound (x : BReal) : positive := Z.to_pos (Z.abs (m (bs x 0)) + e (bs x 0) + 1).
 
 Lemma arch_bound_spec x : QArith_base.Qlt (ball_upper x 0) (Z.pos (arch_bound x) # 1).
@@ -1013,7 +983,6 @@ Proof. apply beq_toC. rewrite toC_mul, toC_inject_Q, inject_Q1. apply binv_spec.
 Lemma inv_bound x k : gap (cinject_Q 0) x k -> QArith_base.Qlt 0 (/ ball_upper x k).
 Proof. intros G. apply Qinv_lt_0_compat. pose proof (lower_pos x k G). pose proof (lower_upper x k k). lra. Qed.
 
-(* 1/x is above 1/u for an upper bound u of x *)
 Lemma inv_lower x H k : gap (cinject_Q 0) x k -> inject_Q (/ ball_upper x k) <= toC (binv x H).
 Proof.
   intros G. pose proof (lower_pos x k G). pose proof (lower_upper x k k).
@@ -1054,7 +1023,6 @@ Section Sub.
 Variables (xn : nat -> BReal) (C : bcauchy xn).
 Let N p := proj1_sig (C p).
 
-(* indices of a fast subsequence: idx k >= N 2^(k+1), increasing *)
 Fixpoint idx (k : nat) : nat :=
   match k with O => N (pw 1) | S k => Nat.max (idx k) (N (pw (S (S k)))) end.
 
@@ -1110,7 +1078,6 @@ Definition BRealConstructive : ConstructiveReals :=
     cabs babs_def
     bcomplete.
 
-(* the ball reals as a field of the framework *)
 Notation BR := (CRcarrier BRealConstructive).
 
 Lemma toC_absR (x : BR) : toC (abs x) == abs (toC x).
@@ -1120,7 +1087,6 @@ Proof. change (toC (cadd x (copp y)) == toC x - toC y). rewrite toC_add, toC_opp
 Lemma toC_inject_QR q : toC (inject_Q q : BR) == inject_Q q.
 Proof. apply toC_inject_Q. Qed.
 
-(* a ball real lies in a ball exactly if its value toC does *)
 Lemma inb_toC w (x : BR) b : @inb BRealConstructive w x b <-> @inb CRealConstructive w (toC x) b.
 Proof.
   unfold inb, near. split; intros [E N]; split; auto.

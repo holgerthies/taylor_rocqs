@@ -1,12 +1,34 @@
-(* The solver reaches every time up to which the solution exists and is bounded, for balls
-   Bt over a normed algebra E and coefficients C (ballsolver.v); real balls are an instance.
+(*
+   The solver reaches every time up to which the solution exists
 
-   The only assumption on the ball operations is that their rounding errors are bounded
-   (BoundedRounding): an operation loses at most K 2^-w times 1 + the size of its result.
-   A ball b at precision w is bounded by x = (mc, mr, mu) if |center| <= mc + mu 2^-w and
-   radius <= mr + mu 2^-w.  Bounds of the results of the ball operations are computed by the
-   same operations on bounds (maj_rawRing), so the generic polynomial functions on bounds
-   bound the ball computations (transfer.v). *)
+   The only assumption on the operations on balls is that their rounding errors are
+   bounded. The functions on polynomials are computed on bounds of balls to bound the
+   computations on balls (transfer.v). The error of a run is then bounded by induction
+   on the steps.
+
+   Definitions:
+     BallSize Bt == bounds for the norm of the center and for the radius of a ball
+     BoundedRounding Bt == an operation at precision w loses at most K 2^-w times 1 +
+         the size of its result
+     CoeffNorm C, CoeffNormSound == rational bounds for the norms of the coefficients
+     SizeSound == the size of a ball bounds the norm of its points
+     maj, Maj c r u == bounds for a ball: center at most c + u 2^-w and radius at most r
+         + u 2^-w
+     bounded w b x == the bound x holds for the ball b
+     errinv == the bound for the radii after the steps of a run
+     attempt m w j == precision and j after m attempts
+
+   Main results:
+     radius_bounded, step_bound : bounds for the rate and for the radii after a step
+     errinv_step, errinv_bounded : errinv is preserved by a step, and implies that the
+         radii are at most 1/2
+     run_extends : for enough precision, every run before T can be extended by a step
+     solver_reaches : if the solution exists on [0, T], then choose_steps reaches T for
+         large enough bounds on the precision and the number of steps
+     solution_iff_reaches : a solution on [0, T] exists if and only if choose_steps
+         reaches T for some bounds
+     solver_reaches_real : the case of real problems
+*)
 From Stdlib Require Import ZArith QArith Qabs Qminmax Qround Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass ConstructiveEpsilon.
 From Stdlib Require Import ConstructiveReals ConstructiveMinMax.
@@ -15,7 +37,6 @@ Require Import derivative odesolution polystep ball breal ballstep ballsolver ba
 Require Import odecorrect.
 Local Open Scope Q_scope.
 
-(* the rationals as an instance of the algebra classes *)
 #[global] Instance Q_rawRing : @RawRing Q _ :=
   {| zero := 0%Q; one := 1%Q; add := QArith_base.Qplus; mul := QArith_base.Qmult |}.
 #[global] Instance Q_rawRingWithOpp : @RawRingWithOpp Q _ _ := {| opp := QArith_base.Qopp |}.
@@ -27,21 +48,17 @@ Proof. constructor; simpl; intros; try ring; [apply Qplus_comp|apply Qmult_comp]
 #[global] Instance Q_ring : Ring (A := Q).
 Proof. constructor; intros; simpl; try ring. apply Qopp_comp. Defined.
 
-(* the rounding unit 2^-w *)
 Definition ulp (w : Z) : Q := 1 # Z.to_pos (Z.shiftl 1 w).
 
-(* the size of a ball at precision w: a bound for the norm of the center, and the radius *)
+(** * Bounded rounding *)
 Class BallSize (Bt : Type) := { bt_center : Z -> Bt -> Q; bt_radius : Z -> Bt -> Q }.
 
-(* center <= c and radius <= r, up to an error of K units 2^-w, relative to 1 + c + r *)
 Definition rounded {Bt} `{BallSize Bt} (K : Q) (w : Z) (b : Bt) (c r : Q) : Prop :=
   0 <= bt_radius w b /\ bt_center w b <= c + K * (1 + c + r) * ulp w /\ bt_radius w b <= r + K * (1 + c + r) * ulp w.
 
 #[global] Instance real_ball_size : BallSize ball :=
   {| bt_center := fun w b => Z.abs (m b) # Z.to_pos (Z.shiftl 1 w); bt_radius := fun w b => e b # Z.to_pos (Z.shiftl 1 w) |}.
 
-(* the operations have bounded rounding errors, with a constant bt_loss independent of the
-   precision; c, r are the bounds from |x + y| <= |x| + |y| and |x y| <= |x| |y| *)
 Class BoundedRounding (Bt : Type) `{BO : BallOps Bt} `{BZ : BallSize Bt} := {
   bt_loss : Q;
   center_nonneg w b : 0 <= bt_center w b;
@@ -94,7 +111,6 @@ Proof. intros. unfold QArith_base.Qle. cbn [Qnum Qden]. lia. Qed.
 Lemma size_nonneg_inv z : 0 <= z # Z.to_pos (Z.shiftl 1 w) -> (0 <= z)%Z.
 Proof. unfold QArith_base.Qle. cbn [Qnum Qden]. lia. Qed.
 
-(* an integer z <= X 2^-w + j is a size of at most X 4^-w + j 2^-w *)
 Lemma round_size z X j c s K : (Z.shiftl 1 w * z <= X + j * Z.shiftl 1 w)%Z -> inject_Z X * ulp w * ulp w <= c ->
   inject_Z j <= K -> 0 <= K -> 0 <= s -> z # Z.to_pos (Z.shiftl 1 w) <= c + K * (1 + s) * ulp w.
 Proof.
@@ -116,7 +132,6 @@ Lemma shr_up_lt x : (Z.shiftl 1 w * shr_up w x < x + Z.shiftl 1 w)%Z.
 Proof. unfold shr_up. pose proof (shr_spec w w0 (- x)) as H. unfold shr in H. nia. Qed.
 End Ulp.
 
-(* exact results *)
 Lemma rounded_exact {Bt} `{BallSize Bt} K w (b : Bt) c r : 0 <= K -> 0 <= c -> 0 <= r -> 0 <= bt_radius w b ->
   bt_center w b <= c -> bt_radius w b <= r -> rounded K w b c r.
 Proof.
@@ -124,7 +139,6 @@ Proof.
   repeat split; auto; lra.
 Qed.
 
-(* products of integer sizes *)
 Lemma round_product w (w0 : (0 <= w)%Z) ma mb ea eb c r : (0 <= ma)%Z -> (0 <= mb)%Z -> (0 <= ea)%Z -> (0 <= eb)%Z ->
   let P := Z.to_pos (Z.shiftl 1 w) in
   (Z.shiftl 1 w * c <= ma * mb + 2 * Z.shiftl 1 w)%Z ->
@@ -154,7 +168,6 @@ Proof.
   apply (round_product w w0 _ _ _ _ _ _ (Z.abs_nonneg _) (Z.abs_nonneg _) Ha Hb); [rewrite Z.abs_mul in Hs; lia|fold X; lia].
 Qed.
 
-(* sums of integer sizes are exact *)
 Lemma size_add w x y : Qeq ((x + y)%Z # Z.to_pos (Z.shiftl 1 w)) ((x # Z.to_pos (Z.shiftl 1 w)) + (y # Z.to_pos (Z.shiftl 1 w))).
 Proof. rewrite !size_ulp, inject_Z_plus. ring. Qed.
 
@@ -184,13 +197,12 @@ Proof.
     + rewrite size_add, (size_ulp w r). apply Qle_refl.
 Defined.
 
-(* bounds *)
+(** * Bounds of balls *)
 Record maj := Maj { mc : Q; mr : Q; mu : Q }.
 
 #[global] Instance maj_setoid : Setoid maj.
 Proof. exists (@eq maj). split; auto. intros a b c -> ->; auto. Defined.
 
-(* the operations on bounds, for a loss of at most K units: maj_round adds the rounding error *)
 Section MajOps.
 Variable K : Q.
 
@@ -221,7 +233,6 @@ Proof.
   assert (mu x * ulp w <= mu y * ulp w) by (apply Qmult_le_compat_r; lra). repeat split; lra.
 Qed.
 
-(* the operations on bounds bound the operations on balls *)
 Section Bounded.
 Context {Bt : Type} `{BB : BoundedRounding Bt}.
 Variable K : Q.
@@ -244,7 +255,6 @@ Proof.
   unfold bounded, maj_round. cbn [mc mr mu]. rewrite !Qmult_plus_distr_l. repeat split; lra.
 Qed.
 
-(* the size of a product, in Q *)
 Lemma mul_bound u a1 a2 d1 d2 k1 k2 M1 M2 E1 E2 : 0 <= u -> u <= 1 -> 0 <= a1 -> 0 <= a2 -> 0 <= d1 -> 0 <= d2 ->
   0 <= k1 -> 0 <= k2 -> 0 <= M1 -> 0 <= M2 -> 0 <= E1 -> 0 <= E2 ->
   M1 <= a1 + k1 * u -> M2 <= a2 + k2 * u -> E1 <= d1 + k1 * u -> E2 <= d2 + k2 * u ->
@@ -307,7 +317,6 @@ Proof.
 Qed.
 End Bounded.
 
-(* real balls: the operations of ball_rawFieldOps *)
 Section BoundedReal.
 Variable K : Q.
 Hypothesis K4 : 4 <= K.
@@ -357,8 +366,6 @@ Proof.
 Qed.
 End BoundedReal.
 
-(* the bounds of the centers, and of centers plus radii, are the same functions on Q
-   (for computations with nonnegative rational constants) *)
 Section Exact.
 Variable K : Q.
 #[local] Instance maj_ring1 : @RawRing maj _ := maj_rawRing K.
@@ -390,7 +397,6 @@ Proof.
 Qed.
 End Exact.
 
-(* the radius bound grows at most linearly with the radii of the inputs *)
 Section Scale.
 Variable K : Q.
 Hypothesis K0 : 0 <= K.
@@ -478,9 +484,7 @@ Proof.
   cbn [proj1_sig]. rewrite (tuple_nth_indep t i a x), (tuple_nth_indep t' i b y), T, T'; auto.
 Qed.
 
-(* the radius after evaluating a Taylor polynomial: the Taylor polynomial of order N on
-   balls at precision w, from polynomials already divided by k! with coefficients bounded by L, at a ball y with centers <= M and
-   radii <= rho, at the step size 2^-s, widened by t units *)
+(** * The radius after evaluating a Taylor polynomial *)
 Section TaylorRadius.
 Context {Bt : Type} `{BB : BoundedRounding Bt}.
 #[local] Existing Instance bt_setoid.
@@ -506,10 +510,8 @@ Hypothesis Hy : forall i, (i < S d)%nat -> bounded w (tuple_nth i y (bt_zero w))
 Let h := Qmake 1 (Z.to_pos (Z.shiftl 1 s)).
 Let Lm := map (mpoly_map (cst K)) L.
 
-(* the Taylor polynomial on Q at the point (x, ..., x) *)
 Definition taylor_at (x : Q) := eval_poly (taylor_coeffs_with (fun _ c => c) L (cvec (S d) x)) h.
 
-(* the rounding part, for radius 1 and step size 1 *)
 Definition taylor_unit := eval_poly (taylor_coeffs_with (fun _ c => c) Lm (cvec (S d) (Maj M 1 0))) (Maj 1 0 0).
 Definition taylor_round := mu taylor_unit + K * (4 + mc taylor_unit + mr taylor_unit + 2 * mu taylor_unit).
 
@@ -525,7 +527,6 @@ Proof.
   rewrite Eh. lra.
 Qed.
 
-(* the value of the Taylor polynomial on balls at the step size 2^-s *)
 Definition taylor_ball := taylor_value_with (bt_act w) (fun _ c => c) Lb y (B (Z.shiftl 1 (w - s)) 0).
 
 Lemma taylor_radius v : (0 <= v)%Z -> inject_Z v * ulp w <= 3 ->
@@ -536,7 +537,6 @@ Proof.
   assert (h0 : 0 <= h) by (unfold h, QArith_base.Qle; simpl; lia).
   set (X := eval_poly (taylor_coeffs_with (fun _ c => c) Lm (cvec (S d) (Maj M rho 0))) (Maj h 0 0)).
   set (X1 := eval_poly (taylor_coeffs_with (fun _ c => c) Lm (cvec (S d) (Maj M 1 0))) (Maj h 0 0)).
-  (* the ball result is bounded by X *)
   assert (BX : bounded w taylor_ball X).
   { unfold taylor_ball, taylor_value_with.
     apply (eval_poly_act_rel (bounded w) (bounded w) (bt_act w) mul); [apply bE_zero; auto|intros; apply bE_add; auto|intros; apply bE_act; auto| |apply bounded_h].
@@ -553,7 +553,6 @@ Proof.
     intros a' b' [A _]. apply Rs_cst; auto; lra. }
   assert (Ly : trel (Rs rho) (cvec (S d) (Maj M rho 0)) (cvec (S d) (Maj M 1 0))).
   { apply cvec_trel. unfold Rs; simpl; repeat split; lra. }
-  (* scaling: the radius of X is at most rho times the one of X1, and the rounding part *)
   assert (SX : Rs rho X X1).
   { apply (eval_poly_rel (Rs rho)); auto; [|unfold Rs; simpl; repeat split; lra].
     apply (taylor_coeffs_with_rel (Rs rho)); auto. }
@@ -561,7 +560,6 @@ Proof.
   { apply (eval_poly_rel (Rs rho)); auto; [apply (taylor_coeffs_with_rel (Rs rho)); auto|].
     unfold Rs; simpl; repeat split; try lra.
     unfold h, QArith_base.Qle; simpl. rewrite Z.shiftl_1_l. assert (0 < 2 ^ s)%Z by (apply Z.pow_pos_nonneg; lia). lia. }
-  (* the center bound of X1 and the center plus radius bound are the Taylor polynomials on Q *)
   assert (C : Rc X1 (taylor_at M)).
   { destruct (Rc_ops K) as [C0 [C1 [Ca [Cm CQ]]]].
     apply (eval_poly_rel Rc); auto; [|reflexivity].
@@ -594,8 +592,6 @@ Qed.
 
 End TaylorRadius.
 
-(* relations R and U preserved by the operations are preserved by poly_M_with with the norms n1, n2;
-   U relates the norm values *)
 Section PolyMWith.
 Context {X Y A B : Type} `{FA : RawFieldOps (A := A)} `{FB : RawFieldOps (A := B)}
         `{SX : Setoid X} `{SY : Setoid Y} `{RX : @RawRing X SX} `{RY : @RawRing Y SY}.
@@ -617,7 +613,6 @@ Proof.
 Qed.
 End PolyMWith.
 
-(* the Taylor polynomial of the solution at (x, ..., x) is within 2 h r of x *)
 Section TaylorR.
 Context `{R : ConstructiveReals}.
 Local Notation A := (CRcarrier R).
@@ -643,7 +638,6 @@ Proof.
 Qed.
 End TaylorR.
 
-(* the same on Q, by mapping the polynomials to RQ *)
 Section TaylorQ.
 Variable d : nat.
 Variable f : @tuple (S d) (@mpoly Q (S d)).
@@ -710,14 +704,11 @@ Proof.
   repeat split; try lra; apply Q.max_lub; lra.
 Qed.
 
-(* the coefficients of the right-hand side and of the derivative polynomials, on balls
-   and on Q, are bounded by those of the right-hand side with absolute values (fabs) *)
+(** * Bounds for the coefficients *)
 Lemma mrel_map_self {X Z} (S : X -> Z -> Prop) (g : X -> Z) n p :
   (forall a, S a (g a)) -> mrel S n p (mpoly_map g p).
 Proof. intros G. revert p. induction n; simpl; auto. intros p. induction p; constructor; auto. Qed.
 
-(* the norms of coefficients: c_norm c is a rational bound for the norm of c, the norm is
-   subadditive and submultiplicative, and the balls of coefficients are rounded to them *)
 Class CoeffNorm (C : Type) := c_norm : C -> Q.
 
 Class CoeffNormSound (C : Type) `{RawRingWithOpp (A := C)} (Bt : Type) `{BoundedRounding Bt} `{CoeffBall C Bt} `{CoeffNorm C} := {
@@ -753,7 +744,6 @@ Hypotheses (K4 : 4 <= K) (HK : Qabs bt_loss <= K).
 #[local] Instance maj_opp4 : @RawRingWithOpp maj _ _ := maj_rawRingWithOpp K.
 #[local] Instance maj_ops4 : @RawFieldOps maj _ _ _ := maj_rawFieldOps K.
 
-(* the right-hand side with the norms of its coefficients *)
 Definition fabs : @tuple (S d) (@mpoly Q (S d)) := tuple_map (mpoly_map c_norm) (vecp (fun c : C => c) (S d) rhs).
 
 Definition RA (c : C) (a : Q) := c_norm c <= a.
@@ -777,7 +767,6 @@ Proof.
   apply mrel_map_self. intros c. unfold RA. apply Qle_refl.
 Qed.
 
-(* the derivative polynomials of the component i divided by k!, with the norms of the coefficients *)
 Definition fabs_list i N : list (@mpoly Q (S d)) :=
   scale_list (fun k a => inv_fact k * a) (taylor_list (poly_lie_deriv fabs) (poly_comp1 i) N).
 
@@ -840,10 +829,8 @@ Proof.
   apply (lie_taylor_list_rel RA R0 R1 Ra Rm d _ _ Nmax i rhs_RA).
 Qed.
 
-(* the bound for the weight exponent (ballstep.v) of balls with centers <= M, radii <= 1 *)
 Definition kmax (M : Q) : nat := Z.to_nat (Z.log2_up (Qceiling (M + 1 + 2 * K * (2 + M)))).
 
-(* the bound for the step bound radius (ballstep.v) of balls with centers <= M, radii <= 1 *)
 Definition radius_max (M : Q) : Q :=
   let P := poly_M (Maj (qpow 2 (kmax M)) 0 0) (tuple_map (mpoly_map (cst K)) fabs) (cvec (S d) (Maj M 1 0)) in
   4 * (mc P + mr P + 2 * mu P).
@@ -956,7 +943,6 @@ Proof.
   assert (Qeq (4 * sp * tw) (4 * (sp * tw))) by ring. split; nra.
 Qed.
 
-(* a successful step at a ball with centers <= M and radii <= rho: the new radii *)
 Lemma step_bound {Nmax} (F : @tuple (S d) (list (@mpoly C (S d)))) N (y y' : @tuple (S d) Bt) M rho s :
   F = taylor_lists (vecp (fun c : C => c) (S d) rhs) Nmax -> (1 <= N <= Nmax)%nat ->
   0 <= M -> 0 <= rho -> rho <= 1 ->
@@ -982,7 +968,6 @@ Proof.
   rewrite !andb_true_iff, !Z.leb_le in Cq. destruct Cq as [[_ C0] Cw].
   revert Es. destruct (seq_to_tuple _ _) as [t T]. cbn [proj1_sig]. intros Es. injection Es as <-.
   intros i Hi. rewrite T by auto.
-  (* the truncation error in units: tq <= u 2^-w <= tq + 2^-w *)
   set (tq := qpow 2 k * (2 * qpow q (S N))) in *.
   assert (tq0 : 0 <= tq) by (apply Qmult_le_0_compat; [apply qpow_nonneg; discriminate|apply Qmult_le_0_compat; [discriminate|apply qpow_nonneg, q0]]).
   pose proof (ulp_bounds w) as [u0 u1]. pose proof (ulp_p w w0) as Up. pose proof (p_ge1 w w0) as P1.
@@ -995,7 +980,6 @@ Proof.
     assert (inject_Z t' * ulp w <= (tq * P + 1) * ulp w) by (apply Qmult_le_compat_r; lra).
     assert (Qeq ((tq * P + 1) * ulp w) (tq + ulp w)) by (transitivity (tq * (ulp w * P) + ulp w); [ring|rewrite Up; ring]). lra. }
   assert (Tv : inject_Z (t' + 1) * ulp w <= tq + 2 * ulp w) by (rewrite inject_Z_plus, Qmult_plus_distr_l; change (inject_Z 1) with 1; lra).
-  (* the radius of the Taylor polynomial on balls, and its values on Q at M and M + 1 *)
   pose proof (taylor_radius K K4 HK w w0 d _ _ (Fis_bounded F w w0 N i HF ltac:(lia) Hi) y M rho s M0 r0 r1 ltac:(lia) ltac:(lia) Hy (t' + 1)%Z ltac:(lia) ltac:(lra)) as TR.
   unfold taylor_ball in TR.
   pose proof (taylor_Q_near d fabs N i M h Hi h0 HrM) as QM.
@@ -1010,7 +994,7 @@ Qed.
 End RadiusBound.
 End Coefficients.
 
-(* the centers of the balls of a run are bounded through the solution of the IVP *)
+(** * Bounds for the centers through the solution *)
 Lemma time_nonneg ss : 0 <= time ss.
 Proof.
   unfold time. rewrite Qred_correct.
@@ -1020,8 +1004,6 @@ Proof.
   apply G. lra.
 Qed.
 
-(* the sizes of balls and the norm: the norm of the center of a ball around x is at most
-   |x| plus the radius; the start balls have radius <= K (1 + |x|) 2^-w *)
 Section SizeSound.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -1053,8 +1035,6 @@ Proof.
 Qed.
 End RealSize.
 
-(* if the solution Y is bounded by B on [0, T], then the centers of the balls after
-   steps of total time <= T are bounded by B plus their radius (radii are >= 0) *)
 Section Center.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -1074,7 +1054,6 @@ Lemma end_center (Y : CRcarrier CR -> @tuple (S d) E) (T B : Q) w N pre yb : (0 
   bt_center w (tuple_nth i yb (bt_zero w)) <= B + bt_radius w (tuple_nth i yb (bt_zero w)).
 Proof.
   intros w0 LN [Y0 DY] HB HT E' i Hi. rewrite (brun_run _ _ _ _ LN) in E'.
-  (* the solution at time pre lies in the ball *)
   assert (Yb : inbE w (tuple_nth i (Y (inject_Q (time pre))) zero) (tuple_nth i yb (bt_zero w))).
   { destruct pre as [|s pre'].
     - cbn [run] in E'. injection E' as <-. change (time nil) with 0%Q.
@@ -1106,7 +1085,6 @@ Lemma shiftl_add a b : (0 <= a)%Z -> (0 <= b)%Z ->
   Qeq (inject_Z (Z.shiftl 1 (a + b))) (inject_Z (Z.shiftl 1 a) * inject_Z (Z.shiftl 1 b)).
 Proof. intros A B. rewrite !Z.shiftl_1_l, Z.pow_add_r, inject_Z_mult by lia. reflexivity. Qed.
 
-(* L = log2_up (ceil (4 r)) satisfies 4 r <= 2^L *)
 Lemma step_exp r : let L := Z.log2_up (Qceiling (4 * r)) in (0 <= L)%Z /\ 4 * r <= inject_Z (Z.shiftl 1 L).
 Proof.
   intros L. split; [apply Z.log2_up_nonneg|]. apply (Qle_trans _ _ _ (Qle_ceiling _)).
@@ -1149,7 +1127,6 @@ Proof.
   intros T0 H. apply (Qmult_le_r _ _ (e2 t) (e2_pos t T0)). rewrite h_e2 by exact T0. exact H.
 Qed.
 
-(* M >= rho = 2^k, so the rate 4 M / rho of a step is at least 4 *)
 Lemma radius_ge1 {Bt} `{BO : BallOps Bt} {d} w k (p : @tuple (S d) (@mpoly Bt (S d))) (y : @tuple (S d) Bt) : (0 <= w)%Z -> 1 <= radius w k p y.
 Proof.
   intros w0. unfold radius, poly_M_with.
@@ -1181,7 +1158,6 @@ Proof.
   { change 2%Z with (Z.log2_up 4). apply Z.log2_up_le_mono. rewrite Zle_Qle.
     apply (Qle_trans _ (4 * r)); [change (inject_Z 4) with 4; lra|apply Qle_ceiling]. }
   set (l := Z.log2_up (Qceiling (4 * r))) in *.
-  (* r h <= 2^-u with g <= u N *)
   set (u := (j + 2)%Z) in *. assert (s0 : (0 <= s)%Z) by lia. assert (u0 : (0 <= u)%Z) by lia.
   split; [exact s0|]. split; [assert (u <= s)%Z by lia; nia|].
   unfold trunc. set (h := Qmake 1 (Z.to_pos (Z.shiftl 1 s))). pose proof (h_e2 s s0) as hs. fold h in hs.
@@ -1219,9 +1195,6 @@ Hypothesis HY : ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject
 Hypothesis HB : forall t, in_interval (inject_Q 0) (inject_Q T) t -> forall i, (i <= d)%nat ->
   CRle CR (norm (tuple_nth i (Y t) zero)) (inject_Q B).
 
-(* L bounds the loss of the operations; bound for the centers, for the step radius r, the growth rate a of the radii, the
-   rounding error c per step, the error K per time, the number n of factors, and the
-   exponent bounds of the step sizes *)
 Let L := 4 + Qabs (bt_loss (Bt := Bt)).
 Let M := Qabs B + 1.
 Let I0 := L * (1 + Qabs B).
@@ -1269,7 +1242,6 @@ Proof. change 1 with (inject_Z 1). rewrite <- Zle_Qle. unfold n. lia. Qed.
 Lemma n_a : 2 * a * (Qabs T + 1) <= inject_Z (Z.of_nat n).
 Proof. unfold n. apply (Qle_trans _ _ _ (Qle_ceiling _)). rewrite <- Zle_Qle. lia. Qed.
 
-(* c bounds the rounding error per step for every order up to Nmax *)
 Lemma round_c i N : (i < S d)%nat -> (N <= Nmax)%nat -> taylor_round L d (fabs_list (ivp_rhs ivp) i N) M + 2 <= c.
 Proof.
   intros Hi HN'. unfold c. apply Qplus_le_compat; [|apply Qle_refl].
@@ -1291,9 +1263,9 @@ Proof.
     transitivity (2 * (1 # 2) * (qpow 2 m * qpow (1 # 2) m)); [ring|rewrite IH2; reflexivity].
 Qed.
 
-(* The runs at a precision w with order N and step sizes 2^-j h_max.  g is the number of bits of
-   the error bound: the truncation error of a step is at most 2 2^k r h 2^-g = 8 M h 2^-g (guard),
-   and h 2^-g >= 2^-w (room). *)
+(** * Induction on the steps *)
+(* g is the number of bits of the error bound: the truncation error of a step is at most
+   8 M h 2^-g (guard), and h 2^-g >= 2^-w (room). *)
 Section Large.
 Variables (w g : Z) (N : nat) (j : Z).
 Hypothesis g0 : (0 <= g)%Z.
@@ -1353,7 +1325,6 @@ Proof.
   lia.
 Qed.
 
-(* the radii are at most 1 *)
 Lemma narrow_ok y rho : 0 <= rho -> rho <= 1 # 2 -> (forall i, (i < S d)%nat -> bounded w (tuple_nth i y (bt_zero w)) (Maj M rho 0)) ->
   narrow (d := d) w y = true.
 Proof.
@@ -1387,7 +1358,6 @@ Proof.
   assert (Ts : Qeq (time (ss ++ cons s nil)) (time ss + h)) by apply time_snoc.
   assert (Tl0 : time ss <= T) by lra.
   destruct (errinv_bounded ss y rho P E Tl0 rho0 P0 P1 Pa HI Hb) as [r2 Hy]. assert (r1 : rho <= 1) by lra.
-  (* x = a h <= 1/4 *)
   assert (Es4 : 4 * a <= e2 s) 
     by (apply Ga; [exact s0|]; pose proof NN; nia).
   set (x := a * h).
@@ -1396,7 +1366,6 @@ Proof.
   { apply (Qmult_le_r _ _ (e2 s) (e2_pos s s0)). unfold x. rewrite <- Qmult_assoc, hs. lra. }
   assert (HrM : 2 * (h * rq d (fabs (ivp_rhs ivp)) M) <= 1) by (unfold x, a in x4; nra).
   assert (HrM1 : 2 * (h * rq d (fabs (ivp_rhs ivp)) (M + 1)) <= 1) by (unfold x, a in x4; nra).
-  (* the truncation error is at most 2 G Rm h 2^-g <= 1, and 2^-w <= h 2^-g *)
   destruct (radius_bounded (ivp_rhs ivp) L L4 HL w w_nonneg y M rho M0 rho0 r1 Hy) as [R0 RR]. fold Rm in RR.
   pose proof (step_room _ RR) as Csw. rewrite <- Es in Csw.
   pose proof (weight_le L L4 HL w w_nonneg y M rho M0 r1 Hy) as Kk.
@@ -1420,7 +1389,6 @@ Proof.
   pose proof (step_bound (ivp_rhs ivp) L L4 HL w w_nonneg (Fis_at D Nmax) N y y' M rho s (Fis_at_ok D Nmax) (conj N1 NN)
                 M0 rho0 r1 Hy HrM HrM1 tr1 St) as By.
   fold tr in By.
-  (* the error dl of a step: dl 2^g <= K h *)
   set (dl := tr + c / e2 w).
   assert (Kd : dl * e2 g <= K * h).
   { assert (Esg : Qeq (e2 (s + g)) (e2 s * e2 g)) by (apply shiftl_add; [exact s0|exact g0]).
@@ -1449,7 +1417,7 @@ Proof.
     assert (A0 : 0 <= A) by (apply Qle_shift_div_l; [lra|]; rewrite Qmult_0_l; apply Qmult_le_0_compat; [lra|apply time_nonneg]).
     assert ((1 - A) * (1 - X) <= P * (1 - X)) by (apply Qmult_le_compat_r; lra).
     assert (0 <= A * X) by (apply Qmult_le_0_compat; lra). lra.
-  - (* (rho (1 + x) + dl) (P (1 - x/z))^n <= rho P^n + dl, by bernoulli_inv *)
+  -
     rewrite qpow_mul. set (QP := qpow P n) in *. set (QX := qpow (1 - x / z) n).
     assert (Gr : (1 + x) * QX <= 1) by (apply bernoulli_inv; [unfold n; lia|auto|fold z; lra]).
     assert (QP0 : 0 <= QP) by (apply qpow_nonneg; auto).
@@ -1511,7 +1479,6 @@ Proof.
     { rewrite time_snoc in Tl. assert (0 < 1 # Z.to_pos (Z.shiftl 1 s)) by reflexivity. lra. }
     exact (errinv_step ss s y1 y E1 Tl (IH y1 eq_refl Tl0) E).
 Qed.
-(* every run before T can be extended by a step *)
 Lemma step_choice ss y : srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T ->
   exists s y', next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) w N j y = Some (s, y').
 Proof.
@@ -1524,7 +1491,6 @@ Proof.
   destruct (step_exp r) as [L0 L1].
   assert (Ls : (Z.log2_up (Qceiling (4 * r)) <= s)%Z) by (pose proof j0; unfold s, step_size; lia).
   set (Lr := Z.log2_up (Qceiling (4 * r))) in *. assert (s0 : (0 <= s)%Z) by lia.
-  (* q = r 2^-s <= 1/4 *)
   assert (q4 : r * (1 # Z.to_pos (Z.shiftl 1 s)) <= 1 # 4).
   { assert (e2 Lr <= e2 s) by (apply e2_mono; lia).
     apply (Qmult_le_r _ _ (e2 s) (e2_pos s s0)). rewrite <- Qmult_assoc, h_e2 by exact s0. lra. }
@@ -1535,8 +1501,6 @@ Proof.
 Qed.
 End Large.
 
-(* there is a number c0 of bits such that every run before T can be extended by a step, if the
-   guard bits (j + 2) N of the truncation error are at least c0 and w is at least j + c0 *)
 Lemma params_large : exists c0, forall w N j, (1 <= N <= Nmax)%nat -> (0 <= j)%Z -> (c0 <= (j + 2) * Z.of_nat N)%Z -> (c0 + j <= w)%Z ->
   (0 <= w)%Z /\ forall ss y, srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T ->
   exists s y', next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) w N j y = Some (s, y').
@@ -1572,7 +1536,7 @@ Proof.
   unfold Qeq. cbn [Qnum Qden QArith_base.Qplus]. rewrite !Pos2Z.inj_mul, !Z2Pos.id by lia. nia.
 Qed.
 
-(* the result true means that the steps reach T *)
+(** * The solver reaches T *)
 Lemma steps_time w N j : forall k l tn y,
   Qeq (tn # Z.to_pos (Z.shiftl 1 w)) (time (map fst (rev l))) ->
   let '(b, l') := approx_run (ivp := ivp) D T w N j k l tn y in b = true -> T <= time (map fst l').
@@ -1583,7 +1547,6 @@ Proof.
   apply IH. cbn [rev]. rewrite map_app. apply time_step; [exact St|exact Tn].
 Qed.
 
-(* if every step before T succeeds, then enough steps reach T, as their size is at least 2^-w *)
 Lemma steps_reach w N j : (0 <= w)%Z ->
   (forall ss y, srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T ->
      exists s y', next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) w N j y = Some (s, y')) ->
@@ -1608,7 +1571,6 @@ Proof.
     lra.
 Qed.
 
-(* the precision and j after m attempts, without the bound on the precision *)
 Fixpoint attempt m (w j : Z) : Z * Z :=
   match m with O => (w, j) | S m' => attempt m' (3 * w / 2)%Z (next_j (Nmax := Nmax) w j) end.
 
@@ -1626,7 +1588,6 @@ Proof.
   destruct (IH (3 * w / 2)%Z (next_j (Nmax := Nmax) w j) ltac:(lia)) as [Q1 Q2]. lia.
 Qed.
 
-(* the order is Nmax after at most Nmax attempts, and then every attempt increases j *)
 Lemma attempt_j m p : forall w j, (20 <= w)%Z -> (3 * Z.of_nat Nmax <= w + 10 * Z.of_nat p)%Z ->
   (j + Z.of_nat m <= snd (attempt (p + m) w j))%Z.
 Proof.
@@ -1641,8 +1602,6 @@ Proof.
     specialize (IH (3 * w / 2)%Z (next_j (Nmax := Nmax) w j) ltac:(lia) ltac:(lia)). lia.
 Qed.
 
-(* the solver reaches T at the latest at attempt m, if the steps with the parameters of this
-   attempt reach T *)
 Lemma raise_prec_reach k wmax m : forall i D' w j, (20 <= w)%Z -> (m <= i)%nat ->
   (let '(w', j') := attempt m w j in (w' <= wmax)%Z /\
      fst (approx_run (ivp := ivp) D T w' (order Nmax w') j' k nil 0%Z (ball_y0 D w')) = true) ->
@@ -1663,8 +1622,6 @@ Proof.
     apply IH; [lia|lia|exact Hm].
 Qed.
 
-(* if the solution of the IVP exists on [0, T] and is bounded by B there, then choose_steps
-   reaches T if the bounds wmax on the precision and k on the number of steps are large enough *)
 Theorem solver_reaches_bounded : exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat ->
   T <= time (snd (choose_steps D T k wmax)).
 Proof.
@@ -1687,9 +1644,6 @@ Proof.
 Qed.
 End Reach.
 
-(* if the IVP has a solution on [0, T], then choose_steps reaches T if the bounds wmax on the
-   precision and k on the number of steps are large enough: the solution is bounded on [0, T]
-   (solution_bound) *)
 Section Reaches.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -1731,8 +1685,6 @@ Proof.
   exact (solver_reaches_bounded D HN Y T B HY HB).
 Qed.
 
-(* a solution on [0, T] exists if and only if choose_steps reaches T for some bounds; given
-   that such bounds exist, they are found by trying wmax = k = 0, 1, 2, ... *)
 Theorem solution_iff_reaches (HN : (1 <= Nmax)%nat) (T : Q) : 0 < T ->
   let sol := { Y : CRcarrier CR -> @tuple (S d) Ev &
     ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y } in
@@ -1761,7 +1713,6 @@ Proof.
 Qed.
 End Reaches.
 
-(* the real instance (ballreal.v) *)
 Corollary solver_reaches_real {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data (E := BR) ivp Nmax) (HN : (1 <= Nmax)%nat)
   (Y : BR -> @tuple (S d) BR) (T : Q) :
   ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q T) Y ->

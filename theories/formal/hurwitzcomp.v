@@ -1,18 +1,34 @@
-(* IVPs with Hurwitz series as right-hand sides, and the composition of Hurwitz series. *)
+(*
+   Composition of Hurwitz series, and ODEs with power series as right-hand side
+
+   Definitions:
+     hurwitz_const f == the constant coefficient f(0)
+     hurwitz_var i == the variable x_i as a series
+     dpow f k == the divided power (f - f(0))^k / k!, defined without division
+     hcomp y g == the composition of g with the univariate series y_0, ..., y_(d-1)
+     formal_solution_comp i == the i-th component of the formal solution of y' = F(y),
+         y(0) = 0, for a vector F of Hurwitz series
+
+   Main results:
+     hcomp_hom : composition with y is a homomorphism of semirings
+     hcomp_chain_rule, chain_rule_unique : the chain rule, which determines the
+         composition
+     power_series_ode_formal_solution : the formal solution of y' = F(y), y(0) = 0
+         exists and is unique
+     taylor_map_comp : the Taylor map is composition with the formal solution
+     power_series_formal_ivp : the formal solution satisfies y_i' = F_i o y, y_i(0) = 0
+*)
 From Stdlib Require Import Psatz Arith List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import tuple algebra multiindex hurwitz formalsolution.
 
-(* Power series initial value problems  y' = F(y), y(0) = 0  with F a vector of Hurwitz
-   series in d variables, as an instance of formal solutions.  The role of evaluation at
-   the initial value is played by the constant coefficient, i.e. evaluation at 0. *)
+(** * Power series as right-hand sides *)
 Open Scope algebra_scope.
 
 Section HurwitzConstant.
 Context {J : Type} `{IndexSet J}.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 
-(* the constant coefficient *)
 Definition hurwitz_const (f : H[J, K]) : K := f idx0.
 
 #[global] Instance hurwitz_const_hom : SemiRingHom hurwitz_const.
@@ -27,7 +43,6 @@ Proof.
     rewrite to_of_mi; apply mi_wsum0.
 Qed.
 
-(* the i-th variable x_i: coefficient 1 at e_i and 0 elsewhere *)
 Definition hurwitz_var (i : nat) : H[J, K] := fun a => if idx_eq_dec a (idx_unit i) then 1 else 0.
 
 Lemma idx_unit_neq0 i : (i < idx_dim)%nat -> idx0 <> idx_unit i.
@@ -72,7 +87,6 @@ Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Context {d : nat}.
 Abbreviation P := H[multi_index d, K].
 
-(* the formal solution of the power series IVP exists and is unique *)
 Theorem power_series_ode_formal_solution (F : P^d) :
   formal_solution (lie_deriv F) hurwitz_const (taylor_map (lie_deriv F) hurwitz_const)
   /\ forall phi, formal_solution (lie_deriv F) hurwitz_const phi ->
@@ -82,8 +96,6 @@ Proof.
   all: first [apply lie_deriv_derivation | typeclasses eauto].
 Qed.
 
-(* the i-th component y_i = tau(x_i) of the formal solution satisfies
-   y_i' = tau(F_i) and y_i(0) = 0 *)
 Theorem power_series_solution_component (F : P^d) i : (i < d)%nat ->
   pdiff 0 (taylor_map (lie_deriv F) hurwitz_const (hurwitz_var i))
     == taylor_map (lie_deriv F) hurwitz_const (F\_i)
@@ -97,23 +109,13 @@ Proof.
 Qed.
 End PowerSeriesODE.
 
-(* Composition g o y of a Hurwitz series g in d variables with univariate Hurwitz series
-   y_1, ..., y_d, as the substitution
-     (g o y)_n = sum_(|a| <= n) g_a (y^[a])_n,
-   where y^[k] = (y - y(0))^k / k! are the divided powers, defined without division by
-   y^[0] = 1, y^[k+1](0) = 0 and (y^[k+1])' = y^[k] y'  (for y(0) = 0, k! y^[k] = y^k).
-   The composition satisfies  (g o y)(0) = g(0)  and the chain rule
-     (g o y)' = sum_i (pdiff i g o y) * y_i',
-   which determine it uniquely.  For the power series IVP  y' = F(y), y(0) = 0  the
-   Taylor map is composition with the formal solution, so the formal solution satisfies
-   y' = F o y. *)
+(** * Composition *)
 Open Scope algebra_scope.
 
 Section TimeSeriesFacts.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Add Ring KRing : (ComSemiRingTheory (A := K)).
 
-(* the n-th coefficient of a product only depends on the coefficients up to n *)
 Lemma hurwitz_mul_upto (f f' g g' : H[nat, K]) n :
   (forall k, (k <= n)%nat -> f k == f' k) -> (forall k, (k <= n)%nat -> g k == g' k) ->
   hurwitz_mul f g n == hurwitz_mul f' g' n.
@@ -122,7 +124,6 @@ Proof.
   apply sum_ext; intros k Hk. rewrite Hf, Hg by lia. reflexivity.
 Qed.
 
-(* sums of series are taken coefficientwise *)
 Lemma hurwitz_sum_at (f : nat -> H[nat, K]) m n : sum f m n == sum (fun i => f i n) m.
 Proof.
   induction m as [|m IH]; [reflexivity|].
@@ -137,7 +138,6 @@ Proof.
 Qed.
 End TimeSeriesFacts.
 
-(* divided powers and sums over multi-indices of bounded degree *)
 Section DividedPowers.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Add Ring KRing : (ComSemiRingTheory (A := K)).
@@ -164,7 +164,6 @@ Lemma hurwitz_mul_nat (f g : T) n :
 Proof. change (hurwitz_mul f g n == sum (fun k => ntimes (binomial n k) (f k * g (n - k)%nat)) (S n)).
   unfold hurwitz_mul. rewrite nat_splits_eq, nat_wsum. reflexivity. Qed.
 
-(* the product vanishes below the sum of the orders *)
 Lemma mul_low (f g : T) p q n : (forall j, (j < p)%nat -> f j == 0) -> (forall j, (j < q)%nat -> g j == 0) ->
   (n < p + q)%nat -> (f * g) n == 0.
 Proof.
@@ -180,7 +179,6 @@ Proof.
   apply (mul_low _ _ k 0); [exact IH|intros; lia|lia].
 Qed.
 
-(* multivariate divided powers y^[a] = y_0^[a_0] ... y_(d-1)^[a_(d-1)] *)
 Fixpoint mdpow (d : nat) (y : nat -> T) : multi_index d -> T :=
   match d return multi_index d -> T with
   | O => fun _ => 1
@@ -197,7 +195,6 @@ Qed.
 Lemma mdpow_zero d y : mdpow d y (mi0 d) == 1.
 Proof. revert y; induction d as [|d IH]; intros y; [reflexivity|]. cbn [mdpow mi0 fst snd dpow]. rewrite IH. ring. Qed.
 
-(* decrementing coordinate i *)
 Fixpoint mi_dec (d : nat) (i : nat) : multi_index d -> multi_index d :=
   match d return multi_index d -> multi_index d with
   | O => fun a => a
@@ -221,7 +218,6 @@ Proof.
     destruct (Nat.eqb _ 0); ring.
 Qed.
 
-(* sums over the multi-indices of degree at most N *)
 Fixpoint msum (d : nat) (N : nat) : (multi_index d -> K) -> K :=
   match d return (multi_index d -> K) -> K with
   | O => fun f => f tt
@@ -271,7 +267,6 @@ Proof.
   simpl. rewrite sum_1. apply IH.
 Qed.
 
-(* terms of degree above k can be dropped *)
 Lemma msum_trunc d N k f : (forall a, (k < mi_degree d a)%nat -> f a == 0) -> (k <= N)%nat ->
   msum d N f == msum d k f.
 Proof.
@@ -280,7 +275,6 @@ Proof.
   apply sum_ext; intros j Hj. apply IH; [intros b Hb; apply Hf; simpl; lia|lia].
 Qed.
 
-(* shifting coordinate i, if the terms with a_i = 0 vanish *)
 Lemma msum_shift d i N f : (i < d)%nat -> (forall a, mi_coord d i a = 0%nat -> f a == 0) ->
   msum d (S N) f == msum d N (fun b => f (mi_add d b (mi_unit d i))).
 Proof.
@@ -307,10 +301,8 @@ Abbreviation T := H[nat, K].
 Add Ring TRingComp : (ComSemiRingTheory (A := T)).
 Variable y : nat -> T.
 
-(* the composition g o y as substitution *)
 Definition hcomp (g : P) : T := fun n => msum d n (fun a => g a * mdpow d y a n).
 
-(* the recursion characterizing the composition *)
 Definition chain_rule (phi : P -> T) : Prop :=
   (forall g, phi g 0%nat == g idx0) /\
   (forall g n, phi g (S n) == sum (fun i => hurwitz_mul (phi (pdiff i g)) (pdiff 0 (y i)) n) d).
@@ -367,7 +359,6 @@ Proof. intros E n. apply msum_ext; intros a. rewrite (E a). reflexivity. Qed.
 Lemma hurwitz_mul_zero_l (g : T) n : hurwitz_mul 0 g n == 0.
 Proof. unfold hurwitz_mul. apply wsum_zero; intros b c. simpl. ring. Qed.
 
-(* a series whose partial derivatives all vanish composes to its constant coefficient *)
 Lemma hcomp_zero : hcomp 0 == 0.
 Proof. intros n. apply msum_zero; intros a. change (0 * mdpow d y a n == 0). ring. Qed.
 
@@ -385,7 +376,6 @@ Proof.
       symmetry. exact O.
 Qed.
 
-(* composing the i-th variable gives y_i, if y_i(0) = 0 *)
 Lemma hcomp_var i : (i < d)%nat -> y i 0%nat == 0 -> hcomp (hurwitz_var i) == y i.
 Proof.
   intros Hi Y0 [|n].
@@ -410,7 +400,6 @@ Proof.
   unfold hcomp. rewrite msum_plus. apply msum_ext; intros a. ring.
 Qed.
 
-(* the chain rule as an equation of series *)
 Lemma hcomp_deriv g : pdiff 0 (hcomp g) == sum (fun i => hcomp (pdiff i g) * pdiff 0 (y i)) d.
 Proof.
   intros n. rewrite pdiff0_nat, (proj2 hcomp_chain_rule), hurwitz_sum_at. reflexivity.
@@ -447,7 +436,7 @@ Proof.
 Qed.
 End Composition.
 
-(* The power series IVP  y' = F(y), y(0) = 0  in the familiar form. *)
+(** * The formal solution as a composition *)
 Section PowerSeriesIVP.
 Context {K : Type} `{K_semiRing : SemiRing (A := K)}.
 Add Ring KRing2 : (ComSemiRingTheory (A := K)).
@@ -457,10 +446,8 @@ Variable F : P^d.
 
 Local Abbreviation tau := (taylor_map (lie_deriv F) hurwitz_const).
 
-(* the components y_i = tau(x_i) of the formal solution *)
 Definition formal_solution_comp (i : nat) : H[nat, K] := tau (hurwitz_var i).
 
-(* the Taylor map is composition with the formal solution *)
 Theorem taylor_map_comp (g : P) : tau g == hcomp formal_solution_comp g.
 Proof.
   destruct (proj1 (power_series_ode_formal_solution F)) as [Hhom Hd Hh].
@@ -480,7 +467,6 @@ Proof.
     destruct (power_series_solution_component F i Hi) as [C _]. specialize (C k). rewrite C. reflexivity.
 Qed.
 
-(* the formal solution satisfies  y_i' = F_i o y  and  y_i(0) = 0 *)
 Theorem power_series_formal_ivp i : (i < d)%nat ->
   pdiff 0 (formal_solution_comp i) == hcomp formal_solution_comp (F\_i)
   /\ hhead (formal_solution_comp i) == 0.
@@ -490,7 +476,6 @@ Proof.
 Qed.
 End PowerSeriesIVP.
 
-(* composition only depends on the derivatives of the inner series *)
 Lemma hcomp_pdiff_ext {K : Type} `{SemiRing (A := K)} {d : nat} (y z : nat -> H[nat, K]) (g : H[multi_index d, K]) :
   (forall i, (i < d)%nat -> pdiff 0 (y i) == pdiff 0 (z i)) -> hcomp y g == hcomp z g.
 Proof.

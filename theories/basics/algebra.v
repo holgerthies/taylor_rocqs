@@ -1,8 +1,26 @@
 (*
-   This file defines algebraic structures such as semirings, rings,
-   and fields and structures supporting differentiation
-    and composition of functions, designed to model spaces of 
-    differentiable functions or power series
+   Semirings, rings and differential semirings
+
+   The operations are separated from the laws, so that algorithms can also run on types
+   without the laws, such as balls.
+
+   Structures:
+     RawRing, RawRingWithOpp == types with 0, 1, +, * (and -), without laws
+     SemiRing, Ring == commutative semirings and rings over a setoid
+     Derivation D == D is a derivation of a semiring
+     PartialDifferentialRing == a semiring with commuting derivations pdiff i
+     Sn_invertible == a semiring in which every n + 1 has an inverse inv_Sn n
+
+   Definitions:
+     sum f n == f 0 + ... + f (n - 1)
+     npow x n, ntimes n x == the power x^n and the multiple n x
+     embNat n == the natural number n in the semiring (EmbedNat)
+     D[i] f == the i-th partial derivative pdiff i f
+     Dx[k] f == the iterated partial derivative of f for a tuple k of orders
+
+   Instances:
+     VectorSemiRing, VectorRing, VectorPDiffRing == tuples A^d with componentwise
+         operations
 *)
 From Stdlib Require Import Psatz List ZArith SetoidList Classical.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -229,7 +247,6 @@ Qed.
 
 End Sums.
 
-(* A derivation on a commutative semiring. *)
 Class Derivation `{R_semiRing : SemiRing} (D : A -> A) := {
     derivation_proper :: Proper (equiv ==> equiv) D;
     derivation_add : forall a b, D (add a b) == add (D a) (D b);
@@ -237,7 +254,6 @@ Class Derivation `{R_semiRing : SemiRing} (D : A -> A) := {
     derivation_one : D one == zero
 }.
 
-(* iterates of a derivation *)
 Section DerivationTheory.
 Context {R : Type} `{R_semiRing : SemiRing (A := R)}.
 Add Ring RRing : (ComSemiRingTheory (A := R)).
@@ -262,7 +278,6 @@ Lemma iter_zero n : Nat.iter n D 0 == 0.
 Proof. induction n; [reflexivity|]; simpl; rewrite IHn; apply derivation_zero. Qed.
 End DerivationTheory.
 
-(* A partial differential semiring: commuting derivations pdiff 0, pdiff 1, ... *)
 Class PartialDifferentialRing  `{R_semiRing : SemiRing}:= {
     pdiff : nat -> A -> A;
     pdiff_derivation :: forall n, Derivation (pdiff n);

@@ -1,14 +1,30 @@
-(* Balls: fixed-point balls over the reals, and the interface of balls over a normed algebra. *)
+(*
+   Fixed-point balls, and the interface of balls over a normed algebra
+
+   Definitions:
+     ball, B m e == the ball with center m 2^-w and radius e 2^-w, at the working
+         precision w
+     badd, bneg, bmul, babs, bmax == the operations on balls at precision w
+     inb w x b == the real number x lies in the ball b
+     upb w x b == x is at most the upper end of b
+     BallOps Bt == the operations of a type of balls over a normed algebra E: ring
+         operations, the action of a real ball, a real ball bounding the norm, and
+         enlarging the radius
+     BallSound == the relation inbE w x b, that x : E lies in b, is preserved by the
+         operations
+
+   Instances:
+     real_ball_ops, real_ball_sound == the fixed-point balls for the real numbers
+
+   Main results:
+     inb_add, inb_mul, inb_neg, inb_of_Q : soundness of the operations
+*)
 From Stdlib Require Import Qround Qabs Qminmax ZArith QArith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean normedspace.
 
-(* Fixed-point balls: the value m 2^-w with radius e 2^-w at working precision w.
-   The operations instantiate the raw operations of algebra.v and archimedean.v, so
-   the polynomial functions of the framework run on balls.  Soundness: for any
-   reals R : ConstructiveReals, if x lies in a and y in b, then x + y lies in badd a b, x * y in
-   bmul a b, and so on (section Soundness). *)
+(** * Real balls *)
 Record ball := B { m : Z; e : Z }.
 
 #[global] Instance ball_setoid : Setoid ball.
@@ -40,7 +56,6 @@ Definition ball_rawFieldOps : @RawFieldOps ball _ _ ball_rawRingWithOpp :=
   {| inject_Q := of_Q; abs := babs; max := bmax; inv_approx := fun _ => bzero; upper := fun _ => 0%nat |}.
 End Ops.
 
-(* rounding facts in Q *)
 Section Rounding.
 Variable w : Z.
 Hypothesis w0 : (0 <= w)%Z.
@@ -93,7 +108,6 @@ Local Notation A := (CRcarrier R).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 Add Ring KRing: (ComRingTheory (A := A)).
 
-(* x is within r of c *)
 Definition near (x : A) (c r : Q) := abs (x - inject_Q c) <= inject_Q r.
 
 Lemma abs_inject_Q q : abs (inject_Q q) == inject_Q (Qabs q).
@@ -157,7 +171,6 @@ Variable w : Z.
 Hypothesis w0 : (0 <= w)%Z.
 Let P := Z.to_pos (Z.shiftl 1 w).
 
-(* x lies in the ball b *)
 Definition inb (x : A) (b : ball) := (0 <= e b)%Z /\ near x (m b # P) (e b # P).
 
 Lemma inb_add x y a b : inb x a -> inb y b -> inb (x + y) (badd a b).
@@ -196,7 +209,6 @@ Proof.
   simpl m. simpl e. rewrite E. unfold QArith_base.Qle. simpl. lia.
 Qed.
 
-(* x is at most the upper end of b *)
 Definition upb (x : A) (b : ball) := x <= inject_Q ((m b + e b) # P).
 
 Lemma upb_add x y a b : upb x a -> upb y b -> upb (x + y) (badd a b).
@@ -225,11 +237,7 @@ Lemma upb_sup x a : upb x a -> x <= inject_Q (sup w a).
 Proof. unfold upb, sup. intros U. apply (le_trans _ _ _ U). apply Qle. unfold QArith_base.Qle. simpl. nia. Qed.
 End Soundness.
 
-(* Balls over a normed algebra E.  A type Bt of balls comes with operations at working
-   precision w (BallOps): the ring operations, the action of a real ball, a real
-   ball bounding the norm, and widening by r 2^-w.  Soundness (BallSound): a relation
-   "x lies in b" between E and Bt that the operations respect.  The real balls above
-   are the instance E = R (real_ball_ops, real_ball_sound). *)
+(** * Balls over a normed algebra *)
 
 Class BallOps (Bt : Type) := {
   bt_setoid : Setoid Bt;
@@ -237,11 +245,8 @@ Class BallOps (Bt : Type) := {
   bt_one : Z -> Bt;
   bt_add : Z -> Bt -> Bt -> Bt;
   bt_mul : Z -> Bt -> Bt -> Bt;
-  (* the product with a real ball *)
   bt_act : Z -> ball -> Bt -> Bt;
-  (* a real ball whose upper end bounds the norm *)
   bt_norm : Z -> Bt -> ball;
-  (* the ball enlarged by r 2^-w *)
   bt_widen : Z -> Bt -> Z -> Bt
 }.
 Definition bt_rawRing {Bt} `{BallOps Bt} (w : Z) : @RawRing Bt bt_setoid :=
@@ -268,7 +273,6 @@ Class BallSound := {
 }.
 End Sound.
 
-(* the real balls above *)
 #[global] Instance real_ball_ops : BallOps ball := {|
   bt_setoid := ball_setoid;
   bt_zero := fun _ => bzero; bt_one := bone; bt_add := fun _ => badd; bt_mul := bmul;
@@ -284,7 +288,6 @@ Add Ring RBRing: (ComRingTheory (A := R)).
 Lemma inb_proper w (x x' : R) b : x == x' -> inb w x b -> inb w x' b.
 Proof. intros E [Eb N]. split; auto. unfold near in *. rewrite <- E. auto. Qed.
 
-(* a point close to a point of b lies in b enlarged by the distance *)
 Lemma inb_close w (x x' : R) b r : inb w x b -> abs (x' - x) <= inject_Q (Qmake r (Z.to_pos (Z.shiftl 1 w))) ->
   (0 <= r)%Z -> inb w x' (B (m b) (e b + r)).
 Proof.

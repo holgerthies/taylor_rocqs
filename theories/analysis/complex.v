@@ -1,6 +1,11 @@
-(* The complex numbers over the constructive reals with the l1 norm |re x| + |im x|: a
-   commutative normed Banach algebra (the l1 norm is submultiplicative).  Limits are taken
-   componentwise. *)
+(*
+   The complex numbers over the constructive reals
+
+     cx, Cx x y == the complex number x + i y
+     cnorm z == the l1 norm |re z| + |im z|, which is submultiplicative
+     cx_ring, cx_normed_algebra, cx_banach_space == the complex numbers as a ring and as
+         a complete normed algebra over the reals
+*)
 From Stdlib Require Import QArith Qround Arith Psatz List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -67,7 +72,6 @@ Proof. rewrite (addC (abs a)). apply abs_le_sum_l. Qed.
 Lemma abs_minus_le (a b : R) : abs (a - b) <= abs a + abs b.
 Proof. unfold minus. rewrite <- (abs_opp b). apply abs_triangle. Qed.
 
-(* the l1 norm *)
 Definition cnorm (x : cx) : R := abs (re x) + abs (im x).
 
 #[global] Instance cx_normed_space : NormedSpace cx.
@@ -100,7 +104,6 @@ Proof.
         with ((abs (re x) + abs (im x)) * (abs (re y) + abs (im y))) by ring. apply le_refl.
 Defined.
 
-(* limits: the components converge; |x - x_n| <= |x - x_m| + |x_m - x_n| <= 2 2^-m + 2^-n *)
 #[global] Instance cx_banach_space : BanachSpace cx.
 Proof.
   constructor. intros xn F.
@@ -112,7 +115,6 @@ Proof.
   exists (Cx a b). intros n. change (cnorm (vsub (Cx a b) (xn n)) <= npow inv2 n). unfold cnorm. simpl.
   apply le_closed. intros eps Heps.
   set (m := (n + Z.to_nat (Qceiling (2 / eps)))%nat).
-  (* |x_m - x_n| <= 2^-n *)
   assert (Tr : abs (re (xn m) - re (xn n)) + abs (im (xn m) - im (xn n)) <= npow inv2 n).
   { assert (Tl : forall k, abs (re (xn (n + k)) - re (xn n)) + abs (im (xn (n + k)) - im (xn n)) <= npow inv2 n - npow inv2 (n + k)).
     { induction k as [|k IH].
@@ -133,7 +135,6 @@ Proof.
             with (npow (inv2 : R) (S (n + k)) + (npow inv2 n - npow inv2 (n + k))) by (rewrite <- (inv2_double (n + k)); ring).
           apply le_le_plus_le; [apply (F (n + k)%nat)|exact IH]. }
     eapply le_trans; [apply Tl|]. apply minus_le, npow_pos, inv_Sn_pos. }
-  (* 2 2^-m <= eps *)
   assert (Em : npow (inv2 : R) m + npow inv2 m <= inject_Q eps).
   { rewrite !npow_inv2, <- Qplus. apply Qle.
     pose proof (two_pow_ceiling (2 / eps)) as T.

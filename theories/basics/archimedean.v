@@ -1,3 +1,23 @@
+(*
+   The operations of the generic algorithms, and the constructive reals
+
+   The reals are any structure R : ConstructiveReals of the standard library. The
+   instances of this file make R a ring with the operations below, and provide lemmas on
+   order, absolute value and maximum.
+
+   Definitions:
+     RawFieldOps == the further operations of the algorithms: inject_Q, abs, max,
+         inv_approx and upper; implemented by reals, rationals and balls
+     x <= y, x < y == the order of the reals; < is in Type
+     upper x == a natural number above x
+     inv_approx x == 1 / max(1, x)
+     inv2 == 1 / 2
+     fast_cauchy_neighboring a == |a (n+1) - a n| <= 2^-(n+1) for all n
+
+   Main results:
+     le_cases : to prove u <= v one may assume x <= y or y <= x
+     has_limit : a fast Cauchy sequence has a limit x with |x - x_n| <= 2^-n
+*)
 From Stdlib Require Import QArith.QArith Psatz List ZArith SetoidList.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals Reals.Abstract.ConstructiveAbs Reals.Abstract.ConstructiveMinMax Reals.Abstract.ConstructiveLimits.
@@ -8,8 +28,6 @@ Declare Scope algebra_scope.
 Open Scope algebra_scope.
 Declare Scope fun_scope.
 
-(* The operations of the generic algorithms.  The reals (any R : ConstructiveReals),
-   balls, intervals and rationals implement them. *)
 Class RawFieldOps   `{RawRingWithOpp}  := {
       inject_Q : QArith_base.Q ->  A;
       abs : A -> A;
@@ -24,11 +42,9 @@ Proof.
   apply Q_Setoid.
 Defined.
 
-(* The reals are a structure R : ConstructiveReals of the standard library.
-   Their equality, ring operations and RawFieldOps are the ones of R.
-   R is a class and these instances come first, so that in a section with
-   `{R : ConstructiveReals} the operations of terms whose type is not yet known
-   (as 0 in "setoid_replace 0 with ...") are found as the ones of R. *)
+(* R is a class and these instances come first, so that in a section with `{R :
+   ConstructiveReals} the operations of terms whose type is not yet known (as 0 in
+   "setoid_replace 0 with ...") are found as the ones of R. *)
 Existing Class ConstructiveReals.
 
 (* The equality of the reals is CReq, sealed: tactics (rewrite with Proper lemmas)
@@ -66,10 +82,8 @@ Proof. constructor. apply 0. apply 1. apply CRplus. apply CRmult. Defined.
 #[global] Instance CR_rawRingWithOpp : (@RawRingWithOpp (CRcarrier R) _ _) | 0.
 Proof. constructor. apply CRopp. Defined.
 
-(* a natural number above x *)
 Definition CR_upper (x : CRcarrier R) : nat := Pos.to_nat (projT1 (CR_archimedean _ x)).
 
-(* 1 / max(1, x) *)
 Definition CR_inv_approx (x : CRcarrier R) : CRcarrier R.
 Proof.
   assert (CRapart R (CRmax 1 x) (CR_of_Q R 0)).
@@ -99,7 +113,6 @@ Proof.
 Defined.
 End Reals.
 
-(* the order of the reals; < is CRlt, a type *)
 Infix "<=" := (CRle _).
 
 Section RealLaws.
@@ -224,8 +237,6 @@ Proof.
   apply (CRlt_le_trans _ x). 2: apply CRle_abs.
   apply (CRlt_le_trans _ 1); auto. apply CRzero_lt_one.
 Qed.
-(* x <= y is not (y < x), a negation; so <= is closed, and to prove u <= v one may
-   assume x <= y or y <= x without excluded middle *)
 Lemma le_closed (x y : A) : (forall eps, Qlt 0%Q eps -> x <= y + inject_Q eps) -> x <= y.
 Proof.
   intros E Lt. simpl in Lt.
@@ -260,8 +271,7 @@ Proof. apply CRmax_lub. Qed.
 End RealLaws.
 
 (* Tactics (simpl, unfold, ...) must not unfold the operations of the reals into those
-   of R, as they could not unfold the abstract operations of the earlier interface.
-   Conversion and vm_compute still unfold them. *)
+   of R. Conversion and vm_compute still unfold them. *)
 Global Opaque CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring.
 
 Section OrderTheory.
@@ -455,7 +465,6 @@ Qed.
 
 End RealProperties.
 
-(* Limits of fast Cauchy sequences, from the completeness of R (CR_complete). *)
 Section Completeness.
 Context `{R : ConstructiveReals}.
 Local Notation A := (CRcarrier R).
@@ -522,13 +531,11 @@ Proof.
   apply minus_le. apply npow_pos, inv_Sn_pos.
 Qed.
 
-(* modulus 1 + p for 1/p *)
 Lemma two_pow_Z n : Zpos (two_pow n) = (2 ^ Z.of_nat n)%Z.
 Proof.
   induction n; [reflexivity|]. cbn [two_pow]. rewrite Pos2Z.inj_mul, IHn, Nat2Z.inj_succ, Z.pow_succ_r by lia. lia.
 Qed.
 
-(* the modulus is logarithmic in p: limits (CReal_from_cauchy) evaluate xn at it *)
 Definition fast_cauchy : CR_cauchy R xn.
 Proof.
   intros p. exists (S (Pos.to_nat (Pos.size p))). intros i j I J.
@@ -542,7 +549,6 @@ Proof.
     unfold QArith_base.Qle. cbn [Qnum Qden two_pow]. rewrite Pos2Z.inj_mul, two_pow_Z, positive_nat_Z. lia.
 Defined.
 
-(* the limit of xn, with |x - xn n| <= 2^-n *)
 Definition has_limit : { x : A | forall n, abs (x - xn n) <= npow inv2 n }.
 Proof.
   destruct (CR_complete R xn fast_cauchy) as [l L].

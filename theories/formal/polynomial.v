@@ -1,3 +1,30 @@
+(*
+   Univariate and multivariate polynomials over a semiring
+
+   Polynomials are lists of coefficients, lowest degree first; polynomials in several
+   variables are polynomials with polynomials as coefficients. The operations only use
+   the operations of RawRing.
+
+   Definitions:
+     poly == univariate polynomials (lists of coefficients)
+     sum_polyf, mult_polyf, derive_poly == sum, product and derivative
+     eval_poly a x == the value a(x)
+     eval_poly_act act a x == Horner evaluation where x acts on the coefficients by act
+     A{x^d}, mpoly d == polynomials in d variables over A
+     p.[y] == the value of p at the tuple y (eval_tuple)
+     p.{x} == p with the first variable set to x (eval_mpoly)
+     poly_comp1 i == the variable x_i
+     poly_pdiff i p == the partial derivative of p with respect to x_i
+     mpoly_composition p qs == p with q_i substituted for x_i
+     shift_mpoly p y0 == the polynomials x |-> p(x + y0)
+
+   Instances:
+     poly_SemiRing, mpoly_SemiRing, mpoly_pdiffring == polynomials as semirings and as a
+         partial differential semiring
+
+   Main results:
+     mpoly_pdiff_chain : the chain rule for the composition of polynomials
+*)
 From Stdlib Require Import Psatz ZArith SetoidList List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import tuple algebra combinatorics.
@@ -23,8 +50,6 @@ Definition poly := list A.
 
 #[global] Instance poly_A_setoid  : (Setoid poly) := (list_A_setoid 0).
 
-(* Horner evaluation with an action of x on the coefficients:
-   eval_poly_act act a x = a_0 + act x (a_1 + act x (a_2 + ...)) *)
 Fixpoint eval_poly_act {K : Type} (act : K -> A -> A) (a : poly) (x : K) : A :=
   match a with
   | nil => 0
@@ -33,7 +58,6 @@ Fixpoint eval_poly_act {K : Type} (act : K -> A -> A) (a : poly) (x : K) : A :=
 
 End RawPolynomial.
 
-(* the usual evaluation: x acts by multiplication *)
 Abbreviation eval_poly := (eval_poly_act mul).
 
 Section RawPolynomialOps.

@@ -1,18 +1,31 @@
-(* The ball solver for extraction: a run at a fixed precision, one step at a time, so that long
-   runs can be written to a file while they are computed.  The runs are runs of ballstep.v
-   (iter_run), hence sound by run_sound. *)
+(*
+   The solver as a step function, for extraction
+
+   Long runs can be written to a file while they are computed.
+
+   Definitions:
+     BallParts Bt == the real parts of a ball as pairs of midpoint and radius
+     solver == an initial state, a step function next, and the numbers to print for a
+         state
+     make_solver D w j == the solver at the precision w, with order Nmax and step sizes
+         2^-j h_max
+     iter S n y == n steps from y, with their exponents
+     endpoint_row D T k wmax == precision, number of steps, time and final balls of
+         solve
+
+   Main results:
+     iter_run : n steps of make_solver are a run (ballstep.v), hence sound by run_sound
+*)
 From Stdlib Require Import ZArith QArith Qround List.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Require Import tuple algebra polynomial polyivp ball ballstep ballsolver.
 Require Import complexball.
 Import ListNotations.
 
-(* a ball as real balls: midpoint and radius of each real part, in units 2^-w *)
 Class BallParts (Bt : Type) := { parts : nat; ball_parts : Bt -> list (Z * Z) }.
 #[global] Instance real_ball_parts : BallParts ball := {| parts := 1; ball_parts b := [(m b, e b)] |}.
 #[global] Instance complex_ball_parts : BallParts cball := {| parts := 2; ball_parts b := [(cr b, ce b); (ci b, ce b)] |}.
 
-(* a state is the ball vector; next takes a step (next_step) and gives its size 2^-s; row gives for each real part of each component the midpoint, the radius and the midpoint of the derivative *)
 Record solver := { state : Type; nparts : nat; init : state; next : state -> option (Z * state); row : state -> list Z }.
 
 Section Solver.
@@ -20,7 +33,6 @@ Context {C : Type} `{RawRingWithOpp (A := C)} {E Bt : Type} `{CB : CoeffBall C B
   `{BO : BallOps Bt} `{BP : BallParts Bt}.
 Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
 
-(* the derivative p(y) at a point y, for drawing the curve between the points *)
 Definition slope w (p : (@mpoly Bt (S d))^(S d)) (y : Bt^(S d)) : list Bt :=
   map (fun q => @eval_tuple Bt (bt_setoid) (bt_rawRing w) _ q y) (proj1_sig p).
 
@@ -31,7 +43,6 @@ Definition solver_with w (j : Z) (p : (@mpoly Bt (S d))^(S d)) (F : (list (@mpol
 
 Definition make_solver w j : solver := solver_with w j (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)).
 
-(* n steps, with their exponents *)
 Fixpoint iter (S : solver) (n : nat) (y : state S) : option (list Z * state S) :=
   match n with O => Some ([], y) | S n' =>
     match next S y with
@@ -47,7 +58,6 @@ Proof.
   injection I as <- <-. cbn [const_order map run]. rewrite S'. apply IH, I'.
 Qed.
 
-(* the result of solve: precision, number of steps, time, final balls *)
 Definition endpoint_row (T : Q) (k : nat) (wmax : Z) : Z * nat * Q * list (Z * Z) :=
   let '(w, l) := solve (Bt := Bt) D T k wmax in
   (w, length l, time (map fst l), flat_map ball_parts (proj1_sig (last_ball (ball_y0 D w) l))).

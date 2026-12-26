@@ -1,17 +1,41 @@
-(* Finite sums over lists, germs with their norms, and the evaluation of germs. *)
+(*
+   Analytic germs
+
+   A germ is given by its Hurwitz coefficients c_a, i.e. its derivatives at the center,
+   a rational radius rho > 0 and a rational bound M on the weighted l1 norm, the sum of
+   |c_a| rho^|a| / a!. The coefficients lie in a normed space E.
+
+   Definitions:
+     lsum h l == the sum of h over the list l
+     weighted_sum == the sum of |c_a| rho^|a| / a! over a list of indices
+     l1_bounded c rho M == the weighted l1 norm of c is at most M, i.e. this holds for
+         the sum over every finite set of indices
+     germ == coefficients germ_coeffs, radius germ_radius and bound germ_bound
+     germ_add, germ_mul == sum and product, on the smaller radius
+     bilinear_product == the Hurwitz product for a bilinear map
+     germ_partial g x N == the partial sum of g at x of degree < N
+     in_half_radius g x == |x_i| <= rho / 2 for all i
+     germ_eval g x Hx == the value of g at such a point x
+
+   Main results:
+     hurwitz_mul_l1_bounded : the weighted l1 norm is submultiplicative
+     cauchy_estimate : the Cauchy estimate for the partial derivatives on a smaller
+         radius
+     germ_eval_spec : the partial sum of degree < N is within M 2^-N of the value
+     germ_eval_bound : the value is bounded by M
+*)
 From Stdlib Require Import Permutation Qminmax ZArith QArith Qpower Qround Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean powers multiindex hurwitz normedspace.
 Import ListNotations.
 
-(* Finite sums over lists in a commutative semiring, and their order properties for reals. *)
+(** * Finite sums over lists *)
 Section SemiRingSum.
 Context `{A_semiRing : SemiRing}.
 Add Ring SRing: (ComSemiRingTheory (A := A)).
 Local Open Scope algebra_scope.
 
-(* sum of h over a list *)
 Definition lsum {X} (h : X -> A) (l : list X) : A := fold_right (fun x s => h x + s) 0 l.
 
 Lemma lsum_app {X} (h : X -> A) l1 l2 : lsum h (l1 ++ l2) == lsum h l1 + lsum h l2.
@@ -105,7 +129,6 @@ Proof.
     apply le_le_plus_le; [apply le_refl|auto].
 Qed.
 
-(* a duplicate-free sublist has a smaller sum *)
 Lemma lsum_incl P Q : NoDup P -> incl P Q -> lsum h P <= lsum h Q.
 Proof.
   revert Q; induction P as [|p P IH]; intros Q HP Hi; simpl.
@@ -117,7 +140,6 @@ Proof.
 Qed.
 End Remove.
 
-(* a sum over a product of lists is the product of the sums *)
 Definition pair_eq_dec {X Y} (dx : forall a b : X, {a = b} + {a <> b})
   (dy : forall a b : Y, {a = b} + {a <> b}) (p q : X * Y) : {p = q} + {p <> q}.
 Proof. decide equality. Defined.
@@ -134,14 +156,7 @@ Proof. induction l as [|x l IH]; simpl; [rewrite Q0; reflexivity|rewrite IH, arc
 
 End ListSum.
 
-(* Analytic germs.  A germ is given by its Hurwitz coefficients c_a (the derivatives
-   at the center), a radius rho > 0 and a bound M on the weighted l1 norm
-     ||c||_rho = sum_a |c_a| rho^|a| / a!  <=  M,
-   so it represents h |-> sum_a c_a h^a / a!.  The norm is in Hurwitz form so that
-   the formal theory (hurwitz.v, formalsolution.v) applies to the coefficients
-   directly.  The index set is any graded index set (nat, N^d, ...) and the
-   coefficients live in a normed space (e.g. R^d).  The bound is stated for every
-   finite set of distinct indices, so no enumeration of the index set is needed. *)
+(** * Germs *)
 
 Section Germ.
 Context `{CR : ConstructiveReals}.
@@ -153,7 +168,6 @@ Local Open Scope algebra_scope.
 Context {J : Type} `{IndexSet J}.
 Context {E : Type} `{NormedSpace (CR := CR) E}.
 
-(* the Hurwitz weight rho^|a| / a! *)
 Definition hurwitz_weight (rho : Q) (a : J) : Q :=
   (rho ^ Z.of_nat (degree a) / inject_Z (Z.of_nat (idx_fact a)))%Q.
 
@@ -171,11 +185,9 @@ Proof.
   apply Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia.
 Qed.
 
-(* sum over a in L of |c_a| rho^|a| / a! *)
 Definition weighted_sum (c : J -> E) (rho : Q) (L : list J) : R :=
   fold_right (fun a s => `|c a| * inject_Q (hurwitz_weight rho a) + s) 0 L.
 
-(* ||c||_rho <= M *)
 Definition l1_bounded (c : J -> E) (rho M : Q) : Prop :=
   forall L : list J, NoDup L -> weighted_sum c rho L <= inject_Q M.
 
@@ -187,7 +199,6 @@ Record germ := {
   germ_l1 : l1_bounded germ_coeffs germ_radius germ_bound
 }.
 
-(* each coefficient is bounded: |c_a| rho^|a| / a! <= M *)
 Lemma l1_bounded_coeff c rho M a :
   l1_bounded c rho M -> `|c a| * inject_Q (hurwitz_weight rho a) <= inject_Q M.
 Proof.
@@ -204,13 +215,11 @@ Proof.
   apply archimedean.Qle, hurwitz_weight_le; assumption.
 Qed.
 
-(* a smaller radius keeps the bound *)
 Lemma l1_bounded_radius_le c rho rho' M :
   (0 <= rho')%Q -> (rho' <= rho)%Q -> l1_bounded c rho M -> l1_bounded c rho' M.
 Proof.
   intros Hr0 Hr Hb L HL; eapply le_trans; [apply weighted_sum_le; eassumption|]; apply Hb, HL.
 Qed.
-(* ||f + g||_rho <= ||f||_rho + ||g||_rho *)
 Lemma weighted_sum_add (f g : J -> E) rho L : (0 <= rho)%Q ->
   weighted_sum (fun a => vadd (f a) (g a)) rho L <= weighted_sum f rho L + weighted_sum g rho L.
 Proof.
@@ -237,7 +246,6 @@ Qed.
 Lemma Qmin_pos r s : (0 < r)%Q -> (0 < s)%Q -> (0 < Qmin r s)%Q.
 Proof. intros Hr Hs. apply Q.min_glb_lt; assumption. Qed.
 
-(* both germs restricted to the smaller of their radii *)
 Lemma germ_l1_min (f g : germ) :
   l1_bounded (germ_coeffs f) (Qmin (germ_radius f) (germ_radius g)) (germ_bound f) /\
   l1_bounded (germ_coeffs g) (Qmin (germ_radius f) (germ_radius g)) (germ_bound g).
@@ -246,7 +254,6 @@ Proof.
   split; (eapply l1_bounded_radius_le; [exact Hmin| |apply germ_l1]); [apply Q.le_min_l|apply Q.le_min_r].
 Qed.
 
-(* the sum of two germs, on the smaller radius, with the sum of the bounds *)
 Definition germ_add (f g : germ) : germ := {|
   germ_coeffs := fun a => vadd (germ_coeffs f a) (germ_coeffs g a);
   germ_radius := Qmin (germ_radius f) (germ_radius g);
@@ -257,9 +264,7 @@ Definition germ_add (f g : germ) : germ := {|
 
 End Germ.
 
-(* The weighted l1 norm is compatible with the operations on Hurwitz series:
-   it is submultiplicative for the product, and partial derivatives satisfy a
-   Cauchy estimate on a smaller radius. *)
+(** * The norm of products and derivatives *)
 Section GermOperations.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -269,7 +274,6 @@ Local Open Scope algebra_scope.
 
 Context {J : Type} `{IndexSet J}.
 
-(* along a split a = b + c with coefficient k:  k w(a) = w(b) w(c) *)
 Lemma hurwitz_weight_split r a b c k : In (b, c, k) (splits a) ->
   (inject_Z (Z.of_nat k) * hurwitz_weight r a == hurwitz_weight r b * hurwitz_weight r c)%Q.
 Proof.
@@ -282,13 +286,11 @@ Proof.
   field; repeat split; unfold Qeq; simpl; lia.
 Qed.
 
-(* the indices b and c appearing in the splits of the indices in L *)
 Definition left_support (L : list J) : list J :=
   nodup idx_eq_dec (map fst (flat_map (fun a => map fst (splits a)) L)).
 Definition right_support (L : list J) : list J :=
   nodup idx_eq_dec (map snd (flat_map (fun a => map fst (splits a)) L)).
 
-(* |c_a| w(a) for coefficients in a normed space *)
 Definition weight_term {E : Type} `{NormedSpace (CR := CR) E} (r : Q) (f : J -> E) (a : J) : R :=
   `|f a| * inject_Q (hurwitz_weight r a).
 
@@ -307,9 +309,6 @@ Lemma weighted_sum_nonneg {E : Type} `{NormedSpace (CR := CR) E} (f : J -> E) r 
   (0 <= r)%Q -> 0 <= weighted_sum f r L.
 Proof. intros Hr; rewrite weighted_sum_terms; apply lsum_nonneg; intros; apply weight_term_nonneg, Hr. Qed.
 
-(* The Hurwitz product with respect to a bilinear map beta : E1 x E2 -> E3 with
-   |beta x y| <= |x| |y|:  (f * g)_a = sum over a = b + c of binom(a, b) beta(f_b, g_c).
-   For E1 = E2 = E3 = R and beta = mul it is the product of real Hurwitz series. *)
 Section Bilinear.
 Context {E1 : Type} `{NormedSpace (CR := CR) E1}.
 Context {E2 : Type} `{NormedSpace (CR := CR) E2}.
@@ -323,7 +322,6 @@ Definition split_term (f : J -> E1) (g : J -> E2) (p : J * J * nat) : E3 :=
 Definition bilinear_product (f : J -> E1) (g : J -> E2) (a : J) : E3 :=
   vsum_list (split_term f g) (splits a).
 
-(* |(f g)_a| w(a) <= sum over the splits (b, c) of a of |f_b| w(b) |g_c| w(c) *)
 Lemma bilinear_split_bound (f : J -> E1) (g : J -> E2) r a l : (0 <= r)%Q -> incl l (splits a) ->
   `|vsum_list (split_term f g) l| * inject_Q (hurwitz_weight r a)
   <= lsum (fun p => weight_term r f (fst p) * weight_term r g (snd p)) (map fst l).
@@ -354,7 +352,6 @@ Proof.
     + rewrite mulC; apply IH; intros x Hx; apply Hl; right; exact Hx.
 Qed.
 
-(* the weighted sum of f g over L is bounded by a product of weighted sums of f and g *)
 Lemma bilinear_weighted_sum (f : J -> E1) (g : J -> E2) r L : (0 <= r)%Q -> NoDup L ->
   weighted_sum (bilinear_product f g) r L
   <= weighted_sum f r (left_support L) * weighted_sum g r (right_support L).
@@ -381,7 +378,6 @@ Proof.
   unfold h; rewrite lsum_list_prod, <- !weighted_sum_terms; apply le_refl.
 Qed.
 
-(* ||f g||_rho <= ||f||_rho ||g||_rho *)
 Theorem bilinear_l1_bounded (f : J -> E1) (g : J -> E2) r A B :
   l1_bounded f r A -> l1_bounded g r B -> (0 <= r)%Q -> l1_bounded (bilinear_product f g) r (A * B).
 Proof.
@@ -395,8 +391,6 @@ Proof.
 Qed.
 End Bilinear.
 
-(* Hurwitz series over a commutative normed algebra: the product is the bilinear product
-   for beta = mul, so the weighted norm is submultiplicative *)
 Section AlgebraProduct.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
@@ -414,7 +408,6 @@ Proof.
   rewrite ntimes_vscale, ntimes_inject. reflexivity.
 Qed.
 
-(* ||f g||_rho <= ||f||_rho ||g||_rho *)
 Theorem hurwitz_mul_l1_bounded (f g : J -> E) r A B :
   l1_bounded f r A -> l1_bounded g r B -> (0 <= r)%Q -> l1_bounded (hurwitz_mul f g) r (A * B).
 Proof.
@@ -423,7 +416,6 @@ Proof.
   - apply bilinear_l1_bounded; [apply norm_mul|exact Hf|exact Hg|exact Hr].
 Qed.
 
-(* the product of two germs, on the smaller radius, with the product of the bounds *)
 Definition germ_mul (f g : germ (J := J) (E := E)) : germ (J := J) (E := E) := {|
   germ_coeffs := hurwitz_mul (germ_coeffs f) (germ_coeffs g);
   germ_radius := Qmin (germ_radius f) (germ_radius g);
@@ -433,13 +425,11 @@ Definition germ_mul (f g : germ (J := J) (E := E)) : germ (J := J) (E := E) := {
                (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g))) |}.
 End AlgebraProduct.
 
-(* the indices a + e_i, a in Ls i, i < idx_dim *)
 Definition shifted_pairs (Ls : nat -> list J) : list (J * nat) :=
   flat_map (fun i => map (fun a => (idx_add a (idx_unit i), i)) (Ls i)) (seq 0 idx_dim).
 Definition cauchy_support (Ls : nat -> list J) : list J :=
   nodup idx_eq_dec (map fst (shifted_pairs Ls)).
 
-(* the weight of b - e_i at radius r', written in terms of b *)
 Definition shifted_weight (r' : Q) (p : J * nat) : Q :=
   (r' ^ Z.of_nat (pred (degree (fst p))) * inject_Z (Z.of_nat (idx_coord (snd p) (fst p)))
    / inject_Z (Z.of_nat (idx_fact (fst p))))%Q.
@@ -469,14 +459,12 @@ Proof.
   rewrite G, coord_sum; reflexivity.
 Qed.
 
-(* The partial derivatives of a series with values in a normed space: shifts. *)
 Section Shift.
 Context {E : Type} `{NormedSpace (CR := CR) E}.
 
 Definition series_shift (i : nat) (f : J -> E) : J -> E :=
   fun a => if Nat.ltb i idx_dim then f (idx_add a (idx_unit i)) else vzero.
 
-(* Cauchy estimate:  (r - r') sum_i ||d_i q||_r' <= ||q||_r, on lists *)
 Lemma cauchy_estimate (q : J -> E) r r' (Ls : nat -> list J) :
   (0 <= r')%Q -> (r' <= r)%Q -> (forall i, NoDup (Ls i)) ->
   inject_Q (r - r') * lsum (fun i => weighted_sum (series_shift i q) r' (Ls i)) (seq 0 idx_dim)
@@ -490,14 +478,12 @@ Proof.
     apply Qmult_le_0_compat; [apply Qmult_le_0_compat; [apply Qpow_nonneg, Hr0|]|].
     - unfold QArith_base.Qle; simpl; lia.
     - apply Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia. }
-  (* the double sum is a sum over the shifted pairs *)
   assert (Esum : lsum (fun i => weighted_sum (series_shift i q) r' (Ls i)) (seq 0 idx_dim)
               == lsum g (shifted_pairs Ls)).
   { unfold shifted_pairs; rewrite lsum_flat_map; apply lsum_ext; intros i Hi.
     apply in_seq in Hi; rewrite weighted_sum_terms, lsum_map; apply lsum_ext; intros a _.
     unfold weight_term, g, series_shift; simpl; rewrite (proj2 (Nat.ltb_lt i idx_dim)) by lia.
     rewrite (shifted_weight_eq r' i a) by lia; reflexivity. }
-  (* the shifted pairs are distinct *)
   assert (HP : NoDup (shifted_pairs Ls)).
   { apply NoDup_flat_map_disjoint; [apply seq_NoDup| |].
     - intros i Hi; apply in_seq in Hi.
@@ -536,7 +522,6 @@ Proof.
 Qed.
 End Shift.
 
-(* Bounds for series with coefficients in a commutative normed algebra E. *)
 Section AlgebraBounds.
 Context {E : Type} `{NormedAlgebra (CR := CR) E}.
 
@@ -555,7 +540,6 @@ Proof.
   apply (bilinear_weighted_sum mul norm_mul); assumption.
 Qed.
 
-(* finite sums in E *)
 Definition asum {X} (h : X -> E) (l : list X) : E := fold_right (fun x s => h x + s) 0 l.
 
 Lemma norm_asum {X} (h : X -> E) l : `|asum h l| <= lsum (fun x => `|h x|) l.
@@ -584,7 +568,6 @@ Qed.
 Lemma l1_bounded_bound_le (c : J -> E) r M M' : (M <= M')%Q -> l1_bounded c r M -> l1_bounded c r M'.
 Proof. intros HM Hc L HL; eapply le_trans; [apply Hc, HL|apply archimedean.Qle, HM]. Qed.
 
-(* at radius 0 the norm is the norm of the constant coefficient *)
 Lemma l1_bounded_head (c : J -> E) M : l1_bounded c 0 M -> `|c idx0| <= inject_Q M.
 Proof.
   intros Hc; pose proof (l1_bounded_coeff c 0 M idx0 Hc) as H1.
@@ -597,7 +580,6 @@ Qed.
 Lemma hurwitz_pdiff_shift (q : J -> E) i a : hurwitz_pdiff i q a == series_shift i q a.
 Proof. unfold hurwitz_pdiff, series_shift; destruct (Nat.ltb i idx_dim); [reflexivity|apply alg_zero]. Qed.
 
-(* the Cauchy estimate for Hurwitz series *)
 Lemma hurwitz_cauchy_estimate (q : J -> E) r r' (Ls : nat -> list J) :
   (0 <= r')%Q -> (r' <= r)%Q -> (forall i, NoDup (Ls i)) ->
   inject_Q (r - r') * lsum (fun i => weighted_sum (hurwitz_pdiff i q) r' (Ls i)) (seq 0 idx_dim)
@@ -613,16 +595,7 @@ End AlgebraBounds.
 
 End GermOperations.
 
-(* Evaluation of germs.
-   A germ g = (c, rho, M) with coefficients in a Banach space E is evaluated at a
-   point x : K^d (d the dimension of the index set), where E is a normed module over the
-   normed algebra K (NormedModule, normedspace.v), and |x_i| <= rho/2, as the limit of
-     germ_partial g x N = sum_{n < N} sum_{|a| = n} x^a c_a / a!,
-   where x^a c_a applies x_i to c_a a_i times.  The block of degree n has norm <= M 2^-n,
-   so the limit exists and |germ_eval g x - germ_partial g x N| <= M 2^-N.
-   For K = R these are real points; for K = E a normed algebra acting on itself, points
-   in E^d.  In one variable at a time t : K the partial sums are those of the series
-   sum_n t^n c_n / n! (germ_partial_tterm, germcomp.v). *)
+(** * Evaluation of germs *)
 
 Section GermEval.
 Context `{CR : ConstructiveReals}.
@@ -636,7 +609,6 @@ Context {K : Type} `{NormedAlgebra (CR := CR) K}.
 Context {E : Type} `{BanachSpace (CR := CR) E} `{!NormedModule (CR := CR) K E}.
 Local Notation point := (K ^ (idx_dim (J := J))).
 
-(* x^a y = x_0^(a_0) (... (x_(d-1)^(a_(d-1)) y)) for the coordinates x_i = f i *)
 Fixpoint act_mono (d : nat) (f : nat -> K) : multi_index d -> E -> E :=
   match d return multi_index d -> E -> E with
   | O => fun _ y => y
@@ -663,13 +635,11 @@ Proof.
     apply IH; [exact Hs|intros i Hi; apply Hf; lia].
 Qed.
 
-(* the terms c_a x^a / a! and the partial sums *)
 Definition inv_idx_fact (a : J) : R := inject_Q (/ inject_Z (Z.of_nat (idx_fact a))).
 
 Definition germ_term (c : J -> E) (x : point) (a : J) : E :=
   vscale (inv_idx_fact a) (act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (c a)).
 
-(* all coordinates of x are at most s *)
 Definition coords_le (x : point) (s : R) := forall i, (i < idx_dim (J := J))%nat -> `|tuple_nth i x vzero| <= s.
 
 Definition germ_block (g : germ) (x : point) (n : nat) : E :=
@@ -681,11 +651,9 @@ Definition germ_partial (g : germ) (x : point) (N : nat) : E :=
 Lemma germ_bound_nonneg (g : germ (J := J) (E := E)) : (0 <= germ_bound g)%Q.
 Proof. apply Qle_of; rewrite Q0; apply (germ_l1 g []), NoDup_nil. Qed.
 
-(* the hypothesis |x| <= rho/2 of the evaluation *)
 Definition in_half_radius (g : germ (J := J) (E := E)) (x : point) :=
   coords_le x (inject_Q (germ_radius g / 2)).
 
-(* a term of degree >= N is bounded by 2^-N times its weight at rho *)
 Lemma germ_term_bound c rho x a N : (0 <= rho)%Q -> coords_le x (inject_Q (rho / 2)) ->
   (N <= degree a)%nat ->
   `|germ_term c x a| <= npow inv2 N * (`|c a| * inject_Q (hurwitz_weight rho a)).
@@ -694,7 +662,6 @@ Proof.
   assert (Hf : 0 <= inv_idx_fact a)
     by (unfold inv_idx_fact; rewrite <- Q0; apply Qle, Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia).
   assert (Hrho : 0 <= (inject_Q rho : R)) by (rewrite <- Q0; apply Qle, Hr).
-  (* rho/2 = rho / 2 in R, and the weight rho^|a| / a! in R *)
   assert (Hhalf : inject_Q (rho / 2) == inv2 * (inject_Q rho : R)).
   { pose proof (npow_inv2 (R := CR) 1) as I; cbn [npow two_pow] in I; rewrite mul1 in I.
     rewrite I, <- archimedean.Qmult; apply injectQ_proper; unfold Qdiv; apply Qmult_comm. }
@@ -725,7 +692,6 @@ Proof.
   - apply IH; intros; apply HL; right; assumption.
 Qed.
 
-(* the indices of degrees N, ..., N + m - 1 *)
 Lemma of_degrees_nodup N m : NoDup (flat_map of_degree (seq N m)).
 Proof.
   apply NoDup_flat_map_disjoint; [apply seq_NoDup|intros; apply of_degree_nodup|].
@@ -752,7 +718,6 @@ Local Notation M := (inject_Q (germ_bound g)).
 Lemma germ_radius_nonneg : (0 <= germ_radius g)%Q.
 Proof. apply Qlt_le_weak, germ_radius_pos. Qed.
 
-(* the tail beyond degree N is at most M 2^-N *)
 Lemma germ_partial_tail N m :
   `|vsub (germ_partial g x (N + m)) (germ_partial g x N)| <= npow inv2 N * M.
 Proof.
@@ -768,7 +733,6 @@ Proof.
   simpl npow; rewrite mulC, mul1; apply germ_l1, of_degrees_nodup.
 Qed.
 
-(* the partial sums from the shift k on are fast Cauchy *)
 Definition germ_shift : nat := S (Z.to_nat (Qceiling (germ_bound g))).
 
 Lemma germ_partial_fast n :
@@ -791,10 +755,8 @@ Definition germ_eval_sig :
   limit _ germ_partial_fast.
 End Bounds.
 
-(* a time t as a point of K^1 *)
 Definition time_point (t : K) : K^1 := tuple_cons t nil_tuple.
 
-(* the value of g at x *)
 Definition germ_eval g x (Hx : in_half_radius g x) : E := proj1_sig (germ_eval_sig g x Hx).
 
 Theorem germ_eval_spec g x Hx N :
@@ -819,9 +781,6 @@ Qed.
 
 End GermEval.
 
-(* One variable: the partial sums are the usual partial sums of sum_n t^n c_n / n!,
-   so germ_eval is the usual evaluation of the power series, for coefficients in a
-   Banach space E. *)
 Section OneVariable.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -838,7 +797,6 @@ Qed.
 
 Context {E : Type} `{BanachSpace (CR := CR) E}.
 
-(* a time t with |t| <= rho/2 is in the domain of a germ in one variable *)
 Lemma in_half_radius_time {K : Type} `{NormedAlgebra (CR := CR) K} `{!NormedModule K E}
   (g : germ (J := nat) (E := E)) (t : K) :
   `|t| <= inject_Q (germ_radius g / 2) -> in_half_radius g (time_point t).

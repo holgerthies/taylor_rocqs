@@ -1,22 +1,23 @@
-(* Correctness of runs of the solver's step function.
+(*
+   Correctness of the solver
 
-   For the polynomial initial value problem
-       y'(t) = p(y(t)),   y(t0) = y0
-   a run computes points y_0, ..., y_n at times t_0, ..., t_n, where y_(k+1) is the value
-   of the solver's step (pivp_solution_i of pivp.v) of size h_k = t_(k+1) - t_k from y_k.
-   The state space is E^(d+1) for a complete normed algebra E; time is real.
-   Theorem run_correct: there is a function y that
-   - solves the initial value problem on [t_0, t_n],
-   - passes through all computed points, y(t_k) = y_k,
-   - is analytic on [t_0, t_n],
-   - and is the only solution of the initial value problem on [t_0, t_n].
-   ball_run_correct: for balls over E (ball.v), the exact trajectory along the
-   steps of a successful ball run is such a run, and every successful ball run along
-   these steps, at any precision, encloses the solution at the step times.
-   solve_correct: the balls returned by solve (ballsolver.v) enclose the solution at the
-   step times.
-   trajectory_correct: the instance E = BR; the points of trajectory (ballreal.v) lie on
-   the solution, with no hypotheses. *)
+   Definitions:
+     analytic_on f a b == f is given by a convergent power series around every point of
+         [a, b]
+     run_valid p pt hs ks n == pt 0, ..., pt n are the points of a run with step sizes
+         hs, i.e. every point is the value of the step solution from the point before
+     run_time hs t0 k == the time after k steps
+
+   Main results:
+     solution_analytic : solutions of polynomial ODEs are analytic
+     run_correct : there is a unique solution of the initial value problem through all
+         points of a run, and it is analytic
+     ball_run_correct : for a successful run on balls such a solution exists, and every
+         successful run with the same steps, at any precision, encloses it
+     approx_run_correct, solve_correct : the balls returned by approx_run and solve
+         enclose the solution at the times of the steps
+     trajectory_correct : the points of trajectory (ballreal.v) lie on the solution
+*)
 From Stdlib Require Import QArith List Arith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -30,22 +31,18 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-(* the state space: a complete normed algebra E *)
+(** * Solutions are analytic *)
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 Add Ring ERing : (ComSemiRingTheory (A := E)).
 
-(* power series sum_n h^n c_n in real time *)
 Local Abbreviation ps_sum c h := (vps_sum (NormedModule0 := scalar_module) c h).
 
-(* f is analytic on [a, b]: at every point s of [a, b] it is given by a power series
-   f(s + h) = sum_n h^n c_n for |h| <= rho, with |c_n| <= M R^n and 2 rho R <= 1 *)
 Definition analytic_on (f : R -> E) (a b : R) : Type :=
   forall s, in_interval a b s ->
   { c : nat -> E & { M : R & { Rb : R & { rho : Q &
     prod ((0 < rho)%Q /\ (forall n, `|c n| <= M * npow Rb n) /\ (1 + 1) * (inject_Q rho * Rb) <= 1)
          (forall h, abs h <= inject_Q rho -> in_interval a b (s + h) -> vconverges_to (ps_sum c h) (f (s + h))) }}}}.
 
-(* the series of y0_i + sol: the constant y0_i is added to the coefficient c_0 *)
 Lemma ps_sum_shift (c : nat -> E) v h N :
   ps_sum (fun n => match n with O => v + c 0%nat | S m => c (S m) end) h (S N) == vadd v (ps_sum c h (S N)).
 Proof.
@@ -55,8 +52,6 @@ Qed.
 Section Run.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 
-(* a solution of y' = p(y) on [t0, T] is analytic: at a point s it is the series of
-   the step solution starting at (s, y(s)), by uniqueness forward and backward *)
 Theorem solution_analytic t0 T (Y : R -> E^(S d)) i : ode_solution (poly_field p) t0 T Y -> (i <= d)%nat ->
   analytic_on (fun t => tuple_nth i (Y t) 0) t0 T.
 Proof.
@@ -68,7 +63,6 @@ Proof.
   assert (R0 : 0 <= r) by apply (rad_nonneg d p ys (qpow 2 0)).
   set (rho := rad_lower d p 0 ys).
   assert (Hrho : inject_Q rho <= r) by apply rad_lower_le.
-  (* the run and the step solution from (s, y(s)) agree near s *)
   assert (Key : forall h, abs h <= inject_Q rho -> in_interval t0 T (s + h) ->
                 tuple_nth i (Y (s + h)) 0 == tuple_nth i (Z (s + h)) 0).
   { intros h Hh [Lo Hi1]. pose proof (abs_interval h r (le_trans _ _ _ Hh Hrho)) as [Hl Hu].
@@ -115,14 +109,11 @@ Proof.
 Qed.
 End Run.
 
-(* a run: points pt 0, ..., pt n with rational step sizes hs k, where pt (k+1) is the
-   value of the solver's step of size hs k from pt k with weight exponent ks k, and hs k
-   is in its domain *)
+(** * Runs *)
 Definition run_valid {d} (p : (@mpoly E (S d))^(S d)) (pt : nat -> E^(S d)) (hs : nat -> Q) (ks : nat -> nat) n : Prop :=
   forall k, (k < n)%nat -> Qlt 0 (hs k) /\ inject_Q (hs k) <= rad d p (pt k) (qpow 2 (ks k)) /\
     forall i, (i <= d)%nat -> tuple_nth i (Ysol d p (pt k) (qpow 2 (ks k)) (inject_Q (hs k))) 0 == tuple_nth i (pt (S k)) 0.
 
-(* times t0, t0 + hs 0, ... of the run *)
 Definition run_time (hs : nat -> Q) t0 k := run_end hs k 0 t0.
 
 Theorem run_correct d (p : (@mpoly E (S d))^(S d)) pt hs ks n t0 : (0 < n)%nat -> run_valid p pt hs ks n ->
@@ -164,9 +155,7 @@ Proof.
   destruct (step w pb Fb N s yb); [apply IH; auto|contradiction].
 Qed.
 
-(* ball runs over a complete normed algebra E: the exact trajectory along the steps of a
-   successful ball run, each with its own order and size, is a run of the solver, so it lies on the unique analytic solution
-   of the initial value problem, and every successful ball run encloses that solution *)
+(** * Runs on balls *)
 Section BallRun.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -181,7 +170,6 @@ Variables (Hc : encl d p Nmax wc pc Fc) (l : list (nat * Z)) (Hl : orders_ok Nma
 Variables (y0 : E^(S d)) (yb : Bt^(S d)) (Hy : trel (inbE wc) y0 yb) (Hrun : run wc pc Fc l yb <> None).
 Local Notation ss := (map snd l).
 
-(* the exact trajectory after the first n steps *)
 Local Notation xr n := (exact_run d p wc pc Fc (firstn n l) y0 yb).
 
 Lemma exact_run_valid : run_valid p (fun n => xr n) (step_sizes ss) (run_weight wc pc Fc l yb) (length l).
@@ -251,7 +239,6 @@ Proof.
 Qed.
 End BallRun.
 
-(* the balls returned by approx_run and solve enclose the solution at the step times *)
 Section Solve.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -263,8 +250,6 @@ Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB
 #[local] Existing Instance bt_setoid.
 Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
 
-(* the balls of a run at any precision w, order N and step sizes 2^-j h_max enclose the
-   solution at the step times *)
 Lemma is_run_correct w N l : (0 <= w)%Z -> (N <= Nmax)%nat -> (exists j, is_run (Bt := Bt) D w N j l) -> (0 < length l)%nat ->
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
@@ -285,7 +270,6 @@ Proof.
   rewrite firstn_map. apply Ri.
 Qed.
 
-(* the steps at fixed parameters, also if they do not reach T *)
 Theorem approx_run_correct T w N j k : (0 <= w)%Z -> (N <= Nmax)%nat ->
   let l := snd (approx_run (Bt := Bt) D T w N j k nil 0%Z (ball_y0 D w)) in (0 < length l)%nat ->
   { y : CRcarrier CR -> E^(S d) &
@@ -308,8 +292,7 @@ Proof.
 Qed.
 End Solve.
 
-(* trajectory of ballreal.v: the instance E = BR of ball_run_correct, where the point after
-   j steps is the exact trajectory (z, point_spec) *)
+(** * Trajectories of the real solver *)
 Section BallTrajectory.
 Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data (E := BR) ivp Nmax).
 
@@ -341,8 +324,6 @@ Proof.
 Qed.
 End Steps.
 
-(* the points of trajectory lie on the solution of the initial value problem,
-   which is analytic and unique *)
 Theorem trajectory_correct T k wmax : let ss := snd (choose_steps D T k wmax) in (0 < length ss)%nat ->
   { y : BR -> BR^(S d) &
     ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) y *

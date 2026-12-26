@@ -1,4 +1,24 @@
-(* One step of the solver for a polynomial IVP: the step solution and its Taylor polynomial. *)
+(*
+   One step of the solver for a polynomial problem y' = p(y), y(0) = y0
+
+   The step solution is the solution of germode.v for the right-hand side p(x + y0),
+   with the weight rho > 0 of the norm as a parameter.
+
+   Definitions:
+     fs == the shifted right-hand side x |-> p(x + y0)
+     Mw == M, the maximum of rho and the weighted l1 norm of fs
+     Rb, rad == the rate 4 M / rho and the step radius rho / (16 M) = 1 / (4 Rb)
+     coeff j n == the n-th Taylor coefficient of component j of the solution
+     sol, Ysol t == the solution without the initial value, and y0 + sol
+
+   Main results:
+     Mw_poly_M : over the reals M is the bound poly_M computed by the solver
+     step_solution_on, solution_is_ode : Ysol solves y' = p(y), for time in a normed
+         algebra and for real time on [-rad, rad]
+     taylor_error_on : the Taylor polynomial of order N is within 2 rho q^(N+1) of the
+         solution at t, for q >= |t| Rb and q <= 1/2
+     taylor_increment_on : and within 2 rho |t| Rb of y0
+*)
 From Stdlib Require Import Qpower Qround Arith Psatz List Ring ZArith QArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
@@ -6,14 +26,7 @@ Require Import tuple algebra archimedean combinatorics powers multiindex hurwitz
 Require Import polynomial polyivp normedspace derivative powerseries odesolution germ polygerm germcomp.
 Require Import germode.
 
-(* The solver's step for a polynomial IVP  y' = p(y), y(0) = y0  over a complete normed
-   algebra E, for any rational radius rho > 0.  The field shifted to y0, fs(x) = p(x + y0),
-   is a germ of radius rho with bound qM >= M = max(rho, ||fs||_rho), and the step solution
-   is the germ solution of  y' = fs(y), y(0) = 0  (germode.v), valid for
-   |t| <= 2 rho / (27 qM).  The step radius rad = rho / (16 M) lies in this interval, since
-   qM <= 32/27 M.  The Taylor coefficients coeff j n of this solution are bounded by
-   rho Rc^n (poly_coeff_rate), which gives the truncation error.  Over the reals,
-   y0 + sol solves the IVP (solution_is_ode) and M is the solver's poly_M (Mw_poly_M). *)
+(** * The step solution *)
 Lemma eval_tuple_rec_nth `{A_semiRing : SemiRing} {n m} (qs : @tuple n (@mpoly A m)) xs j : (j < n)%nat ->
   tuple_nth j (eval_tuple_rec qs xs) 0 == (tuple_nth j qs 0).[xs].
 Proof.
@@ -34,14 +47,11 @@ Add Ring ERing : (ComSemiRingTheory (A := E)).
 Local Open Scope algebra_scope.
 
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (y0 : E^(S d)).
-(* the radius of the weighted norm *)
 Variable rho : Q.
 Context `{rho_pos : !QPos rho}.
 
 Definition fs := shift_mpoly p y0.
-(* M = max(rho, weighted l1 norm of fs with weight rho) *)
 Definition Mw := max (inject_Q rho) (mpoly_vec_norm (inject_Q rho) fs).
-(* the rate Rb = 4 M / rho and the step radius rad = 1/(4 Rb) *)
 Definition Rb := inject_Q 4 * Mw * inject_Q (/ rho).
 Definition rad := inv_approx (inject_Q 4 * Rb).
 
@@ -74,12 +84,9 @@ Proof. apply inv_approx_spec, four_Rb_ge1. Qed.
 Lemma rad_nonneg : 0 <= rad.
 Proof. apply inv_approx_pos, four_Rb_ge1. Qed.
 
-(* the Hurwitz coefficients (L^n x_j)(0) and Taylor coefficients c_n = (L^n x_j)(0) / n!
-   of component j of the solution *)
 Definition gcoeff j n : E := (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0].
 Definition coeff j n : E := vscale (![n]) (gcoeff j n).
 
-(* |c_n| <= rho Rc^n with Rc = 27/8 q / rho for a rational q, M <= q <= 32/27 M *)
 Lemma M_lt : CRlt CR Mw (inject_Q (Qmake 32 27) * Mw).
 Proof.
   pose proof rho_le_Mw as M1.
@@ -144,7 +151,6 @@ Proof.
   apply mul_pos_pos; [exact T0|]. apply mul_pos_pos; [exact R0|]. apply (le_trans _ _ _ Rc_nonneg Rc_le_Rb).
 Qed.
 
-(* the solution germ: radius 1/(2 Rc) *)
 Definition rhoG : Q := (/ (2 * RcQ))%Q.
 
 Lemma rhoG_pos : (0 < rhoG)%Q.
@@ -153,7 +159,6 @@ Proof. apply Qinv_lt_0_compat. apply Qmult_lt_0_compat; [reflexivity|apply RcQ_p
 Lemma rhoG_RcQ : Qeq (rhoG / 2 * (4 * RcQ))%Q 1%Q.
 Proof. unfold rhoG. field. apply Qnot_eq_sym, Qlt_not_eq, RcQ_pos. Qed.
 
-(* the shifted field as Hurwitz series at 0, a germ of radius rho and bound qM *)
 Local Abbreviation T := (derivatives (eval_at (0 : E^(S d))) (S d)).
 Definition Fh : H[multi_index (S d), E]^(S d) := tuple_map T fs.
 
@@ -165,7 +170,6 @@ Proof.
   apply (le_trans _ Mw); [apply max_le_right|apply qM_spec].
 Qed.
 
-(* the solution without the initial value, from the germ solution of y' = Fh(y), y(0) = 0 *)
 Definition sol (t : R) : E^(S d) := Ypt Fh rho qM rho_pos qM_pos Fh_l1 t.
 
 Local Abbreviation Tm := (inject_Q (tmax rho qM) : R).
@@ -178,7 +182,6 @@ Proof.
   unfold tmax, rad_t, rhoG, RcQ. field. auto.
 Qed.
 
-(* rad <= rhoG/2: the step radius is in the domain of evaluation *)
 Lemma rad_half : rad <= inject_Q (rhoG / 2).
 Proof.
   assert (Ef : inject_Q (rhoG / 2) * (inject_Q 4 * Rc) == 1).
@@ -201,7 +204,6 @@ Proof.
   apply (le_trans _ (- rad)); [apply le_opp, rad_tmax|exact A].
 Qed.
 
-(* the Hurwitz coefficients of the solution component j are the solver's gcoeff j *)
 Lemma tau_var j n : (j < S d)%nat ->
   taylor_map (lie_deriv Fh) hurwitz_const (hurwitz_var j) n == gcoeff j n.
 Proof.
@@ -215,7 +217,6 @@ Qed.
 Lemma sol_nth j t : (j < S d)%nat -> tuple_nth j (sol t) vzero = Yv Fh rho qM rho_pos qM_pos Fh_l1 j t.
 Proof. intros Hj. exact (Ypt_nth Fh rho qM rho_pos qM_pos Fh_l1 j t Hj). Qed.
 
-(* the terms c_n t^n of the Taylor series of component j *)
 Lemma tterm_gcoeff j t n : tterm (K_act := scalar_module) (gcoeff j) t n == vscale (npow t n) (coeff j n).
 Proof. rewrite tterm_real. unfold coeff. apply vscale_mul. Qed.
 
@@ -226,7 +227,6 @@ Proof.
   apply germ_eval_time_proper, sym_proj_proper, Et.
 Qed.
 
-(* the germ F_i at x is fs_i(x) *)
 Lemma F_germ_eval i Hi (x : E^(S d)) Hx :
   germ_eval (F_germ Fh rho qM rho_pos Fh_l1 i Hi) x Hx == (tuple_nth i fs 0).[x].
 Proof.
@@ -234,7 +234,6 @@ Proof.
   rewrite (tuple_map_nth T fs i 0 0 Hi). reflexivity.
 Qed.
 
-(* the solution y = y0 + sol of  y' = p(y), y(0) = y0 *)
 Definition Ysol t : E^(S d) := y0 + sol t.
 
 Lemma Ysol_nth t i : (i < S d)%nat -> (Ysol t) \_ i == y0 \_ i + (sol t) \_ i.
@@ -249,8 +248,6 @@ Proof.
   rewrite vec_plus_spec by auto. ring.
 Qed.
 
-(* Time in a normed algebra K acting on E: on the ball |t| <= T, any Y agreeing with the
-   germ solution gives the Taylor series, the truncation error and the IVP for y0 + Y. *)
 Section Ball.
 Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
@@ -259,7 +256,6 @@ Variable Y : Time -> E^(S d).
 Hypothesis HY : forall t, `|t| <= inject_Q (tmax rho qM) -> forall j (Hj : (j < S d)%nat) Hx,
   tuple_nth j (Y t) vzero == germ_eval (ygerm Fh rho qM rho_pos qM_pos Fh_l1 j Hj) (time_point t) Hx.
 
-(* the Taylor series of component j converges to Y_j(t) *)
 Lemma step_series j t : (j < S d)%nat -> `|t| <= inject_Q (tmax rho qM) ->
   vconverges_to (vsum (tterm (gcoeff j) t)) (tuple_nth j (Y t) vzero).
 Proof.
@@ -270,7 +266,6 @@ Proof.
   intros n _. apply tterm_proper. intros m. apply tau_var, Hj.
 Qed.
 
-(* truncation error: with |t| Rc <= th and 2 th <= 1 the first N terms are within 2 rho th^N *)
 Lemma step_tail t (th : R) N j : (j < S d)%nat -> `|t| <= inject_Q (tmax rho qM) -> 0 <= th -> (1 + 1) * th <= 1 ->
   `|t| * Rc <= th -> `|vsub (tuple_nth j (Y t) vzero) (vsum (tterm (gcoeff j) t) N)| <= (1 + 1) * inject_Q rho * npow th N.
 Proof.
@@ -286,7 +281,6 @@ Proof.
   apply npow_monotone; [apply mul_pos_pos; [apply norm_nonneg|apply Rc_nonneg]|exact Tt].
 Qed.
 
-(* y0 + Y solves y' = p(y) on the ball *)
 Theorem step_solution_on : ode_solution_on (fun t => `|t| <= inject_Q (tmax rho qM)) (poly_field p) (fun t => y0 + Y t).
 Proof.
   apply (snd (poly_solution_on p _ _)). intros i Hi.
@@ -300,12 +294,10 @@ Proof.
 Defined.
 End Ball.
 
-(* real time: sol agrees with the germ solution on [-T, T] *)
 Lemma sol_ball t : `|t| <= inject_Q (tmax rho qM) -> forall j (Hj : (j < S d)%nat) Hx,
   tuple_nth j (sol t) vzero == germ_eval (ygerm Fh rho qM rho_pos qM_pos Fh_l1 j Hj) (time_point t) Hx.
 Proof. exact (Ypt_ball Fh rho qM rho_pos qM_pos Fh_l1 t). Qed.
 
-(* the Taylor series of component j converges to the solution on [-T, T] *)
 Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
 Proof. intros Hj [T0 T1]. apply (step_series (Time := R) sol sol_ball j t Hj). apply abs_between; assumption. Qed.
@@ -330,7 +322,6 @@ Proof.
   rewrite Z, vsub_diag, norm_vzero. apply inject_Q_nonneg, Qlt_le_weak, He.
 Qed.
 
-(* the step solution solves the IVP on [-rad, rad]: y_i' = p_i(y) for every component *)
 Theorem solution_components i (Hi : (i < S d)%nat) :
   is_derivative (fun t => (Ysol t) \_ i) (fun t => (tuple_nth i p 0).[Ysol t]) (- rad) rad.
 Proof.
@@ -338,13 +329,11 @@ Proof.
   refine (is_derivative_on_mono _ _ _ _ _ D). intros t It.
   apply (le_trans _ rad); [|exact rad_tmax]. destruct It as [T0 T1]. apply abs_between; assumption.
 Defined.
-(* the components give the IVP on E^(S d) *)
 Theorem solution_is_ode : ode_solution (poly_field p) (- rad) rad Ysol.
 Proof.
   apply (snd (poly_solution p _ _ _)). intros i Hi.
   refine (is_derivative_ext _ _ _ _ _ _ _ _ (solution_components i ltac:(lia))); intros t; reflexivity.
 Defined.
-(* in real time the Taylor terms are c_n t^n *)
 Lemma vsum_ps_sum j t N : vsum (tterm (K_act := scalar_module) (gcoeff j) t) N == vps_sum (NormedModule0 := scalar_module) (coeff j) t N.
 Proof.
   unfold vps_sum. apply vsum_ext. intros n _. unfold tterm, coeff. symmetry. apply act_pow_vscale.
@@ -352,7 +341,6 @@ Qed.
 
 End Solver.
 
-(* the value does not depend on the radius of the weighted norm *)
 Lemma sol_weight `{CR : ConstructiveReals} {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}
   d p y0 rho1 rho2 `{!QPos rho1} `{!QPos rho2} t :
   abs t <= rad d p y0 rho1 -> abs t <= rad d p y0 rho2 -> sol d p y0 rho1 t == sol d p y0 rho2 t.
@@ -362,7 +350,6 @@ Proof.
     apply sol_converges_nth; auto; apply abs_interval; assumption.
 Qed.
 
-(* the weighted norm is the solver's computed norm poly_M_with, with the norm of E *)
 Section NormBridge.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -391,7 +378,6 @@ Proof. unfold Mw, poly_M_with. rewrite mpoly_vec_norm_with. reflexivity. Qed.
 
 End NormBridge.
 
-(* over the reals the norm is abs: the solver's poly_M *)
 Section RealNormBridge.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -401,22 +387,14 @@ Lemma Mw_poly_M d (p : (@mpoly R (S d))^(S d)) y0 rho `{!QPos rho} : Mw d p y0 r
 Proof. pose proof (Mw_poly_M_with d p y0 rho) as X. exact X. Qed.
 End RealNormBridge.
 
-(* The step of the solver from derivative polynomials computed once in advance.
-   The Taylor sum of order N from the derivative polynomials P_n = L_p^n(x_i) of p, evaluated
-   at y, is y_i plus the partial sum of the solution germ of p shifted to y.
-   Over a complete normed algebra E with time in a normed algebra K acting on E, the Taylor
-   polynomial evaluated by Horner's scheme with the action (taylor_value_with): taylor_error_on,
-   its distance to the step value, and taylor_increment_on, its distance to y_i.  The solver's
-   taylor_value is the instance K = E = R. *)
+(** * The Taylor polynomial from derivative polynomials computed in advance *)
 Import ListNotations.
 Open Scope algebra_scope.
 
-(* shifting a polynomial system x |-> x + y0 commutes with Lie derivatives *)
 Section Shift.
 Context `{A_semiRing : SemiRing}.
 Add Ring SRing: (ComSemiRingTheory (A := A)).
 
-(* composition distributes over finite sums *)
 Lemma mpoly_composition_sum {m n} (f : nat -> @mpoly A m) (g : (@mpoly A (S n))^m) i :
   mpoly_composition (sum f i) g == sum (fun j => mpoly_composition (f j) g) i.
 Proof.
@@ -444,7 +422,6 @@ Proof.
     rewrite mulC, mul0, add0. reflexivity.
 Qed.
 
-(* derivatives commute with the shift x |-> x + y0 *)
 Lemma pdiff_shift {d} (y0 : A^(S d)) (tau : (@mpoly A (S d))^(S d))
   (Htau : forall i, (i < S d)%nat -> tau\_i == poly_comp1 i + const_to_mpoly (S d) y0\_i)
   (g : @mpoly A (S d)) j : (j < S d)%nat -> D[j] (mpoly_composition g tau) == mpoly_composition (D[j] g) tau.
@@ -459,7 +436,6 @@ Proof.
   - rewrite (sum_delta (fun k => mpoly_composition (poly_pdiff k g) tau)) by lia. reflexivity.
 Qed.
 
-(* the derivative polynomials of the shifted system are the shifted derivative polynomials *)
 Lemma iter_shift {d} (y0 : A^(S d)) (tau : (@mpoly A (S d))^(S d))
   (Htau : forall i, (i < S d)%nat -> tau\_i == poly_comp1 i + const_to_mpoly (S d) y0\_i)
   (f : (@mpoly A (S d))^(S d)) i n : (i < S d)%nat ->
@@ -497,10 +473,8 @@ Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (y : E^(S d)) (i : nat) (rho : 
 Context `{rho_pos : !QPos rho}.
 Hypothesis Hi : (i < S d)%nat.
 
-(* the Hurwitz coefficients P_n(y) of the Taylor sum *)
 Definition taylor_hcoeffs n : E := (Nat.iter n (lie_deriv p) (poly_comp1 i)).[y].
 
-(* the coefficients: P_0(y) = y_i and P_(k+1)(y) is the coefficient of the shifted solution *)
 Lemma taylor_hcoeffs_zero : taylor_hcoeffs 0 == y\_i.
 Proof. unfold taylor_hcoeffs. cbn [Nat.iter]. apply poly_comp1_eval. Qed.
 
@@ -516,7 +490,6 @@ Proof.
   unfold taylor_hcoeffs. rewrite (iter_shift y tau Htau' p i k Hi), mpoly_composition_spec, Ey. reflexivity.
 Qed.
 
-(* Time in a normed algebra K acting on E *)
 Section Ball.
 Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
@@ -524,7 +497,6 @@ Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 Local Abbreviation tsum t N := (vsum (tterm taylor_hcoeffs t) N).
 Local Abbreviation ssum t N := (vsum (tterm (gcoeff d p y i) t) N).
 
-(* the Taylor sum is y_i plus the partial sum of the shifted solution *)
 Lemma taylor_shift (t : Time) n : tsum t (S n) == vadd (y\_i) (ssum t (S n)).
 Proof.
   rewrite !vsum_S_fun. unfold tterm at 1 3. cbn [act_pow]. change (![0]) with (1 : R). rewrite !vscale1.
@@ -533,8 +505,6 @@ Proof.
   apply vscale_proper; [reflexivity|]. apply act_pow_setoid, taylor_hcoeffs_shift.
 Qed.
 
-(* the Taylor polynomial of order n with coefficients sc k (P_k(y)), sc k c = c / k!, evaluated
-   at t by Horner's scheme with the action of t, is the Taylor sum *)
 Lemma eval_poly_act_vsum (q : @poly E) (x : Time) :
   eval_poly_act act q x == vsum (fun n => act_pow x n (nth n q 0)) (length q).
 Proof.
@@ -559,8 +529,6 @@ Variable Y : Time -> E^(S d).
 Hypothesis HY : forall t, `|t| <= inject_Q (tmax rho (qM d p y rho)) -> forall j (Hj : (j < S d)%nat) Hx,
   tuple_nth j (Y t) vzero == germ_eval (ygerm _ rho _ rho_pos (qM_pos d p y rho) (Fh_l1 d p y rho) j Hj) (time_point t) Hx.
 
-(* the step value and the Taylor sum of order N differ by at most 2 rho q^(N+1)
-   for q >= |t| Rb, 2 q <= 1 *)
 Lemma taylor_error_on (sc : nat -> E -> E) (Hsc : forall k c, sc k c == vscale ![k] c) t (Ht : `|t| <= inject_Q (tmax rho (qM d p y rho))) N q :
   `|t| * Rb d p y rho <= q -> (1 + 1) * q <= 1 ->
   `|vsub (vadd (y\_i) (tuple_nth i (Y t) vzero)) (taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t)|
@@ -571,7 +539,6 @@ Proof.
   - apply (le_trans _ (`|t| * Rb d p y rho)); [apply mul_pos_pos; [apply norm_nonneg|apply (le_trans _ _ _ (Rc_nonneg d p y rho) (Rc_le_Rb d p y rho))]|exact Hq].
   - apply (le_trans _ (`|t| * Rb d p y rho)); [|exact Hq]. apply mul_le_compat_pos; [apply norm_nonneg|apply Rc_le_Rb].
 Qed.
-(* the Taylor sum differs from y_i by at most 2 rho |t| Rb for 2 |t| Rb <= 1 *)
 Lemma taylor_increment_on (sc : nat -> E -> E) (Hsc : forall k c, sc k c == vscale ![k] c) (t : Time) N : (1 + 1) * (`|t| * Rb d p y rho) <= 1 ->
   `|vsub (taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t) (y\_i)|
     <= (1 + 1) * inject_Q rho * (`|t| * Rb d p y rho).
@@ -593,7 +560,6 @@ Proof.
     apply mul_le_compat_pos; [apply norm_nonneg|apply Rc_le_Rb]. }
   assert (T0 : tterm (gcoeff d p y i) t 0 == vzero).
   { unfold tterm. cbn [act_pow]. rewrite (gcoeff_zero d p y i Hi), (alg_zero (E := E)). apply vscale_vzero. }
-  (* |sum_(1 <= m <= n) c_m t^m| <= 2 K q - 2 K q^(n+1), since the term m = 0 vanishes *)
   assert (C : forall n, `|ssum t (S n)| <= (1 + 1) * K * q - (1 + 1) * K * npow q (S n)).
   { intros n. assert (S1 : ssum t 1 == vzero) by (rewrite vsum_S_fun, T0; cbn [vsum vsum_list seq]; apply vadd0).
     rewrite <- (vsub_vzero (ssum t (S n))), <- S1.
