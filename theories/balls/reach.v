@@ -1541,13 +1541,13 @@ Lemma steps_time w N j : forall k l tn y,
   Qeq (tn # Z.to_pos (Z.shiftl 1 w)) (time (map fst (rev l))) ->
   let '(b, l') := approx_run (ivp := ivp) D T w N j k l tn y in b = true -> T <= time (map fst l').
 Proof.
-  unfold approx_run. induction k as [|k IH]; intros l tn y Tn; cbn [approx_run_with]; unfold rev'; rewrite <- !rev_alt;
+  induction k as [|k IH]; intros l tn y Tn; rewrite approx_run_eq; unfold rev'; rewrite <- !rev_alt;
     (destruct Qle_bool eqn:Q; [intros _; rewrite <- Tn; apply Qle_bool_iff, Q|]); [discriminate|].
   destruct next_step as [[s y']|] eqn:St; [|discriminate]. apply next_step_run, proj2, step_exp_range in St.
   apply IH. cbn [rev]. rewrite map_app. apply time_step; [exact St|exact Tn].
 Qed.
 
-Lemma steps_reach w N j : (0 <= w)%Z ->
+Lemma steps_reach w N j : (0 <= w)%Z -> (N <= Nmax)%nat ->
   (forall ss y, srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T ->
      exists s y', next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) w N j y = Some (s, y')) ->
   forall k l tn y,
@@ -1556,11 +1556,11 @@ Lemma steps_reach w N j : (0 <= w)%Z ->
   T <= time (map fst (rev l)) + inject_Z (Z.of_nat k) * (1 # Z.to_pos (Z.shiftl 1 w)) ->
   fst (approx_run (ivp := ivp) D T w N j k l tn y) = true.
 Proof.
-  intros w0 SC. unfold approx_run. induction k as [|k IH]; intros l tn y E Tn Hk; cbn [approx_run_with];
+  intros w0 LN SC. induction k as [|k IH]; intros l tn y E Tn Hk; rewrite approx_run_eq;
     destruct (Qle_bool T (tn # Z.to_pos (Z.shiftl 1 w))) eqn:Q; try reflexivity;
     apply not_true_iff_false in Q; rewrite Qle_bool_iff, Tn in Q; apply Qnot_le_lt in Q.
   { change (inject_Z (Z.of_nat 0)) with 0 in Hk. lra. }
-  destruct (SC _ y E (Qlt_le_weak _ _ Q)) as [s [y' St]]. rewrite St.
+  destruct (SC _ y E (Qlt_le_weak _ _ Q)) as [s [y' St]]. rewrite (next_step_lists D), St by exact LN.
   pose proof (step_exp_range _ _ _ _ _ _ _ (proj2 (next_step_run _ _ _ _ _ _ _ _ St))) as Ss.
   apply IH; cbn [rev]; rewrite map_app; cbn [map fst].
   - rewrite srun_snoc, E. cbn [srun]. rewrite St, Z.eqb_refl. reflexivity.
@@ -1637,7 +1637,7 @@ Proof.
     by (unfold choose_steps; destruct solve; reflexivity).
   rewrite Es. unfold solve. fold w. rewrite Z.max_r, Z.min_l by lia.
   apply (raise_prec_reach k wmax m); [exact W|lia|]. rewrite Ea. split; [exact Hw|].
-  apply steps_reach; try reflexivity; [exact w0|exact SC|].
+  apply steps_reach; try reflexivity; [exact w0|apply order_le|exact SC|].
   change (time (map fst (rev nil))) with 0. rewrite Qplus_0_l.
   apply (Qmult_le_r _ _ (e2 w')); [apply e2_pos; lia|]. rewrite <- Qmult_assoc, h_e2, Qmult_1_r by lia.
   apply (Qle_trans _ _ _ (Qle_ceiling _)). rewrite <- Zle_Qle. lia.

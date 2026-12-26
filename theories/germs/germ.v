@@ -196,8 +196,14 @@ Record germ := {
   germ_radius : Q;
   germ_bound : Q;
   germ_radius_pos : (0 < germ_radius)%Q;
-  germ_l1 : l1_bounded germ_coeffs germ_radius germ_bound
+  (* the sum of |f_a| rho^|a| / a! over any finite list of distinct a is at most M *)
+  germ_l1 : forall L : list J, NoDup L ->
+    lsum (fun a => `|germ_coeffs a| * inject_Q (germ_radius ^ Z.of_nat (degree a) / inject_Z (Z.of_nat (idx_fact a)))) L
+      <= inject_Q germ_bound
 }.
+
+Lemma germ_bounded (g : germ) : l1_bounded (germ_coeffs g) (germ_radius g) (germ_bound g).
+Proof. exact (germ_l1 g). Qed.
 
 Lemma l1_bounded_coeff c rho M a :
   l1_bounded c rho M -> `|c a| * inject_Q (hurwitz_weight rho a) <= inject_Q M.
@@ -251,7 +257,14 @@ Lemma germ_l1_min (f g : germ) :
   l1_bounded (germ_coeffs g) (Qmin (germ_radius f) (germ_radius g)) (germ_bound g).
 Proof.
   pose proof (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g))) as Hmin.
-  split; (eapply l1_bounded_radius_le; [exact Hmin| |apply germ_l1]); [apply Q.le_min_l|apply Q.le_min_r].
+  split; (eapply l1_bounded_radius_le; [exact Hmin| |apply germ_bounded]); [apply Q.le_min_l|apply Q.le_min_r].
+Qed.
+
+Lemma germ_add_l1 (f g : germ) : l1_bounded (fun a => vadd (germ_coeffs f a) (germ_coeffs g a))
+  (Qmin (germ_radius f) (germ_radius g)) (germ_bound f + germ_bound g).
+Proof.
+  destruct (germ_l1_min f g) as [Hf Hg].
+  exact (l1_bounded_add _ _ _ _ _ (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g))) Hf Hg).
 Qed.
 
 Definition germ_add (f g : germ) : germ := {|
@@ -259,8 +272,7 @@ Definition germ_add (f g : germ) : germ := {|
   germ_radius := Qmin (germ_radius f) (germ_radius g);
   germ_bound := germ_bound f + germ_bound g;
   germ_radius_pos := Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g);
-  germ_l1 := l1_bounded_add _ _ _ _ _ (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g)))
-               (proj1 (germ_l1_min f g)) (proj2 (germ_l1_min f g)) |}.
+  germ_l1 := germ_add_l1 f g |}.
 
 End Germ.
 
@@ -416,13 +428,19 @@ Proof.
   - apply bilinear_l1_bounded; [apply norm_mul|exact Hf|exact Hg|exact Hr].
 Qed.
 
+Lemma germ_mul_l1 (f g : germ (J := J) (E := E)) : l1_bounded (hurwitz_mul (germ_coeffs f) (germ_coeffs g))
+  (Qmin (germ_radius f) (germ_radius g)) (germ_bound f * germ_bound g).
+Proof.
+  destruct (germ_l1_min f g) as [Hf Hg].
+  exact (hurwitz_mul_l1_bounded _ _ _ _ _ Hf Hg (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g)))).
+Qed.
+
 Definition germ_mul (f g : germ (J := J) (E := E)) : germ (J := J) (E := E) := {|
   germ_coeffs := hurwitz_mul (germ_coeffs f) (germ_coeffs g);
   germ_radius := Qmin (germ_radius f) (germ_radius g);
   germ_bound := germ_bound f * germ_bound g;
   germ_radius_pos := Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g);
-  germ_l1 := hurwitz_mul_l1_bounded _ _ _ _ _ (proj1 (germ_l1_min f g)) (proj2 (germ_l1_min f g))
-               (Qlt_le_weak _ _ (Qmin_pos _ _ (germ_radius_pos f) (germ_radius_pos g))) |}.
+  germ_l1 := germ_mul_l1 f g |}.
 End AlgebraProduct.
 
 Definition shifted_pairs (Ls : nat -> list J) : list (J * nat) :=
@@ -646,10 +664,12 @@ Definition germ_block (g : germ) (x : point) (n : nat) : E :=
   vsum_list (germ_term (germ_coeffs g) x) (of_degree n).
 
 Definition germ_partial (g : germ) (x : point) (N : nat) : E :=
-  vsum_list (germ_block g x) (seq 0 N).
+  vsum_list (fun n => vsum_list (fun a =>
+    vscale (inv_idx_fact a) (act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (germ_coeffs g a)))
+      (of_degree n)) (seq 0 N).
 
 Lemma germ_bound_nonneg (g : germ (J := J) (E := E)) : (0 <= germ_bound g)%Q.
-Proof. apply Qle_of; rewrite Q0; apply (germ_l1 g []), NoDup_nil. Qed.
+Proof. apply Qle_of; rewrite Q0; apply (germ_bounded g []), NoDup_nil. Qed.
 
 Definition in_half_radius (g : germ (J := J) (E := E)) (x : point) :=
   coords_le x (inject_Q (germ_radius g / 2)).
@@ -723,14 +743,14 @@ Lemma germ_partial_tail N m :
 Proof.
   rewrite germ_partial_add, vsub_vadd_l.
   apply (le_trans _ _ _ (germ_terms_bound _ _ _ _ N germ_radius_nonneg Hx (of_degrees_ge N m))).
-  apply mul_le_compat_pos; [apply npow_pos, inv_Sn_pos|apply germ_l1, of_degrees_nodup].
+  apply mul_le_compat_pos; [apply npow_pos, inv_Sn_pos|apply germ_bounded, of_degrees_nodup].
 Qed.
 
 Lemma germ_partial_bound N : `|germ_partial g x N| <= M.
 Proof.
   rewrite <- (vadd0_l (germ_partial g x N)), (germ_partial_add g x 0 N); simpl germ_partial.
   rewrite !vadd0_l; apply (le_trans _ _ _ (germ_terms_bound _ _ _ _ 0 germ_radius_nonneg Hx (of_degrees_ge 0 N))).
-  simpl npow; rewrite mulC, mul1; apply germ_l1, of_degrees_nodup.
+  simpl npow; rewrite mulC, mul1; apply germ_bounded, of_degrees_nodup.
 Qed.
 
 Definition germ_shift : nat := S (Z.to_nat (Qceiling (germ_bound g))).

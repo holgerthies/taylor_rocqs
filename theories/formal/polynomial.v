@@ -58,21 +58,21 @@ Fixpoint eval_poly_act {K : Type} (act : K -> A -> A) (a : poly) (x : K) : A :=
 
 End RawPolynomial.
 
+(* Horner's scheme: eval_poly (a :: p) x = a + x * eval_poly p x *)
 Abbreviation eval_poly := (eval_poly_act mul).
 
 Section RawPolynomialOps.
 Context `{A_rawRing : RawRing}.
 Local Abbreviation poly := (@poly A).
 
-Definition sum_polyf  : poly -> poly -> poly.
-Proof.
-  intros p1.
-  induction p1 as [|a0 p1' S]; intros p2.
-  apply p2.
-  destruct p2 as [|b0 p2'].
-  apply (a0 :: p1').
-  apply ((a0 + b0) :: (S p2')).
-Defined.
+Fixpoint sum_polyf (p1 p2 : poly) : poly :=
+  match p1 with
+  | nil => p2
+  | a0 :: p1' => match p2 with
+                 | nil => a0 :: p1'
+                 | b0 :: p2' => (a0 + b0) :: sum_polyf p1' p2'
+                 end
+  end.
 
 Fixpoint convolution_coeff_rec (a b : list A) n i :=
  nth (n-i)%nat a 0 * nth i b 0 + match i with
@@ -942,14 +942,12 @@ End Composition.
 
 Notation "p .{ x }" := (eval_mpoly  p x) (at level 1, left associativity).
 
-Definition eval_tuple {R} `{R_rawRing : RawRing (A:=R)} {n} (p : @mpoly R n) (t : @tuple n R) : R. 
-Proof.
-  induction n.
-  apply p.
-  destruct (destruct_tuple_cons t) as [hd [tl P]].
-  pose proof (p.{hd}) as p0.
-  apply (IHn p0 tl).
-Defined.
+(* p(x_1, ..., x_n): substitute x_1 for the outer variable, then the others *)
+Fixpoint eval_tuple {R} `{R_rawRing : RawRing (A:=R)} {n} : @mpoly R n -> @tuple n R -> R :=
+  match n return @mpoly R n -> @tuple n R -> R with
+  | 0 => fun p _ => p
+  | S n' => fun p t => let (hd, T) := destruct_tuple_cons t in let (tl, _) := T in eval_tuple (p.{hd}) tl
+  end.
 
 #[global] Instance pmeval_proper {R} `{R_semiRing : SemiRing (A:=R)} n t : (Proper  (SetoidClass.equiv ==> SetoidClass.equiv) (fun p => eval_tuple (n := n) p t)).
 Proof.
@@ -1682,18 +1680,18 @@ Section PartialDiffAlgebra.
 
 Context `{SemiRing}.
 Add Ring ARing: ComSemiRingTheory.
-Definition poly_pdiff {n} (d : nat) (p : (@mpoly A n )) : (@mpoly A n).
-Proof.
-  generalize dependent n.
-  induction d;intros.
-  destruct n.
-  simpl.
-  apply 0.
-  apply (derive_poly p).
-  destruct n.
-  apply 0.
-  apply (map (IHd n) p).
-Defined.
+(* index 0 is the outer variable; the other derivatives act on the coefficients *)
+Fixpoint poly_pdiff {n} (d : nat) {struct d} : @mpoly A n -> @mpoly A n :=
+  match d with
+  | 0 => match n return @mpoly A n -> @mpoly A n with
+         | 0 => fun _ => 0
+         | S n' => fun p => derive_poly p
+         end
+  | S d' => match n return @mpoly A n -> @mpoly A n with
+            | 0 => fun _ => 0
+            | S n' => fun p => map (poly_pdiff d') p
+            end
+  end.
 
 Lemma poly_pdiff0  n d : @poly_pdiff n d 0 = 0.
 Proof.

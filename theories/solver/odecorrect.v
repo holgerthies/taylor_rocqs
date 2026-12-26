@@ -4,8 +4,8 @@
    Definitions:
      analytic_on f a b == f is given by a convergent power series around every point of
          [a, b]
-     run_valid p pt hs ks n == pt 0, ..., pt n are the points of a run with step sizes
-         hs, i.e. every point is the value of the step solution from the point before
+     run_valid p y h ks n == y 0, ..., y n are the points of a run with step sizes h, i.e.
+         every point is the value of the local solution from the point before
      run_time hs t0 k == the time after k steps
 
    Main results:
@@ -56,7 +56,7 @@ Theorem solution_analytic t0 T (Y : R -> E^(S d)) i : ode_solution (poly_field p
   analytic_on (fun t => tuple_nth i (Y t) 0) t0 T.
 Proof.
   intros DY Hi s Is.
-  set (ys := Y s). set (r := rad d p ys (qpow 2 0)). set (Z := step_solution d p 0 s ys).
+  set (ys := Y s). set (r := max_step d p ys (qpow 2 0)). set (Z := step_solution d p 0 s ys).
   assert (DZ : ode_solution (poly_field p) (s - r) (s + r) Z) by (apply poly_solution; intros k Hk; exact (step_solution_deriv d p 0 s ys k Hk)).
   assert (E0 : forall k, (k <= d)%nat -> tuple_nth k (Y s) 0 == tuple_nth k (Z s) 0).
   { intros k Hk. apply tuple_nth_proper; [|reflexivity]. symmetry. apply (step_solution_start). }
@@ -101,7 +101,7 @@ Proof.
   - intros h Hh Ish eps He.
     destruct (sol_converges_nth d p ys (qpow 2 0) i h ltac:(lia) (abs_interval h r (le_trans _ _ _ Hh Hrho)) eps He) as [N0 HN].
     exists (S N0). intros N HN'. destruct N; [lia|].
-    rewrite (Key h Hh Ish). unfold Z, step_solution. rewrite Ysol_nth by lia.
+    rewrite (Key h Hh Ish). unfold Z, step_solution. rewrite local_solution_nth by lia.
     assert (Eh : s + h - s == h) by ring.
     rewrite (tuple_nth_proper i _ _ (sol_proper d p ys (qpow 2 0) (s + h - s) h Eh) 0 0 (reflexivity _)).
     rewrite ps_sum_shift, alg_add, vsub_vadd, vsub_diag, vadd0_l.
@@ -110,9 +110,13 @@ Qed.
 End Run.
 
 (** * Runs *)
-Definition run_valid {d} (p : (@mpoly E (S d))^(S d)) (pt : nat -> E^(S d)) (hs : nat -> Q) (ks : nat -> nat) n : Prop :=
-  forall k, (k < n)%nat -> Qlt 0 (hs k) /\ inject_Q (hs k) <= rad d p (pt k) (qpow 2 (ks k)) /\
-    forall i, (i <= d)%nat -> tuple_nth i (Ysol d p (pt k) (qpow 2 (ks k)) (inject_Q (hs k))) 0 == tuple_nth i (pt (S k)) 0.
+(* y_0, ..., y_n are points of a run with the steps h_0, ..., h_(n-1): every step is at most the
+   largest step rho / (16 M) for the weight rho = 2^(ks k), and y_(k+1) is the value of the
+   local solution with initial value y_k at time h_k *)
+Definition run_valid {d} (p : (@mpoly E (S d))^(S d)) (y : nat -> E^(S d)) (h : nat -> Q) (ks : nat -> nat) n : Prop :=
+  forall k, (k < n)%nat ->
+    Qlt 0 (h k) /\ inject_Q (h k) <= max_step d p (y k) (qpow 2 (ks k)) /\
+    forall i, (i <= d)%nat -> tuple_nth i (y (S k)) 0 == tuple_nth i (local_solution d p (y k) (qpow 2 (ks k)) (inject_Q (h k))) 0.
 
 Definition run_time (hs : nat -> Q) t0 k := run_end hs k 0 t0.
 
@@ -126,8 +130,8 @@ Theorem run_correct d (p : (@mpoly E (S d))^(S d)) pt hs ks n t0 : (0 < n)%nat -
 Proof.
   intros N V.
   assert (P1 : forall k, (k < n)%nat -> Qlt 0 (hs k)) by apply V.
-  assert (P2 : forall k, (k < n)%nat -> h hs k <= rad d p (pt k) (qpow 2 (ks k))) by apply V.
-  assert (P3 := fun k i K => proj2 (proj2 (V k K)) i).
+  assert (P2 : forall k, (k < n)%nat -> h hs k <= max_step d p (pt k) (qpow 2 (ks k))) by apply V.
+  assert (P3 := fun k i K Hi => symmetry (proj2 (proj2 (V k K)) i Hi)).
   set (Y := run_curve d p pt hs ks n 0 t0).
   assert (Y0 : Y t0 == pt 0%nat) by apply (run_curve_points d p pt hs ks n P1 P2 P3 t0 0), Nat.le_0_l.
   assert (DY : ode_solution (poly_field p) t0 (run_time hs t0 n) Y)
@@ -180,8 +184,8 @@ Proof.
   split; [|split].
   - unfold Qlt. simpl. lia.
   - exact (le_trans _ _ _ (le_abs _) Hh).
-  - intros i Hi. unfold next. destruct (seq_to_tuple _ _) as [t Ht]. cbn [proj1_sig].
-    rewrite Ht, Ysol_nth by lia. rewrite addC. reflexivity.
+  - intros i Hi. symmetry. unfold next. destruct (seq_to_tuple _ _) as [t Ht]. cbn [proj1_sig].
+    rewrite Ht, local_solution_nth by lia. rewrite addC. reflexivity.
 Qed.
 
 Lemma step_sizes_time zs : forall j (s : R) q, (j <= length zs)%nat -> s == inject_Q q ->
@@ -278,7 +282,7 @@ Theorem approx_run_correct T w N j k : (0 <= w)%Z -> (N <= Nmax)%nat ->
        trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
 Proof.
   intros W L. apply (is_run_correct w N); auto. exists j.
-  apply approx_run_is_run; [intros i; rewrite firstn_nil; reflexivity|reflexivity].
+  apply approx_run_is_run; [exact L|intros i; rewrite firstn_nil; reflexivity|reflexivity].
 Qed.
 
 Theorem solve_correct T k wmax : let (w, l) := solve (Bt := Bt) D T k wmax in (0 < length l)%nat ->

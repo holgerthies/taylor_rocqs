@@ -7,14 +7,14 @@
    Definitions:
      fs == the shifted right-hand side x |-> p(x + y0)
      Mw == M, the maximum of rho and the weighted l1 norm of fs
-     Rb, rad == the rate 4 M / rho and the step radius rho / (16 M) = 1 / (4 Rb)
+     Rb, max_step == the rate 4 M / rho and the step radius rho / (16 M) = 1 / (4 Rb)
      coeff j n == the n-th Taylor coefficient of component j of the solution
-     sol, Ysol t == the solution without the initial value, and y0 + sol
+     sol, local_solution t == the solution without the initial value, and y0 + sol
 
    Main results:
      Mw_poly_M : over the reals M is the bound poly_M computed by the solver
-     step_solution_on, solution_is_ode : Ysol solves y' = p(y), for time in a normed
-         algebra and for real time on [-rad, rad]
+     step_solution_on, solution_is_ode : local_solution solves y' = p(y), for time in a normed
+         algebra and for real time on [-max_step, max_step]
      taylor_error_on : the Taylor polynomial of order N is within 2 rho q^(N+1) of the
          solution at t, for q >= |t| Rb and q <= 1/2
      taylor_increment_on : and within 2 rho |t| Rb of y0
@@ -53,7 +53,8 @@ Context `{rho_pos : !QPos rho}.
 Definition fs := shift_mpoly p y0.
 Definition Mw := max (inject_Q rho) (mpoly_vec_norm (inject_Q rho) fs).
 Definition Rb := inject_Q 4 * Mw * inject_Q (/ rho).
-Definition rad := inv_approx (inject_Q 4 * Rb).
+(* rho / (16 M), the largest step for the weight rho *)
+Definition max_step := inv_approx (inject_Q 4 * Rb).
 
 Lemma rho_nonneg : 0 <= (inject_Q rho : R).
 Proof. apply inject_Q_nonneg, Qlt_le_weak, rho_pos. Qed.
@@ -78,10 +79,10 @@ Proof.
   - apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|apply Rb_ge].
 Qed.
 
-Lemma rad_spec : inject_Q 4 * Rb * rad == 1.
+Lemma rad_spec : inject_Q 4 * Rb * max_step == 1.
 Proof. apply inv_approx_spec, four_Rb_ge1. Qed.
 
-Lemma rad_nonneg : 0 <= rad.
+Lemma rad_nonneg : 0 <= max_step.
 Proof. apply inv_approx_pos, four_Rb_ge1. Qed.
 
 Definition gcoeff j n : E := (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0].
@@ -139,15 +140,15 @@ Proof.
   rewrite <- mulA, F. apply le_refl.
 Qed.
 
-Lemma rad_Rc : (1 + 1) * (rad * Rc) <= 1.
+Lemma rad_Rc : (1 + 1) * (max_step * Rc) <= 1.
 Proof.
   pose proof rad_spec as Es. pose proof rad_nonneg as R0.
   assert (T0 : 0 <= (1 + 1 : R)) by (rewrite <- Q1, <- archimedean.Qplus; apply inject_Q_nonneg; discriminate).
-  apply (le_trans _ ((1 + 1) * (rad * Rb))).
+  apply (le_trans _ ((1 + 1) * (max_step * Rb))).
   { apply mul_le_compat_pos; [exact T0|]. apply mul_le_compat_pos; [exact R0|apply Rc_le_Rb]. }
   assert (F : inject_Q 4 == (1 + 1) * (1 + 1 : R)) by (rewrite <- Q1, <- !archimedean.Qplus, <- archimedean.Qmult; apply injectQ_proper; reflexivity).
   rewrite F in Es. apply le_iff_le0.
-  setoid_replace (1 - (1 + 1) * (rad * Rb)) with ((1 + 1) * (rad * Rb)) by (rewrite <- Es at 1; ring).
+  setoid_replace (1 - (1 + 1) * (max_step * Rb)) with ((1 + 1) * (max_step * Rb)) by (rewrite <- Es at 1; ring).
   apply mul_pos_pos; [exact T0|]. apply mul_pos_pos; [exact R0|]. apply (le_trans _ _ _ Rc_nonneg Rc_le_Rb).
 Qed.
 
@@ -182,26 +183,26 @@ Proof.
   unfold tmax, rad_t, rhoG, RcQ. field. auto.
 Qed.
 
-Lemma rad_half : rad <= inject_Q (rhoG / 2).
+Lemma rad_half : max_step <= inject_Q (rhoG / 2).
 Proof.
   assert (Ef : inject_Q (rhoG / 2) * (inject_Q 4 * Rc) == 1).
   { unfold Rc. rewrite <- !archimedean.Qmult, <- Q1. apply injectQ_proper. apply rhoG_RcQ. }
   assert (H0 : 0 <= inject_Q (rhoG / 2) : Prop) by (apply inject_Q_nonneg, Qle_shift_div_l; [reflexivity|rewrite Qmult_0_l; apply Qlt_le_weak, rhoG_pos]).
-  setoid_replace rad with (rad * (inject_Q (rhoG / 2) * (inject_Q 4 * Rc))) by (rewrite Ef; ring).
-  apply (le_trans _ (rad * (inject_Q (rhoG / 2) * (inject_Q 4 * Rb)))).
+  setoid_replace max_step with (max_step * (inject_Q (rhoG / 2) * (inject_Q 4 * Rc))) by (rewrite Ef; ring).
+  apply (le_trans _ (max_step * (inject_Q (rhoG / 2) * (inject_Q 4 * Rb)))).
   - apply mul_le_compat_pos; [apply rad_nonneg|]. apply mul_le_compat_pos; [exact H0|].
     apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|apply Rc_le_Rb].
-  - setoid_replace (rad * (inject_Q (rhoG / 2) * (inject_Q 4 * Rb))) with (inject_Q (rhoG / 2) * (inject_Q 4 * Rb * rad)) by ring.
+  - setoid_replace (max_step * (inject_Q (rhoG / 2) * (inject_Q 4 * Rb))) with (inject_Q (rhoG / 2) * (inject_Q 4 * Rb * max_step)) by ring.
     rewrite rad_spec, mul1. apply le_refl.
 Qed.
 
-Lemma rad_tmax : rad <= Tm.
+Lemma rad_tmax : max_step <= Tm.
 Proof. rewrite (iq_eq _ _ tmax_rhoG). apply rad_half. Qed.
 
-Lemma rad_interval t : in_interval (- rad) rad t -> in_interval (- Tm) Tm t.
+Lemma rad_interval t : in_interval (- max_step) max_step t -> in_interval (- Tm) Tm t.
 Proof.
   intros [A B]. split; [|exact (le_trans _ _ _ B rad_tmax)].
-  apply (le_trans _ (- rad)); [apply le_opp, rad_tmax|exact A].
+  apply (le_trans _ (- max_step)); [apply le_opp, rad_tmax|exact A].
 Qed.
 
 Lemma tau_var j n : (j < S d)%nat ->
@@ -234,9 +235,9 @@ Proof.
   rewrite (tuple_map_nth T fs i 0 0 Hi). reflexivity.
 Qed.
 
-Definition Ysol t : E^(S d) := y0 + sol t.
+Definition local_solution t : E^(S d) := y0 + sol t.
 
-Lemma Ysol_nth t i : (i < S d)%nat -> (Ysol t) \_ i == y0 \_ i + (sol t) \_ i.
+Lemma local_solution_nth t i : (i < S d)%nat -> (local_solution t) \_ i == y0 \_ i + (sol t) \_ i.
 Proof. intros Hi. apply vec_plus_spec, Hi. Qed.
 
 Lemma fs_eval i (x : E^(S d)) : (i <= d)%nat -> (tuple_nth i fs 0).[x] == (tuple_nth i p 0).[y0 + x].
@@ -302,7 +303,7 @@ Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
 Proof. intros Hj [T0 T1]. apply (step_series (Time := R) sol sol_ball j t Hj). apply abs_between; assumption. Qed.
 
-Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- rad) rad t ->
+Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- max_step) max_step t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (gcoeff j) t)) (tuple_nth j (sol t) vzero).
 Proof. intros Hj It. apply sol_series, rad_interval, It; exact Hj. Qed.
 
@@ -312,7 +313,7 @@ Proof. intros Hj. unfold gcoeff. simpl Nat.iter. rewrite poly_comp1_eval, vec0_n
 Lemma sol_zero : sol 0 == 0.
 Proof.
   apply (tuple_nth_ext' _ _ vzero 0). intros j Hj. rewrite vec0_nth. transitivity (vzero : E); [|symmetry; apply alg_zero].
-  assert (I0 : in_interval (- rad) rad 0) by (apply abs_interval; rewrite (proj2 (abs_zero 0)) by reflexivity; apply rad_nonneg).
+  assert (I0 : in_interval (- max_step) max_step 0) by (apply abs_interval; rewrite (proj2 (abs_zero 0)) by reflexivity; apply rad_nonneg).
   apply (vconverges_unique (vsum (tterm (K_act := scalar_module) (gcoeff j) 0))); [apply sol_converges_nth; auto|].
   intros eps He. exists 0%nat. intros N _.
   assert (Z : vsum (tterm (K_act := scalar_module) (gcoeff j) 0) N == vzero).
@@ -323,13 +324,13 @@ Proof.
 Qed.
 
 Theorem solution_components i (Hi : (i < S d)%nat) :
-  is_derivative (fun t => (Ysol t) \_ i) (fun t => (tuple_nth i p 0).[Ysol t]) (- rad) rad.
+  is_derivative (fun t => (local_solution t) \_ i) (fun t => (tuple_nth i p 0).[local_solution t]) (- max_step) max_step.
 Proof.
   pose proof (fst (poly_solution_on p _ _) (step_solution_on (Time := R) sol sol_ball) i ltac:(lia)) as D.
   refine (is_derivative_on_mono _ _ _ _ _ D). intros t It.
-  apply (le_trans _ rad); [|exact rad_tmax]. destruct It as [T0 T1]. apply abs_between; assumption.
+  apply (le_trans _ max_step); [|exact rad_tmax]. destruct It as [T0 T1]. apply abs_between; assumption.
 Defined.
-Theorem solution_is_ode : ode_solution (poly_field p) (- rad) rad Ysol.
+Theorem solution_is_ode : ode_solution (poly_field p) (- max_step) max_step local_solution.
 Proof.
   apply (snd (poly_solution p _ _ _)). intros i Hi.
   refine (is_derivative_ext _ _ _ _ _ _ _ _ (solution_components i ltac:(lia))); intros t; reflexivity.
@@ -343,7 +344,7 @@ End Solver.
 
 Lemma sol_weight `{CR : ConstructiveReals} {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}
   d p y0 rho1 rho2 `{!QPos rho1} `{!QPos rho2} t :
-  abs t <= rad d p y0 rho1 -> abs t <= rad d p y0 rho2 -> sol d p y0 rho1 t == sol d p y0 rho2 t.
+  abs t <= max_step d p y0 rho1 -> abs t <= max_step d p y0 rho2 -> sol d p y0 rho1 t == sol d p y0 rho2 t.
 Proof.
   intros H1 H2. apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj.
   apply (vconverges_unique (vsum (tterm (K_act := scalar_module) (gcoeff d p y0 j) t)));

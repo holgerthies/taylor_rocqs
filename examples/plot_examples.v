@@ -2,7 +2,8 @@
    building plot/, with
      OCAMLPATH=$PWD/plot/src rocq c -I plot/src -R theories TR -R plot TRPlot examples/plot_examples.v *)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp complex breal ballsolver ballreal complexball plotting.
+Require Import tuple polyivp complex breal ballsolver ballreal complexball plotting testsystems.
+Import ListNotations.
 Open Scope poly_scope.
 
 (* van der Pol (mu = 1/2) and Lorenz *)
@@ -25,6 +26,8 @@ Time plot (solution rot_data 4 1000 40) to "rot".
 (* the same with extracted OCaml code, which allows longer runs; needs ocamlfind and zarith *)
 Time plot_fast (solution vdp_data 10 2000 100).
 Time plot_fast (solution lorenz_data (1#4) 1000 32) to "lorenz_fast".
+(* complex time: y' = y^3 along two paths around the singularity at 1/2 *)
+Time plot (paths cubic_ivp 40 12 8 [upper_path; lower_path]) to "complextime".
 (* in a window: plot (solution rot_data 4 1000 40). *)
 exact I.
 Qed.

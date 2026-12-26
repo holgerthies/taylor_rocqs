@@ -93,6 +93,13 @@ plot_fast (solution D T k wmax).        (* the same with extracted OCaml code *)
 `zarith` in a temporary directory, runs it and draws the result.  This takes about two seconds more
 than the run, which is a few hundred times faster than in Rocq.
 
+A solution in complex time along paths of line segments is drawn by `paths`, here with precision 40,
+order 12 and 2^8 steps for each segment:
+
+````coq
+plot (paths cubic_ivp 40 12 8 [upper_path; lower_path]) to "name".
+````
+
 The picture shows the components against time, the phase space (real) or the curves in the
 complex plane (complex).  The computed points are
 rigorous; the curve between them is interpolated.  The script `plot/plot.py` is looked up in the
@@ -141,6 +148,7 @@ the interval solver in `legacy/` (`plot_trajectory`).
   - `balls/` — ball arithmetic, the reals as sequences of balls, the ball solver and its soundness.
   - `examples/testsystems.v` — the initial value problems of the examples and benchmarks.
 - `examples/ballreal_examples.v` — additional runs and timing measures over exact reals.
+- `examples/complex_time.v` — a solution in complex time, along two paths around a singularity.
 - `plot/` — the tactic `plot` for drawing solutions (see above), with its plugin and Python script; `examples/plot_examples.v` uses it.
 - `extraction/` — the solver extracted to OCaml, with example systems and a benchmark against Rocq (see above).
 - `legacy/` — the coq-interval backend, which is not verified (it works over the axiomatic Stdlib reals), with its own `_CoqProject` built on top of `theories/`:

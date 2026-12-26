@@ -56,7 +56,8 @@ Definition deriv_bound_on (D : A -> Prop) (f f' : A -> E) (eps delta : Q) : Prop
     `|vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))| <= inject_Q eps * `|vsub y x|.
 
 Definition is_derivative_on (D : A -> Prop) (f f' : A -> E) : Type :=
-  forall eps, Qlt 0%Q eps -> {delta : Q | Qlt 0%Q delta /\ deriv_bound_on D f f' eps delta}.
+  forall eps, Qlt 0%Q eps -> {delta : Q | Qlt 0%Q delta /\ forall x y, D x -> D y ->
+    `|vsub y x| <= inject_Q delta -> `|vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))| <= inject_Q eps * `|vsub y x|}.
 
 Lemma is_derivative_on_mono (D D' : A -> Prop) (f f' : A -> E) :
   (forall x, D' x -> D x) -> is_derivative_on D f f' -> is_derivative_on D' f f'.

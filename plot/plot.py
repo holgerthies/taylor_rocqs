@@ -14,6 +14,10 @@ in the file.  Then a row for each computed point: numerator and
 denominator of the time, and for each part of each component the midpoint, the radius and
 the midpoint of the derivative, in units 2^-w.
 
+For a solution in complex time (paths in plotting.v), the first row is w and 0, and a row
+begins with the number of the path and the numerators and denominators of the real and the
+imaginary part of the time.
+
 The points and their radii are the computed balls.  The curve between two points is the
 cubic with the values and derivatives of the midpoints; it is not an enclosure.
 """
@@ -63,6 +67,24 @@ class Solution:
              + y1 * s ** 2 * (3 - 2 * s) + v1 * s ** 2 * (s - 1))
         tt = (t[:-1, None] + np.diff(t)[:, None] * s[0, :, 0, 0]).ravel()
         return np.append(tt, t[-1]), np.concatenate([c.reshape(-1, *y.shape[1:]), y[-1:]])
+
+
+class Paths:
+    """for each path: complex times t[i], midpoints y[i, component] and derivatives v[i, component]"""
+
+    def __init__(self, path):
+        rows = [[int(x, 2) for x in line.split()] for line in open(path)]
+        self.prec, rows = rows[0][0], rows[1:]
+        self.paths, self.rad = [], 0
+        for i in sorted({r[0] for r in rows}):
+            rs = [r for r in rows if r[0] == i]
+            t = np.array([complex(r[1] / r[2], r[3] / r[4]) for r in rs])
+            vals = np.array([[x / (1 << self.prec) for x in r[5:]] for r in rs]).reshape(len(rs), -1, 2, 3)
+            self.rad = max(self.rad, vals[..., 1].max())
+            z = vals[:, :, 0] + 1j * vals[:, :, 1]
+            self.paths.append((t, z[..., 0], z[..., 2]))
+        self.t = max((p[0] for p in self.paths), key=len)
+        self.dim = self.paths[0][1].shape[1]
 
 
 def name(j, dim):
@@ -236,6 +258,38 @@ def steps_picture(s, ymax=None):
     return fig
 
 
+def paths_picture(s):
+    """the paths in the complex plane and the components of the solution along them"""
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, s.dim + 1, figsize=(5 * (s.dim + 1), 4.8), layout='constrained')
+    for ax in axes:
+        ax.axhline(0, color=MUTED, lw=0.6)
+        ax.axvline(0, color=MUTED, lw=0.6)
+    u = np.linspace(0, 1, FINE, endpoint=False)[None, :, None]
+    for i, (t, y, v) in enumerate(s.paths):
+        h = np.diff(t)
+        turn = 1 + np.flatnonzero(np.abs(np.diff(h)) > 1e-9)      # the direction changes
+        h = h[:, None, None]
+        y0, y1, v0, v1 = y[:-1, None], y[1:, None], v[:-1, None] * h, v[1:, None] * h
+        c = (y0 * (1 + 2 * u) * (1 - u) ** 2 + v0 * u * (1 - u) ** 2 + y1 * u ** 2 * (3 - 2 * u) + v1 * u ** 2 * (u - 1))
+        yy = np.concatenate([c.reshape(-1, s.dim), y[-1:]])
+        for ax, line, pts in [(axes[0], t, t)] + [(axes[j + 1], yy[:, j], y[:, j]) for j in range(s.dim)]:
+            ax.plot(line.real, line.imag, color=color(i), lw=1.8, label=f'path {i + 1}')
+            ax.plot(pts[turn].real, pts[turn].imag, 's', color=color(i), mec='white', mew=1, ms=7, zorder=5)
+            ends(ax, line.real, line.imag, c=color(i))
+    style(axes[0], 'Time', 'Re $t$', 'Im $t$')
+    for j in range(s.dim):
+        n = name(j, s.dim)
+        style(axes[j + 1], 'Solution', f'Re {n}', f'Im {n}')
+    for ax in axes:
+        ax.set_aspect('equal', adjustable='datalim')
+    legend(axes[-1])
+    steps = max(len(p[0]) for p in s.paths) - 1
+    fig.suptitle(f'{steps} steps,  precision {s.prec} bits,  largest radius {s.rad:.1e}',
+                 fontsize=10, color=MUTED, x=0.01, ha='left')
+    return fig
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('file')
@@ -246,8 +300,10 @@ def main():
     ap.add_argument('--shift', type=lambda x: [float(v) for v in x.split(',')])
     ap.add_argument('--window', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args()
-    s = Solution(a.file, a.shift)
-    draw = phase_picture if a.phase else (lambda s: steps_picture(s, a.ymax)) if a.steps else picture
+    with open(a.file) as f:
+        complex_time = f.readline().split()[1] == '0'
+    s = Paths(a.file) if complex_time else Solution(a.file, a.shift)
+    draw = paths_picture if complex_time else phase_picture if a.phase else (lambda s: steps_picture(s, a.ymax)) if a.steps else picture
     if a.o:
         matplotlib.use('Agg')
         set_style()

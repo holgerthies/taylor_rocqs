@@ -270,28 +270,48 @@ Proof.
   destruct next_step as [[s1 y']|]; [|reflexivity]. destruct Z.eqb; [apply IH|reflexivity].
 Qed.
 
-(* l are the steps so far, last step first, each with its exponent and the ball after
-   it; t is the time in units of 2^-w, a the ball at this time, and k the number of
-   steps that are left *)
-Fixpoint approx_run_with p F (T : Q) (w : Z) (N : nat) (j : Z) (k : nat) (l : list (Z * Bt^(S d))) (t : Z) (a : Bt^(S d))
-  : bool * list (Z * Bt^(S d)) :=
+Lemma next_step_lists (D' : ivp_data (E := Ev) ivp Nmax) w N j y : (N <= Nmax)%nat ->
+  next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D' N)) w N j y
+  = next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) w N j y.
+Proof. intros L. rewrite !Fis_at_ok, !next_step_ok. cbv zeta. rewrite (step_lists _ _ _ _ _ _ _ L). reflexivity. Qed.
+
+(* The steps until T with order N and step sizes 2^-j h_max.  F and P are the balls for the
+   right-hand side and for the polynomials P_(i,n) / n!, n <= N.  In the loop, l are the steps
+   so far, last step first, each with its exponent and the ball after it; t is the time in
+   units of 2^-w, a the ball at this time, and k the number of steps that are left *)
+Definition approx_run (D' : ivp_data (E := Ev) ivp Nmax) (T : Q) (w : Z) (N : nat) (j : Z)
+  : nat -> list (Z * Bt^(S d)) -> Z -> Bt^(S d) -> bool * list (Z * Bt^(S d)) :=
+  let F := ball_rhs w d ivp.(ivp_rhs) in
+  let P := ball_Fis w d (Fis_at D' N) in
+  fix loop k l t a :=
+    if Qle_bool T (t # Z.to_pos (Z.shiftl 1 w)) then (true, rev' l) else
+    match k with
+    | O => (false, rev' l)
+    | S k' =>
+      match next_step F P w N j a with
+      | Some (s, a') => loop k' ((s, a') :: l) (t + Z.shiftl 1 (w - s))%Z a'
+      | None => (false, rev' l)
+      end
+    end.
+
+Lemma approx_run_eq D' T w N j k l t a : approx_run D' T w N j k l t a =
   if Qle_bool T (t # Z.to_pos (Z.shiftl 1 w)) then (true, rev' l) else
   match k with
   | O => (false, rev' l)
   | S k' =>
-    match next_step p F w N j a with
-    | Some (s, a') => approx_run_with p F T w N j k' ((s, a') :: l) (t + Z.shiftl 1 (w - s)) a'
-    | None => (false, rev' l) end
+    match next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D' N)) w N j a with
+    | Some (s, a') => approx_run D' T w N j k' ((s, a') :: l) (t + Z.shiftl 1 (w - s))%Z a'
+    | None => (false, rev' l)
+    end
   end.
-
-Definition approx_run T w N j := approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) T w N j.
+Proof. destruct k; reflexivity. Qed.
 
 Lemma approx_run_order (D' : ivp_data (E := Ev) ivp Nmax) T w N j k : (N <= Nmax)%nat -> forall l t a,
-  approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D' N)) T w N j k l t a = approx_run T w N j k l t a.
+  approx_run D' T w N j k l t a = approx_run D T w N j k l t a.
 Proof.
-  intros L. unfold approx_run. rewrite !Fis_at_ok. induction k as [|k IH]; intros l t a; cbn [approx_run_with]; [reflexivity|].
-  destruct Qle_bool; [reflexivity|]. rewrite !next_step_ok. destruct narrow; [|reflexivity]. cbv zeta.
-  rewrite (step_lists _ _ _ _ _ _ _ L). destruct step; [apply IH|reflexivity].
+  intros L. induction k as [|k IH]; intros l t a; rewrite !approx_run_eq; [reflexivity|].
+  destruct Qle_bool; [reflexivity|]. rewrite !next_step_lists by exact L.
+  destruct next_step as [[s a']|]; [apply IH|reflexivity].
 Qed.
 
 Definition time (ss : list Z) : Q :=
@@ -305,7 +325,7 @@ Fixpoint raise_prec (D' : ivp_data (E := Ev) ivp Nmax) (T : Q) (k : nat) (wmax :
   : Z * list (Z * Bt^(S d)) :=
   let N := order Nmax w in
   let D1 := extend D' N in
-  let '(b, l) := approx_run_with (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D1 N)) T w N j k [] 0 (ball_y0 D w) in
+  let '(b, l) := approx_run D1 T w N j k [] 0 (ball_y0 D w) in
   match n with
   | O => (w, l)
   | S n' => if (b || Z.leb wmax w)%bool then (w, l)
@@ -319,6 +339,8 @@ Definition start_prec (T : Q) : Z :=
   let s := step_size 0 (radius 20 (weight_exp 20 y) (ball_rhs 20 d ivp.(ivp_rhs)) y) in
   (20 + Z.max 0 (Qceiling (T * inject_Z (Z.shiftl 1 s) / 32)))%Z.
 
+(* Repeats approx_run, starting with the precision start_prec T and j = 0, until T is reached
+   or the precision is wmax; raise_prec is this loop. *)
 Definition solve T k wmax : Z * list (Z * Bt^(S d)) :=
   raise_prec D T k wmax (Z.to_nat wmax) (Z.max 0 (Z.min (start_prec T) wmax)) 0.
 
@@ -346,11 +368,12 @@ Proof.
     rewrite map_app, last_ball_snoc. cbn [map fst]. rewrite srun_snoc, (is_run_all w N j l R). exact G.
 Qed.
 
-Lemma approx_run_is_run T w N j : forall k l t a,
-  is_run w N j (rev l) -> a = last_ball (ball_y0 D w) (rev l) -> is_run w N j (snd (approx_run T w N j k l t a)).
+Lemma approx_run_is_run T w N j : (N <= Nmax)%nat -> forall k l t a,
+  is_run w N j (rev l) -> a = last_ball (ball_y0 D w) (rev l) -> is_run w N j (snd (approx_run D T w N j k l t a)).
 Proof.
-  unfold approx_run. induction k as [|k IH]; intros l t a R A; cbn [approx_run_with]; unfold rev'; rewrite <- !rev_alt;
+  intros L. induction k as [|k IH]; intros l t a R A; rewrite approx_run_eq; unfold rev'; rewrite <- !rev_alt;
     destruct Qle_bool; try exact R.
+  rewrite next_step_lists by exact L.
   destruct next_step as [[s a']|] eqn:G; [|exact R]. rewrite A in G.
   apply IH; cbn [rev]; [|symmetry; apply last_ball_snoc].
   apply is_run_snoc; [exact R|]. cbn [srun]. rewrite G, Z.eqb_refl. reflexivity.
@@ -360,8 +383,8 @@ Lemma raise_prec_run T k wmax : forall n D' w j, (0 <= w)%Z ->
   let '(w', l) := raise_prec D' T k wmax n w j in (0 <= w')%Z /\ exists j', is_run w' (order Nmax w') j' l.
 Proof.
   induction n as [|n IH]; intros D' w j W; cbn [raise_prec]; cbv zeta; rewrite approx_run_order by apply order_le;
-    pose proof (approx_run_is_run T w (order Nmax w) j k [] 0 (ball_y0 D w) (fun i => ltac:(rewrite firstn_nil; reflexivity)) eq_refl) as R;
-    destruct (approx_run T w _ _ k [] 0 (ball_y0 D w)) as [b l]; cbn [snd] in R; [split; eauto|].
+    pose proof (approx_run_is_run T w (order Nmax w) j (order_le _ _) k [] 0 (ball_y0 D w) (fun i => ltac:(rewrite firstn_nil; reflexivity)) eq_refl) as R;
+    destruct (approx_run D T w _ _ k [] 0 (ball_y0 D w)) as [b l]; cbn [snd] in R; [split; eauto|].
   destruct (b || Z.leb wmax w)%bool eqn:E; [split; eauto|].
   apply orb_false_elim in E. destruct E as [_ E]. apply Z.leb_gt in E.
   apply IH, Z.min_glb; [lia|apply Z.div_pos; lia].

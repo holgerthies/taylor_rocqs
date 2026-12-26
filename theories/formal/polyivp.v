@@ -107,6 +107,8 @@ Proof.
   rewrite IH by (simpl in Hk; lia). f_equal. lia.
 Qed.
 
+(* the coefficients sc n (P_n(y)) for l = [P_N, ..., P_0]; with sc n c = c / n! these are the
+   coefficients of T_N *)
 Definition taylor_coeffs_with (sc : nat -> A -> A) {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
   scale_coeffs sc 0 (rev' (map (fun q => eval_tuple q y) l)).
 
@@ -238,6 +240,7 @@ Fixpoint inv_fact (n : nat) :=
 
 Fixpoint fact_pos (k : nat) : positive := match k with O => 1%positive | S k' => (Pos.of_nat k * fact_pos k')%positive end.
 
+(* the i-th component is [P_(i,n), ..., P_(i,0)] with P_(i,0) = x_i and P_(i,m+1) = L_f P_(i,m) *)
 Definition taylor_lists {d} (f : (@mpoly A (S d))^(S d)) n :=
   proj1_sig (seq_to_tuple (def := 0) (fun i => taylor_list (poly_lie_deriv f) (poly_comp1 i) n) (S d)).
 
@@ -261,10 +264,10 @@ Proof.
 Qed.
 
 Definition taylor_coeffs {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
-  taylor_coeffs_with (fun k c => inv_fact k * c) l y.
+  scale_coeffs (fun k c => inv_fact k * c) 0 (rev' (map (fun q => eval_tuple q y) l)).
 
 Definition taylor_value {d} (l : list (@mpoly A (S d))) (y : A^(S d)) (t : A) : A :=
-  taylor_value_with mul (fun k c => inv_fact k * c) l y t.
+  eval_poly (taylor_coeffs l y) t.
 
 Definition poly_M {d} (rho : A) (p : @mpoly A (S d) ^ (S d)) (y : A^(S d)) := poly_M_with abs rho p y.
 

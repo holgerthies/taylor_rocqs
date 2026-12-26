@@ -301,7 +301,9 @@ Abbreviation T := H[nat, K].
 Add Ring TRingComp : (ComSemiRingTheory (A := T)).
 Variable y : nat -> T.
 
-Definition hcomp (g : P) : T := fun n => msum d n (fun a => g a * mdpow d y a n).
+(* (g o y)_n is the sum of g_a (y^[a])_n over |a| <= n *)
+Definition hcomp (g : H[multi_index d, K]) : H[nat, K] :=
+  fun n => msum d n (fun a => g a * mdpow d y a n).
 
 Definition chain_rule (phi : P -> T) : Prop :=
   (forall g, phi g 0%nat == g idx0) /\
@@ -376,11 +378,9 @@ Proof.
       symmetry. exact O.
 Qed.
 
-Lemma hcomp_var i : (i < d)%nat -> y i 0%nat == 0 -> hcomp (hurwitz_var i) == y i.
+Lemma hcomp_var_S i n : (i < d)%nat -> hcomp (hurwitz_var i) (S n) == y i (S n).
 Proof.
-  intros Hi Y0 [|n].
-  - rewrite (proj1 hcomp_chain_rule), Y0. exact (hurwitz_var_const (J := multi_index d) (K := K) i Hi).
-  - rewrite (proj2 hcomp_chain_rule). rewrite (sum_single _ i); [|exact Hi|].
+  intros Hi. rewrite (proj2 hcomp_chain_rule). rewrite (sum_single _ i); [|exact Hi|].
     + rewrite (hurwitz_mul_upto _ 1 _ (pdiff 0 (y i)) n).
       * pose proof (mul1 (pdiff 0 (y i))) as M. pose proof (mulC (1 : T) (pdiff 0 (y i))) as C.
         specialize (M n). specialize (C n). rewrite C, M. apply pdiff0_nat.
@@ -392,6 +392,12 @@ Proof.
     + intros j _ N.
       rewrite (hurwitz_mul_upto _ 0 _ (pdiff 0 (y j)) n); [apply hurwitz_mul_zero_l| |reflexivity].
       intros k _. rewrite (hcomp_proper _ _ (hurwitz_var_pdiff_other (J := multi_index d) (K := K) i j N) k). apply hcomp_zero.
+Qed.
+
+Lemma hcomp_var i : (i < d)%nat -> y i 0%nat == 0 -> hcomp (hurwitz_var i) == y i.
+Proof.
+  intros Hi Y0 [|n]; [|apply hcomp_var_S, Hi].
+  rewrite (proj1 hcomp_chain_rule), Y0. exact (hurwitz_var_const (J := multi_index d) (K := K) i Hi).
 Qed.
 
 Lemma hcomp_add g h : hcomp (g + h) == hcomp g + hcomp h.

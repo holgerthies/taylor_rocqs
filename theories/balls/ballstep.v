@@ -41,13 +41,16 @@ Definition weight_exp {d} (y : Bt^(S d)) : nat :=
                                   Z.max a (Z.abs (m nb) + e nb))
                        0%Z (seq 0 (S d))) - w).
 
+(* 4 M / rho for rho = 2^k *)
 Definition radius {d} (k : nat) (p : (@mpoly Bt (S d))^(S d)) (y : Bt^(S d)) : Q :=
   (4 * sup w (poly_M_with (bt_norm w) (bpow2 k) p y) * Qmake 1 (two_pow k))%Q.
 
+(* the truncation error 2 rho (4 M h / rho)^(N+1) for rho = 2^k, r = 4 M / rho and h = 2^-s *)
 Definition trunc N k r s : Q := qpow 2 k * (2 * qpow (r * Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (S N)).
 
-(* q >= h Rb and q <= 1/4 put h in the domain of the step; tr bounds the truncation
-   error, and one more ulp covers the rounding *)
+(* the step of size h = 2^-s for r = 4 M / rho: it fails unless h <= rho / (16 M), i.e.
+   q = r h <= 1/4; otherwise the i-th component is the value of the Taylor polynomial at
+   h, widened by the truncation error tr and one ulp for the rounding *)
 Definition step_at {d} (r tr : Q) (Fis : (list (@mpoly Bt (S d)))^(S d))
   (N : nat) (s : Z) (y : Bt^(S d)) : option (Bt^(S d)) :=
   let q := (r * (Qmake 1 (Z.to_pos (Z.shiftl 1 s))))%Q in
@@ -60,7 +63,9 @@ Definition step_at {d} (r tr : Q) (Fis : (list (@mpoly Bt (S d)))^(S d))
   else None.
 
 Definition step {d} (p : (@mpoly Bt (S d))^(S d)) Fis N s (y : Bt^(S d)) : option (Bt^(S d)) :=
-  let k := weight_exp y in let r := radius k p y in step_at r (trunc N k r s) Fis N s y.
+  let k := weight_exp y in           (* rho = 2^k *)
+  let r := radius k p y in           (* r = 4 M / rho *)
+  step_at r (trunc N k r s) Fis N s y.
 
 Lemma step_exp_range {d} p Fis N s (y y' : Bt^(S d)) : step p Fis N s y = Some y' -> (0 <= s <= w)%Z.
 Proof.
@@ -190,7 +195,7 @@ Lemma step_sound d (p : (@mpoly E (S d))^(S d)) pb Fb Nmax N s (y : E^(S d)) yb 
   (N <= Nmax)%nat -> trel I y yb -> step w pb Fb N s yb = Some yb' ->
   let h := (inject_Q (Qmake 1 (Z.to_pos (Z.shiftl 1 s))) : A) in
   let k := weight_exp w yb in
-  abs h <= rad d p y (qpow 2 k) /\
+  abs h <= max_step d p y (qpow 2 k) /\
   forall i, (i < S d)%nat -> I ((sol d p y (qpow 2 k) h) \_ i + y\_i) (tuple_nth i yb' (bt_zero w)).
 Proof.
   intros Hp HF HN Hy Hs h k. unfold step, step_at, trunc in Hs. fold k in Hs.
@@ -223,14 +228,14 @@ Proof.
   assert (Hq2 : (1 + 1) * inject_Q q <= (1 : A)).
   { rewrite <- Q1, <- Qplus, <- Qmult. apply Qle. apply (Qle_trans _ (2 * Qmake 1 4)); [|unfold QArith_base.Qle; simpl; lia].
     apply Qmult_le_l; auto. reflexivity. }
-  assert (Hh : abs h <= rad d p y (qpow 2 k)).
+  assert (Hh : abs h <= max_step d p y (qpow 2 k)).
   { pose proof (rad_spec d p y (qpow 2 k)) as Es. pose proof (rad_nonneg d p y (qpow 2 k)) as R0.
-    assert (E' : abs h == inject_Q 4 * (abs h * Rb d p y (qpow 2 k)) * rad d p y (qpow 2 k)).
-    { setoid_replace (inject_Q 4 * (abs h * Rb d p y (qpow 2 k)) * rad d p y (qpow 2 k)) with (abs h * (inject_Q 4 * Rb d p y (qpow 2 k) * rad d p y (qpow 2 k))) by ring.
+    assert (E' : abs h == inject_Q 4 * (abs h * Rb d p y (qpow 2 k)) * max_step d p y (qpow 2 k)).
+    { setoid_replace (inject_Q 4 * (abs h * Rb d p y (qpow 2 k)) * max_step d p y (qpow 2 k)) with (abs h * (inject_Q 4 * Rb d p y (qpow 2 k) * max_step d p y (qpow 2 k))) by ring.
       rewrite Es. ring. }
     rewrite E' at 1.
-    apply (le_trans _ (inject_Q 4 * inject_Q (Qmake 1 4) * rad d p y (qpow 2 k))).
-    - rewrite !(mulC _ (rad d p y (qpow 2 k))). apply mul_le_compat_pos; auto.
+    apply (le_trans _ (inject_Q 4 * inject_Q (Qmake 1 4) * max_step d p y (qpow 2 k))).
+    - rewrite !(mulC _ (max_step d p y (qpow 2 k))). apply mul_le_compat_pos; auto.
       apply mul_le_compat_pos; [apply inject_Q_nonneg; unfold QArith_base.Qle; simpl; lia|]. apply (le_trans _ _ _ Hq Hq4).
     - rewrite <- Qmult. setoid_replace (inject_Q (4 * Qmake 1 4) : A) with (1 : A) by (rewrite <- Q1; apply injectQ_proper; reflexivity).
       rewrite mulC, mul1. apply le_refl. }
@@ -351,7 +356,7 @@ Qed.
 
 Lemma exact_run_prefix l : forall y yb j, orders_ok l -> trel (inbE wc) y yb -> (j < length l)%nat -> run wc pc Fc l yb <> None ->
   let s := nth j (map snd l) 0%Z in
-  abs (hstep s) <= rad d p (exact_run (firstn j l) y yb) (qpow 2 (run_weight wc pc Fc l yb j)) /\
+  abs (hstep s) <= max_step d p (exact_run (firstn j l) y yb) (qpow 2 (run_weight wc pc Fc l yb j)) /\
   exact_run (firstn (S j) l) y yb = next (run_weight wc pc Fc l yb j) (exact_run (firstn j l) y yb) s.
 Proof.
   induction l as [|[N s] l IH]; intros y yb j O Hy J Hrun; [simpl in J; lia|]. cbn [run] in Hrun.

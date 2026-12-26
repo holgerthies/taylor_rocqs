@@ -29,6 +29,7 @@ theories/balls/ballstep.v
 theories/balls/ballsolver.v
 theories/balls/ballreal.v
 theories/solver/odecorrect.v
+theories/solver/complextime.v
 theories/balls/reach.v
 theories/balls/complexball.v
 theories/balls/ballrun.v

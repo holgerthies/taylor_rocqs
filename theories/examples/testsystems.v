@@ -102,3 +102,13 @@ Definition butterfly_ivp : APIVP (C := Qr) :=
 Definition rot_ivp : APIVP (C := GQ) :=
   {| ivp_rhs := t(gi * vx);
      ivp_y0 := t(mkGQ 1 0) |}.
+
+(* CUBIC: y' = y^3, y(0) = 1, with solution 1 / sqrt (1 - 2 t), for complex time t; the
+   solution has a branch point at t = 1/2 *)
+Definition cubic_ivp : APIVP (C := GQ) :=
+  {| ivp_rhs := t(vx * vx * vx);
+     ivp_y0 := t(mkGQ 1 0) |}.
+
+(* the line segments of two paths from 0 to 1, over (1 + i) / 2 and over (1 - i) / 2 *)
+Definition upper_path : list GQ := (mkGQ (1#2) (1#2) :: mkGQ (1#2) (-1#2) :: nil)%list.
+Definition lower_path : list GQ := (mkGQ (1#2) (-1#2) :: mkGQ (1#2) (1#2) :: nil)%list.

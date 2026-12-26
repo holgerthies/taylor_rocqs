@@ -78,7 +78,7 @@ Lemma y_zero i : (i < d)%nat -> tau (hurwitz_var i) 0%nat == 0.
 Proof. intros Hi. exact (proj2 (power_series_solution_component F i Hi)). Qed.
 
 Lemma dy_l1 i : (i < d)%nat -> l1_bounded (tau (F\_i)) rad_t (2 * M).
-Proof. intros Hi. exact (@time_germ_bound _ (multi_index d) (multi_index_IndexSet d) E _ _ _ _ _ _ F (F\_i) rho M M Hrho HM HF (HF i Hi)). Qed.
+Proof. intros Hi. exact (@taylor_map_l1_bounded _ (multi_index d) (multi_index_IndexSet d) E _ _ _ _ _ _ F (F\_i) rho M M Hrho HM HF (HF i Hi)). Qed.
 
 Lemma dy_coeff i n : (i < d)%nat -> tau (F\_i) n == tau (hurwitz_var i) (S n).
 Proof. intros Hi. rewrite <- (proj1 (power_series_solution_component F i Hi) n), pdiff0_nat. reflexivity. Qed.
@@ -90,7 +90,7 @@ Proof.
 Qed.
 
 Definition ygerm i (Hi : (i < d)%nat) : germ (J := nat) (E := E) :=
-  time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi).
+  {| germ_coeffs := tau (hurwitz_var i); germ_radius := rad_t; germ_bound := bound_y; germ_radius_pos := rad_t_pos; germ_l1 := y_l1 i Hi |}.
 
 Definition F_germ i (Hi : (i < d)%nat) : germ (J := multi_index d) (E := E) :=
   {| germ_coeffs := F\_i; germ_radius := rho; germ_bound := M; germ_radius_pos := Hrho; germ_l1 := HF i Hi |}.
@@ -118,7 +118,7 @@ Lemma ball_geo j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax ->
 Proof.
   intros Ht. pose proof (ball_half j Hj t Ht) as Hx.
   apply (geo_ext _ _ _ _ _ _ (fun n => reflexivity _) (symmetry (HY t Ht j Hj Hx))).
-  apply time_germ_geo; [discriminate|apply Qle_refl|]. rewrite <- (iq_eq _ _ tmax_eq). exact Ht.
+  apply (germ_geo (ygerm j Hj)); [discriminate|apply Qle_refl|]. cbn [ygerm germ_radius]. rewrite <- (iq_eq _ _ tmax_eq). exact Ht.
 Qed.
 
 Lemma ball_norm j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax -> `|tuple_nth j (Y t) vzero| <= inject_Q bound_y.
@@ -150,7 +150,7 @@ Theorem germ_ode_solution_on i (Hi : (i < d)%nat) (G : Time -> E) :
   is_derivative_on (fun t => `|t| <= inject_Q tmax) (fun t => tuple_nth i (Y t) vzero) G.
 Proof.
   intros HG.
-  set (f' := time_germ (tau (F\_i)) rad_t (2 * M) rad_t_pos (dy_l1 i Hi)).
+  set (f' := {| germ_coeffs := tau (F\_i); germ_radius := rad_t; germ_bound := 2 * M; germ_radius_pos := rad_t_pos; germ_l1 := dy_l1 i Hi |}).
   apply (germ_eval_derivative_on (ygerm i Hi) f' (fun t => tuple_nth i (Y t) vzero) G (fun n => dy_coeff i n Hi) (Qle_refl rad_t)).
   - intros t Hx Ht. apply HY, Ht.
   - intros t Hx Ht. rewrite (HG t (ball_dom (F_germ i Hi) t Ht (Qle_refl rho)) Ht).
@@ -162,7 +162,7 @@ Qed.
 End Ball.
 
 Lemma Yhalf i (Hi : (i < d)%nat) t :
-  in_half_radius (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
+  in_half_radius (ygerm i Hi)
     (time_point (K := R) (sym_proj (inject_Q tmax) t)).
 Proof.
   apply (in_half_radius_time (K := R)). simpl germ_radius.
@@ -171,7 +171,7 @@ Qed.
 
 Definition Yv (i : nat) (t : R) : E :=
   match lt_dec i d with
-  | left Hi => germ_eval (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
+  | left Hi => germ_eval (ygerm i Hi)
                  (time_point (K := R) (sym_proj (inject_Q tmax) t)) (Yhalf i Hi t)
   | right _ => vzero
   end.
@@ -191,9 +191,9 @@ Proof. rewrite <- (iq_eq _ _ tmax_eq). apply (sym_proj_abs _ (inject_Q_nonneg _ 
 
 Lemma y_geo_at i (Hi : (i < d)%nat) t :
   geo_series (tterm (tau (hurwitz_var i)) (sym_proj Tm t)) (inject_Q bound_y) (Qmake 1 2)
-    (germ_eval (time_germ (tau (hurwitz_var i)) rad_t bound_y rad_t_pos (y_l1 i Hi))
+    (germ_eval (ygerm i Hi)
        (time_point (K := R) (sym_proj Tm t)) (Yhalf i Hi t)).
-Proof. apply time_germ_geo; [discriminate|apply Qle_refl|apply abs_sym_proj_tmax]. Qed.
+Proof. apply (germ_geo (ygerm i Hi)); [discriminate|apply Qle_refl|apply abs_sym_proj_tmax]. Qed.
 
 Lemma Ypt_ball t : `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
   tuple_nth j (Ypt t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.

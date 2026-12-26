@@ -13,7 +13,7 @@
          Lie derivatives
      taylor_coefficient_bound : the n-th Taylor coefficient is bounded by K (n M /
          rho)^n
-     time_germ_bound : hence the solution is a germ in time with radius 4 rho / (27 M)
+     taylor_map_l1_bounded : the Taylor map is bounded with radius 4 rho / (27 M)
      derivatives_l1 : the norm of the series of a polynomial is at most the norm of the
          polynomial
      poly_iter_bound, poly_coeff_rate : the bounds for polynomial right-hand sides
@@ -225,7 +225,7 @@ Qed.
 Context {J : Type} `{IndexSet J}.
 Context {A : Type} `{NormedAlgebra (CR := CR) A}.
 
-Theorem time_germ_bound (F : H[J, A]^idx_dim) q rho M K :
+Theorem taylor_map_l1_bounded (F : H[J, A]^idx_dim) q rho M K :
   (0 < rho)%Q -> (0 < M)%Q ->
   (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
   l1_bounded (fun n : nat => Nat.iter n (lie_deriv F) q idx0) (4 * rho / (27 * M)) (2 * K).
