@@ -107,16 +107,6 @@ Proof.
   rewrite <- norm_vopp, <- vsub_vopp, !vopp_vsub, <- act_vopp_l, vopp_vsub. exact S.
 Qed.
 
-Lemma deriv_reflect_on (D : A -> Prop) (g g' : A -> E) : is_derivative_on D g g' ->
-  is_derivative_on (fun t => D (- t)%V) (fun t => g (- t)%V) (fun t => (- g' (- t))%V).
-Proof.
-  intros Dg eps He. destruct (Dg eps He) as [del [Pd Sd]]. exists del. split; [exact Pd|].
-  intros x y X Y Hxy. cbv beta.
-  assert (Ey : vsub (vopp y) (vopp x) == vopp (vsub y x)) by apply vsub_vopp.
-  pose proof (Sd (vopp x) (vopp y) X Y) as S. rewrite Ey, norm_vopp in S. specialize (S Hxy).
-  rewrite act_vopp_r, <- act_vopp_l. exact S.
-Qed.
-
 Lemma is_derivative_on_vadd_const (D : A -> Prop) (c : E) (f f' : A -> E) :
   is_derivative_on D f f' -> is_derivative_on D (fun t => (c + f t)%V) f'.
 Proof.
@@ -161,13 +151,10 @@ Proof.
     solve [apply (le_trans _ _ _ A1); auto|apply (le_trans _ b'); auto].
 Qed.
 
-Lemma is_derivative_ext_on (f f' g g' : R -> E) a b : (forall x, in_interval a b x -> f x == g x) ->
+Lemma is_derivative_ext (f f' g g' : R -> E) a b : (forall x, in_interval a b x -> f x == g x) ->
   (forall x, in_interval a b x -> f' x == g' x) -> is_derivative f f' a b -> is_derivative g g' a b.
 Proof. exact (is_derivative_on_ext _ f f' g g'). Defined.
 
-Lemma is_derivative_ext (f f' g g' : R -> E) a b : (forall x, f x == g x) -> (forall x, f' x == g' x) ->
-  is_derivative f f' a b -> is_derivative g g' a b.
-Proof. intros Ef Ef'. apply is_derivative_ext_on; auto. Qed.
 Lemma deriv_proper (f f' : R -> E) a b (D : is_derivative f f' a b) x y :
   in_interval a b x -> in_interval a b y -> x == y -> f x == f y.
 Proof. exact (deriv_proper_on _ f f' D x y). Qed.

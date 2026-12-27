@@ -144,12 +144,12 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB : !CoeffBall C Bt} `{CS : !CoeffsSound (CR := CR) (E := E) (Bt := Bt) (C := C)}.
 Local Open Scope algebra_scope.
 
-Definition Rv (c : C) (x : E) := SetoidClass.equiv x (c_val c).
+Definition value_rel (c : C) (x : E) := SetoidClass.equiv x (c_val c).
 
-Lemma Rv_ops : Rv 0 0 /\ Rv 1 1 /\ (forall a b a' b', Rv a b -> Rv a' b' -> Rv (a + a') (b + b')) /\
-  (forall a b a' b', Rv a b -> Rv a' b' -> Rv (a * a') (b * b')).
+Lemma value_rel_ops : value_rel 0 0 /\ value_rel 1 1 /\ (forall a b a' b', value_rel a b -> value_rel a' b' -> value_rel (a + a') (b + b')) /\
+  (forall a b a' b', value_rel a b -> value_rel a' b' -> value_rel (a * a') (b * b')).
 Proof.
-  unfold Rv. split; [|split; [|split]].
+  unfold value_rel. split; [|split; [|split]].
   - rewrite c_val0. reflexivity.
   - rewrite c_val1. reflexivity.
   - intros a b a' b' -> ->. rewrite c_val_add. reflexivity.
@@ -163,25 +163,25 @@ Definition pE : (@mpoly E (S d))^(S d) := vecp c_val (S d) rhs.
 Lemma enclosure_data :
   encl d pE Nmax w (ball_rhs w d rhs) (ball_Fis w d (taylor_lists (vecp (fun c : C => c) (S d) rhs) Nmax)).
 Proof.
-  destruct Rv_ops as [R0 [R1 [Radd Rmul]]].
-  assert (Rb : forall n c x, Rv c x -> inbE w (vscale (inject_Q (1 # n)) x) (c_ball w c n)).
+  destruct value_rel_ops as [R0 [R1 [Radd Rmul]]].
+  assert (Rb : forall n c x, value_rel c x -> inbE w (vscale (inject_Q (1 # n)) x) (c_ball w c n)).
   { intros n c x E'. apply (inbE_proper w (vscale (inject_Q (1 # n)) (c_val c))); [|apply c_ball_inb, w0].
     apply vscale_proper; [reflexivity|symmetry; exact E']. }
-  assert (P : trel (mrel Rv (S d)) (vecp (fun c : C => c) (S d) rhs) pE).
+  assert (P : trel (mrel value_rel (S d)) (vecp (fun c : C => c) (S d) rhs) pE).
   { intros i Hi a b. unfold pE, vecp.
     rewrite (tuple_map_nth _ _ _ _ (PVar 0)), (tuple_map_nth _ _ _ _ (PVar 0)); auto.
-    apply (make_poly_rel Rv R0 R1 Radd Rmul). intros c. unfold Rv. reflexivity. }
+    apply (make_poly_rel value_rel R0 R1 Radd Rmul). intros c. unfold value_rel. reflexivity. }
   split.
   - intros i Hi a b. unfold ball_rhs. rewrite (tuple_map_nth _ _ _ _ (0 : @mpoly C (S d))); auto.
-    apply (mrel_map Rv); [|apply P; auto]. intros c x E'. apply (inbE_proper w (vscale (inject_Q (1 # 1)) x)); [|apply Rb, E'].
+    apply (mrel_map value_rel); [|apply P; auto]. intros c x E'. apply (inbE_proper w (vscale (inject_Q (1 # 1)) x)); [|apply Rb, E'].
     transitivity (vscale 1 x); [apply vscale_proper; [exact Q1|reflexivity]|apply vscale1].
   - intros i Hi. unfold ball_Fis, taylor_lists. rewrite (tuple_map_nth _ _ _ _ ([] : list (@mpoly C (S d)))); auto.
     destruct (seq_to_tuple _ _) as [t T]; cbn [proj1_sig]. rewrite (tuple_nth_indep _ _ _ 0), T; auto.
-    unfold scaled_list. apply (scale_list_rel (fun x c => Rv c x)).
+    unfold scaled_list. apply (scale_list_rel (fun x c => value_rel c x)).
     { intros k x c E'. cbv zeta. refine (inbE_proper w _ _ _ _ (Rb (fact_pos k) c x E')).
       apply vscale_proper; [symmetry; apply inv_factorial_pos|reflexivity]. }
     apply Forall2_mrel_flip.
-    apply (lie_taylor_list_rel Rv R0 R1 Radd Rmul d _ _ Nmax i P).
+    apply (lie_taylor_list_rel value_rel R0 R1 Radd Rmul d _ _ Nmax i P).
 Qed.
 End Enclosure.
 
@@ -232,7 +232,7 @@ Definition next_step (p : (@mpoly Bt (S d))^(S d)) F w N j (y : Bt^(S d)) : opti
     let k := weight_exp w y in
     let r := radius w k p y in
     let s := step_size j r in
-    match step_at w r (trunc N k r s) F N s y with Some y' => Some (s, y') | None => None end
+    match step_at w r (trunc_error N k r s) F N s y with Some y' => Some (s, y') | None => None end
   else None.
 
 Lemma next_step_ok p F w N j y : next_step p F w N j y =

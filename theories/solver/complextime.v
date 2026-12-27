@@ -173,7 +173,7 @@ Proof.
         * apply (deriv_proper_on _ _ _ Dy); [|apply (D_proper _ _ L0), I, I0|].
           -- apply (D_proper _ _ (line_proper t0 (c_val o) _ _ Q0)), I, I0.
           -- rewrite <- L0 at 2. apply line_proper, Q0.
-        * apply (is_derivative_ext _ _ _ _ _ _ (fun r => reflexivity _) (fun r => symmetry (scale_rhs_field o (y (line t0 (c_val o) r))))).
+        * apply (is_derivative_ext _ _ _ _ _ _ (fun r _ => reflexivity _) (fun r _ => symmetry (scale_rhs_field o (y (line t0 (c_val o) r))))).
           apply (is_derivative_line D y (fun t => poly_field p (y t)) t0 (c_val o) _ _ Dy).
           intros q [Q2 Q3]. apply I. split; [rewrite <- Q0; exact Q2|rewrite <- T1; exact Q3].
       + split; [|apply le_refl]. rewrite T1, Q0. apply I0. }

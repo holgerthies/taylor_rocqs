@@ -4,15 +4,13 @@
    Definitions:
      germ_comp == the composition of a germ g with germs y_j in one variable, bounded by
          at most the radius of g
-     time_eval g t == the value of a germ in one variable at a time t, constant outside
-         its domain
 
    Main results:
      comp_l1_bounded : the norm of the composition is at most the norm of g
      comp_eval, germ_eval_comp : (g o y)(t) = g(y_1(t), ..., y_d(t))
      germ_partial_tterm : in one variable the partial sums are those of the usual power
          series
-     germ_eval_derivative_on, germ_eval_derivative : the germ of the derivative
+     germ_eval_derivative : the germ of the derivative
          evaluates to the derivative
 *)
 From Stdlib Require Import Qminmax ZArith QArith Psatz List Arith.
@@ -566,6 +564,28 @@ Local Abbreviation P := H[multi_index d, E].
 Local Abbreviation T := H[nat, E].
 Local Abbreviation G := (germ (J := nat) (E := E)).
 
+Lemma const_l1_bounded r (e : E) : (0 < r)%Q -> l1_bounded (mono (J := nat) 0%nat e) r (qupper (`|e|)).
+Proof.
+  intros Hr L HL. apply (le_trans _ _ _ (weighted_sum_mono 0%nat e r L (Qlt_le_weak _ _ Hr) HL)).
+  change 0%nat with (idx0 (J := nat)). rewrite (iq_eq _ _ (hurwitz_weight_idx0 r)), Q1, mul1. apply qupper_spec.
+Qed.
+
+Definition germ_const r (Hr : (0 < r)%Q) (e : E) : G := {|
+  germ_coeffs := mono (J := nat) 0%nat e; germ_radius := r; germ_bound := qupper (`|e|);
+  germ_radius_pos := Hr; germ_l1 := const_l1_bounded r e Hr |}.
+
+Lemma germ_const_eval r Hr e (t : Time) Ht : germ_eval (germ_const r Hr e) (time_point t) Ht == e.
+Proof.
+  set (h := germ_const r Hr e). symmetry.
+  apply (germ_eval_unique _ _ _ _ (qupper (`|e|))). intros [|N].
+  - unfold germ_partial, vsub. simpl. rewrite vopp_vzero, vadd0, mulC, mul1. apply qupper_spec.
+  - rewrite germ_partial_tterm, vsum_S_fun, (vsum_ext _ (fun _ => 0%V)), vsum_vzero, vadd0.
+    + unfold tterm. cbn [act_pow]. change (germ_coeffs h 0%nat) with e. change (![0]) with (1 : R). rewrite vscale1, vsub_diag, norm_vzero.
+      apply mul_pos_pos; [apply npow_pos, inv2_pos|apply inject_Q_nonneg, (germ_bound_nonneg h)].
+    + intros n _. unfold tterm. change (germ_coeffs h (S n)) with (0 : E).
+      rewrite alg_zero, act_pow_vzero. apply vscale_vzero.
+Qed.
+
 Variable y : nat -> T.
 Variables (s m : Q).
 Hypothesis Hs : (0 < s)%Q.
@@ -580,21 +600,10 @@ Hypothesis Hv : forall j, (j < d)%nat -> exists (h : G) (Hh : in_half_radius (K 
 
 Local Abbreviation comp := (hcomp (d := d) y).
 
-Lemma germ_const (e : E) : exists (h : G) (Hh : in_half_radius (K := Time) h (time_point t)),
+Lemma comp_eval_const (e : E) : exists (h : G) (Hh : in_half_radius (K := Time) h (time_point t)),
   (forall n, germ_coeffs h n == mono (J := nat) 0%nat e n) /\ germ_eval h (time_point t) Hh == e.
 Proof.
-  assert (B : l1_bounded (mono (J := nat) 0%nat e) s (qupper (`|e|))).
-  { intros L HL. apply (le_trans _ _ _ (weighted_sum_mono 0%nat e s L (Qlt_le_weak _ _ Hs) HL)).
-    change 0%nat with (idx0 (J := nat)). rewrite (iq_eq _ _ (hurwitz_weight_idx0 s)), Q1, mul1. apply qupper_spec. }
-  set (h := {| germ_coeffs := mono (J := nat) 0%nat e; germ_radius := s; germ_bound := qupper (`|e|); germ_radius_pos := Hs; germ_l1 := B |}).
-  exists h, (in_half_radius_time h t Ht). split; [reflexivity|]. symmetry.
-  apply (germ_eval_unique _ _ _ _ (qupper (`|e|))). intros [|N].
-  - unfold germ_partial, vsub. simpl. rewrite vopp_vzero, vadd0, mulC, mul1. apply qupper_spec.
-  - rewrite germ_partial_tterm, vsum_S_fun, (vsum_ext _ (fun _ => 0%V)), vsum_vzero, vadd0.
-    + unfold tterm. cbn [act_pow]. change (germ_coeffs h 0%nat) with e. change (![0]) with (1 : R). rewrite vscale1, vsub_diag, norm_vzero.
-      apply mul_pos_pos; [apply npow_pos, inv2_pos|apply inject_Q_nonneg, (germ_bound_nonneg h)].
-    + intros n _. unfold tterm. change (germ_coeffs h (S n)) with (0 : E).
-      rewrite alg_zero, act_pow_vzero. apply vscale_vzero.
+  exists (germ_const s Hs e), (in_half_radius_time (germ_const s Hs e) t Ht). split; [reflexivity|]. apply germ_const_eval.
 Qed.
 
 (* the monomial of index a is a product of the variables, hence (e x^[a] o y)(t) = e v^a / a! *)
@@ -603,7 +612,7 @@ Lemma comp_eval_mono a : forall e, exists (h : G) (Hh : in_half_radius (K := Tim
 Proof.
   remember (mi_degree d a) as n eqn:Hn. revert a Hn. induction n as [|n IH]; intros a Hn e.
   - assert (a = mi0 d) as -> by (apply mi_degree0_eq; symmetry; exact Hn).
-    destruct (germ_const e) as [h [Hh [Ec Ev]]]. exists h, Hh. split.
+    destruct (comp_eval_const e) as [h [Hh [Ec Ev]]]. exists h, Hh. split.
     + intros k. rewrite Ec. symmetry. exact (hcomp_mono0 y e k).
     + rewrite Ev. unfold germ_term. change (mi0 d) with (idx0 (J := multi_index d)) at 1.
       rewrite inv_idx_fact0, vscale1. symmetry. apply act_mono_zero.
@@ -626,7 +635,7 @@ Lemma comp_eval_trunc c L : exists (h : G) (Hh : in_half_radius (K := Time) h (t
   (forall n, germ_coeffs h n == comp (trunc c L) n) /\ germ_eval h (time_point t) Hh == vsum_list (germ_term (J := multi_index d) (K := E) c v) L.
 Proof.
   induction L as [|a L [h2 [H2 [Ec2 Ev2]]]].
-  - destruct (germ_const 0) as [h [Hh [Ec Ev]]]. exists h, Hh. split; [|rewrite Ev; apply alg_zero].
+  - destruct (comp_eval_const 0) as [h [Hh [Ec Ev]]]. exists h, Hh. split; [|rewrite Ev; apply alg_zero].
     intros n. rewrite Ec. transitivity (0 : E); [|symmetry; exact (hom_zero (f := comp) n)].
     unfold mono. destruct (idx_eq_dec _ _); reflexivity.
   - destruct (comp_eval_mono a (c a)) as [h1 [H1 [Ec1 Ev1]]].
@@ -714,7 +723,7 @@ Local Abbreviation G := (germ (J := nat) (E := E)).
 Lemma half_radius_nonneg (g : G) : (0 <= germ_radius g / 2)%Q.
 Proof. pose proof (germ_radius_pos g). apply Qle_shift_div_l; lra. Qed.
 
-Lemma eval_series (g : G) (t : K) Hx :
+Lemma germ_eval_series (g : G) (t : K) Hx :
   vconverges_to (vps_sum (fun n => (![n] *: germ_coeffs g n)%V) t) (germ_eval g (time_point t) Hx).
 Proof.
   intros eps He. destruct (germ_partial_converges g _ Hx eps He) as [N0 HN]. exists N0. intros N HNN.
@@ -722,7 +731,7 @@ Proof.
   rewrite <- germ_partial_tterm. apply HN, HNN.
 Qed.
 
-Theorem germ_eval_derivative_on (f f' : G) (F F' : K -> E) :
+Theorem germ_eval_derivative (f f' : G) (F F' : K -> E) :
   (forall n, germ_coeffs f' n == germ_coeffs f (S n)) -> (germ_radius f' <= germ_radius f)%Q ->
   (forall t Hx, `|t| <= inject_Q (germ_radius f' / 2) -> F t == germ_eval f (time_point t) Hx) ->
   (forall t Hx, `|t| <= inject_Q (germ_radius f' / 2) -> F' t == germ_eval f' (time_point t) Hx) ->
@@ -759,10 +768,10 @@ Proof.
     apply mul_le_compat_pos; [apply inject_Q_nonneg, qpow_nonneg, Qinv_le_0_compat; lra|exact C].
   - intros x Ix. exact Ix.
   - intros x Ix. pose proof (in_half_radius_time f x (Hsr x Ix)) as Hx.
-    intros eps He. destruct (eval_series f x Hx eps He) as [N0 HN]. exists N0. intros N HNN.
+    intros eps He. destruct (germ_eval_series f x Hx eps He) as [N0 HN]. exists N0. intros N HNN.
     rewrite (HF x Hx Ix). apply HN, HNN.
   - intros x Ix. pose proof (in_half_radius_time f' x Ix) as Hx.
-    intros eps He. destruct (eval_series f' x Hx eps He) as [N0 HN]. exists N0. intros N HNN.
+    intros eps He. destruct (germ_eval_series f' x Hx eps He) as [N0 HN]. exists N0. intros N HNN.
     rewrite (HF' x Hx Ix). unfold vps_sum in *.
     rewrite (vsum_ext _ (fun n => act_pow x n (vscale ![n] (germ_coeffs f' n)))); [apply HN, HNN|].
     intros n _. unfold vps_deriv. apply act_pow_proper.
@@ -771,33 +780,3 @@ Proof.
     rewrite ntimes_spec, mul1. rewrite <- NI. ring.
 Defined.
 End EvalDerivative.
-
-Section RealEvalDerivative.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
-Local Abbreviation G := (germ (J := nat) (E := E)).
-
-Definition time_eval (g : G) (t : R) : E :=
-  germ_eval g (time_point (K := R) (sym_proj (inject_Q (germ_radius g / 2)) t))
-    (in_half_radius_time (K := R) g _ (sym_proj_abs _ (inject_Q_nonneg _ (half_radius_nonneg g)) t)).
-
-Lemma time_eval_id (g : G) t (Ht : abs t <= inject_Q (germ_radius g / 2)) Hx :
-  time_eval g t == germ_eval g (time_point (K := R) t) Hx.
-Proof. unfold time_eval. apply germ_eval_time_proper, sym_proj_id, abs_interval, Ht. Qed.
-
-Theorem germ_eval_derivative (f f' : G) :
-  (forall n, germ_coeffs f' n == germ_coeffs f (S n)) -> (germ_radius f' <= germ_radius f)%Q ->
-  is_derivative (time_eval f) (time_eval f')
-    (- inject_Q (germ_radius f' / 2)) (inject_Q (germ_radius f' / 2)).
-Proof.
-  intros Hd Hr.
-  assert (Hsr : forall t, abs t <= inject_Q (germ_radius f' / 2) -> abs t <= inject_Q (germ_radius f / 2)).
-  { intros t Ht. apply (le_trans _ _ _ Ht). apply archimedean.Qle. unfold Qdiv. apply Qmult_le_compat_r; [exact Hr|discriminate]. }
-  refine (is_derivative_on_mono _ _ _ _ _ (germ_eval_derivative_on (K := R) f f' (time_eval f) (time_eval f') Hd Hr _ _)).
-  - intros t It. apply abs_between; apply It.
-  - intros t Hx Ht. apply (time_eval_id f t (Hsr t Ht)).
-  - intros t Hx Ht. apply (time_eval_id f' t Ht).
-Defined.
-End RealEvalDerivative.

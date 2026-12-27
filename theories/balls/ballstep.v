@@ -4,8 +4,8 @@
    Definitions:
      weight_exp w y == k such that 2^k is about the largest norm of the y_i, and at
          least 1; the weight of the step from y is 2^k
-     radius w k p y == an upper bound of the rate 4 M / 2^k (Rb in polystep.v)
-     trunc N k r s == a bound of the truncation error of a step of size 2^-s and order N
+     radius w k p y == an upper bound of the rate 4 M / 2^k (rate_bound in polystep.v)
+     trunc_error N k r s == a bound of the truncation error of a step of size 2^-s and order N
      step p Fis N s y == the step of size 2^-s and order N from the balls y, if the step
          size is valid; Fis are the derivative polynomials, divided by k!
      run p Fis l y == the steps with the orders and exponents (N, s) in l
@@ -48,7 +48,7 @@ Definition radius {d} (k : nat) (p : (@mpoly Bt (S d))^(S d)) (y : Bt^(S d)) : Q
   (4 * sup w (poly_M_with (bt_norm w) (bpow2 k) p y) * Qmake 1 (two_pow k))%Q.
 
 (* the truncation error 2 rho (4 M h / rho)^(N+1) for rho = 2^k, r = 4 M / rho and h = 2^-s *)
-Definition trunc N k r s : Q := qpow 2 k * (2 * qpow (r * Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (S N)).
+Definition trunc_error N k r s : Q := qpow 2 k * (2 * qpow (r * Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (S N)).
 
 (* the step of size h = 2^-s for r = 4 M / rho: it fails unless h <= rho / (16 M), i.e.
    q = r h <= 1/4; otherwise the i-th component is the value of the Taylor polynomial at
@@ -67,7 +67,7 @@ Definition step_at {d} (r tr : Q) (Fis : (list (@mpoly Bt (S d)))^(S d))
 Definition step {d} (p : (@mpoly Bt (S d))^(S d)) Fis N s (y : Bt^(S d)) : option (Bt^(S d)) :=
   let k := weight_exp y in           (* rho = 2^k *)
   let r := radius k p y in           (* r = 4 M / rho *)
-  step_at r (trunc N k r s) Fis N s y.
+  step_at r (trunc_error N k r s) Fis N s y.
 
 Lemma step_exp_range {d} p Fis N s (y y' : Bt^(S d)) : step p Fis N s y = Some y' -> (0 <= s <= w)%Z.
 Proof.
@@ -211,14 +211,14 @@ Lemma step_sound d (p : (@mpoly E (S d))^(S d)) pb Fb Nmax N s (y : E^(S d)) yb 
   abs h <= max_step d p y (qpow 2 k) /\
   forall i, (i < S d)%nat -> I ((sol d p y (qpow 2 k) h) \_ i + y\_i) (tuple_nth i yb' (bt_zero w)).
 Proof.
-  intros Hp HF HN Hy Hs h k. unfold step, step_at, trunc in Hs. fold k in Hs.
+  intros Hp HF HN Hy Hs h k. unfold step, step_at, trunc_error in Hs. fold k in Hs.
   set (q := (radius w k pb yb * Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q) in Hs.
   destruct (Qle_bool q (Qmake 1 4) && Z.leb 0 s && Z.leb s w)%bool eqn:C; [|discriminate].
   apply andb_prop in C as [C Cw]. apply andb_prop in C as [Cq Cs].
   apply Qle_bool_imp_le in Cq. apply Z.leb_le in Cs, Cw.
   destruct (seq_to_tuple _ _) as [t Ht] in Hs. injection Hs as <-.
-  assert (UM : Mw d p y (qpow 2 k) <= inject_Q (sup w (poly_M_with (bt_norm w) (bpow2 w k) pb yb)))
-    by (rewrite (Mw_poly_M_with d p y (qpow 2 k)); apply upb_sup; apply poly_M_upb; auto).
+  assert (UM : rhs_bound d p y (qpow 2 k) <= inject_Q (sup w (poly_M_with (bt_norm w) (bpow2 w k) pb yb)))
+    by (rewrite (rhs_bound_poly_M_with d p y (qpow 2 k)); apply upb_sup; apply poly_M_upb; auto).
   set (hq := Qmake 1 (Z.to_pos (Z.shiftl 1 s))) in *.
   assert (Ah : abs h == inject_Q hq) by (unfold h; rewrite abs_inject_Q; reflexivity).
   set (rk := Qmake 1 (two_pow k)).
@@ -230,9 +230,9 @@ Proof.
   set (sp := sup w (poly_M_with (bt_norm w) (bpow2 w k) pb yb)) in *.
   assert (Er : inject_Q q == inject_Q 4 * inject_Q sp * inject_Q rk * inject_Q hq).
   { unfold q, radius. rewrite <- !Qmult. reflexivity. }
-  assert (Hq : abs h * Rb d p y (qpow 2 k) <= inject_Q q).
-  { rewrite Ah, Er. unfold Rb. rewrite Erk.
-    setoid_replace (inject_Q hq * (inject_Q 4 * Mw d p y (qpow 2 k) * inject_Q rk)) with ((inject_Q hq * inject_Q 4 * inject_Q rk) * Mw d p y (qpow 2 k)) by ring.
+  assert (Hq : abs h * rate_bound d p y (qpow 2 k) <= inject_Q q).
+  { rewrite Ah, Er. unfold rate_bound. rewrite Erk.
+    setoid_replace (inject_Q hq * (inject_Q 4 * rhs_bound d p y (qpow 2 k) * inject_Q rk)) with ((inject_Q hq * inject_Q 4 * inject_Q rk) * rhs_bound d p y (qpow 2 k)) by ring.
     setoid_replace (inject_Q 4 * inject_Q sp * inject_Q rk * inject_Q hq) with
       ((inject_Q hq * inject_Q 4 * inject_Q rk) * inject_Q sp) by ring.
     apply mul_le_compat_pos; auto. rewrite <- !Qmult. apply inject_Q_nonneg.
@@ -242,9 +242,9 @@ Proof.
   { rewrite <- Q1, <- Qplus, <- Qmult. apply Qle. apply (Qle_trans _ (2 * Qmake 1 4)); [|unfold QArith_base.Qle; simpl; lia].
     apply Qmult_le_l; auto. reflexivity. }
   assert (Hh : abs h <= max_step d p y (qpow 2 k)).
-  { pose proof (rad_spec d p y (qpow 2 k)) as Es. pose proof (rad_nonneg d p y (qpow 2 k)) as R0.
-    assert (E' : abs h == inject_Q 4 * (abs h * Rb d p y (qpow 2 k)) * max_step d p y (qpow 2 k)).
-    { setoid_replace (inject_Q 4 * (abs h * Rb d p y (qpow 2 k)) * max_step d p y (qpow 2 k)) with (abs h * (inject_Q 4 * Rb d p y (qpow 2 k) * max_step d p y (qpow 2 k))) by ring.
+  { pose proof (max_step_spec d p y (qpow 2 k)) as Es. pose proof (max_step_nonneg d p y (qpow 2 k)) as R0.
+    assert (E' : abs h == inject_Q 4 * (abs h * rate_bound d p y (qpow 2 k)) * max_step d p y (qpow 2 k)).
+    { setoid_replace (inject_Q 4 * (abs h * rate_bound d p y (qpow 2 k)) * max_step d p y (qpow 2 k)) with (abs h * (inject_Q 4 * rate_bound d p y (qpow 2 k) * max_step d p y (qpow 2 k))) by ring.
       rewrite Es. ring. }
     rewrite E' at 1.
     apply (le_trans _ (inject_Q 4 * inject_Q (Qmake 1 4) * max_step d p y (qpow 2 k))).
@@ -286,8 +286,8 @@ Proof.
     unfold radius, sup. apply Qmult_le_0_compat; [apply Qmult_le_0_compat|]; unfold QArith_base.Qle; simpl; try lia. }
   apply (inbE_widen w TV _ _ _ w0 E1).
   2:{ pose proof (ulps_spec err) as U. pose proof (Qle_trans _ _ _ Q0' U) as V. unfold QArith_base.Qle in V. cbn [Qnum Qden] in V. lia. }
-  pose proof (taylor_error_on d p y i (qpow 2 k) Hi (Time := A) (sol d p y (qpow 2 k)) (sol_ball d p y (qpow 2 k))
-                (fun k c => vscale ![k] c) (fun k c => reflexivity _) h (le_trans _ _ _ Hh (rad_tmax d p y (qpow 2 k))) N (inject_Q q) Hq Hq2) as T.
+  pose proof (taylor_error d p y i (qpow 2 k) Hi (Time := A) (sol d p y (qpow 2 k)) (sol_germ d p y (qpow 2 k))
+                (fun k c => vscale ![k] c) (fun k c => reflexivity _) h (le_trans _ _ _ Hh (max_step_le_tmax d p y (qpow 2 k))) N (inject_Q q) Hq Hq2) as T.
   assert (Ex : vsub ((sol d p y (qpow 2 k) h) \_ i + y\_i) TV ==
                vsub (vadd (y\_i) (tuple_nth i (sol d p y (qpow 2 k) h) vzero)) TV).
   { apply vsub_proper; [|reflexivity]. rewrite alg_add, vaddC.
@@ -341,12 +341,12 @@ Lemma run_exact n : (n <= length l)%nat ->
   exists b, run wc pc Fc (firstn n l) yb = Some b /\ trel (inbE wc) (yr n) b.
 Proof.
   induction n as [|n IH]; intros L; [split; [intros k K; lia|exists yb; split; [reflexivity|exact Hy]]|].
-  destruct (IH ltac:(lia)) as [V [b [Rb Ib]]].
+  destruct (IH ltac:(lia)) as [V [b [rate_bound Ib]]].
   pose proof (firstn_S l (O, 0%Z) n ltac:(lia)) as El.
   assert (R1 : run wc pc Fc (firstn (S n) l) yb <> None).
   { intros R0. apply Hrun. rewrite <- (firstn_skipn (S n) l), run_app, R0. reflexivity. }
-  rewrite El, run_app, Rb in R1. rewrite El, run_app, Rb.
-  assert (W : run_weight wc pc Fc l yb n = weight_exp wc b) by (unfold run_weight; rewrite Rb; reflexivity).
+  rewrite El, run_app, rate_bound in R1. rewrite El, run_app, rate_bound.
+  assert (W : run_weight wc pc Fc l yb n = weight_exp wc b) by (unfold run_weight; rewrite rate_bound; reflexivity).
   assert (HN : (fst (nth n l (O, 0%Z)) <= Nmax)%nat) by (apply (proj1 (Forall_forall _ _) Hl), nth_In; lia).
   assert (Es : nth n (map snd l) 0%Z = snd (nth n l (O, 0%Z))) by exact (map_nth snd l (O, 0%Z) n).
   destruct (nth n l (O, 0%Z)) as [N s]. cbn [run fst snd] in *.
@@ -367,8 +367,8 @@ Proof.
     destruct l' as [|[N s] l' _] using rev_ind; [symmetry in Es; apply app_eq_nil in Es as [_ Es]; discriminate|].
     rewrite map_app in Es. apply app_inj_tail in Es as [Es Es']. cbn [snd] in Es'.
     apply Forall_app in O as [O HN]. inversion HN as [|? ? HN' _]. cbn [fst] in HN'.
-    rewrite run_app in Hr. destruct (run w pb Fb l' yw) as [b|] eqn:Rb; [|discriminate].
-    specialize (IH ltac:(lia) l' b O Es Rb). cbn [run] in Hr.
+    rewrite run_app in Hr. destruct (run w pb Fb l' yw) as [b|] eqn:rate_bound; [|discriminate].
+    specialize (IH ltac:(lia) l' b O Es rate_bound). cbn [run] in Hr.
     destruct (step w pb Fb N s b) as [b'|] eqn:E1; [|discriminate]. injection Hr as <-.
     destruct (step_sound w Hw d p pb Fb Nmax N s (yr n) b b' (proj1 He) (proj2 He) HN' IH E1) as [G1 Ib].
     destruct (proj1 (run_exact (S n) L) n (le_n _)) as [Hp G2].
@@ -377,6 +377,6 @@ Proof.
       by (rewrite abs_pos by (apply inject_Q_nonneg, Qlt_le_weak, Hp); exact G2).
     apply local_solution_encl. intros i Hi. refine (inbE_proper w _ _ _ _ (Ib i Hi)).
     apply ring_eq_plus_eq; [|reflexivity].
-    apply (tuple_nth_proper i _ _ (sol_weight d p (yr n) _ _ _ G1 G2') 0 0 (reflexivity _)).
+    apply (tuple_nth_proper i _ _ (sol_radius_indep d p (yr n) _ _ _ G1 G2') 0 0 (reflexivity _)).
 Qed.
 End Run.

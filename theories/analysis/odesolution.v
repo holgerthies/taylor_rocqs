@@ -1,5 +1,5 @@
 (*
-   Solutions of ODEs: definition, gluing and uniqueness
+   Solutions of ODEs: definition and gluing
 
    Definitions:
      ode_solution_on D F y == y solves y' = F(y) on D
@@ -8,8 +8,6 @@
          and [t0, t1]
      poly_field p == the vector field on E^d given by the polynomials p
      glue y1 y2 a b c == y1 on [a, b] and y2 on [b, c]
-     box_lipschitz F B L == F is bounded by L and Lipschitz with constant L on the ball
-         |x| <= B
 
    Main results:
      deriv_cont_start, deriv_cont_end : a derivative is continuous at the ends of the
@@ -18,10 +16,10 @@
          [a, c]
      ode_glue_steps : solutions on [t_k, t_(k+1)] for k < n that agree at the common
          points give a solution on [t_0, t_n]
-     solution_bound : a solution on [a, b] is bounded
-     ode_unique, ode_unique_back : if F is Lipschitz on every ball, solutions that agree
-         at a (or at b) are equal on [a, b]
-     solution_unique, solution_unique_back : the same for polynomial vector fields
+     mean_value_ineq : |f(y) - f(x)| <= C (y - x) if |f'| <= C on [x, y]
+     differentiable_bounded : a differentiable function on [a, b] is bounded
+     gronwall_zero : if |u'(t)| <= L |u(t)| whenever |u(t)| <= r, and u is zero at one point
+         of [a, b], then u is zero on [a, b]
 *)
 From Stdlib Require Import Classes.CRelationClasses QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -56,7 +54,7 @@ Lemma ivp_solution_change {E} `{NormedSpace (CR := CR) E} (F G : E -> E) t0 y0 y
   (forall x, F x == G x) -> y0 == y0' -> t1' <= t1 -> ivp_solution F t0 y0 t1 y -> ivp_solution G t0 y0' t1' y.
 Proof.
   intros FG Y0 T [I D]. split; [rewrite I; exact Y0|].
-  apply (is_derivative_ext y (fun t => F (y t))); [reflexivity|intros; apply FG|].
+  apply (is_derivative_ext y (fun t => F (y t))); [intros; reflexivity|intros; apply FG|].
   apply (is_derivative_restrict _ _ t0 t1); auto. apply le_refl.
 Qed.
 
@@ -72,7 +70,7 @@ Proof.
   apply (pmeval_proper2 (R := A) d (tuple_nth i p 0) (tuple_nth i p 0)); [reflexivity|exact Exy].
 Qed.
 
-Lemma poly_solution_on {K E} `{NormedAlgebra (CR := CR) K} `{NormedAlgebra (CR := CR) E} `{!NormedModule K E}
+Lemma ode_solution_on_components {K E} `{NormedAlgebra (CR := CR) K} `{NormedAlgebra (CR := CR) E} `{!NormedModule K E}
   {d} (p : (@mpoly E (S d))^(S d)) (D : K -> Prop) y :
   iffT (ode_solution_on D (poly_field p) y)
     (forall i, (i <= d)%nat -> is_derivative_on D (fun t => (y t)\_i) (fun t => (p\_i).[y t])).
@@ -88,10 +86,10 @@ Proof.
     + rewrite (tuple_nth_default (poly_field p (y t)) i vzero 0), poly_field_nth by lia. reflexivity.
 Defined.
 
-Lemma poly_solution {E} `{NormedAlgebra (CR := CR) E} {d} (p : (@mpoly E (S d))^(S d)) a b y :
+Lemma ode_solution_components {E} `{NormedAlgebra (CR := CR) E} {d} (p : (@mpoly E (S d))^(S d)) a b y :
   iffT (ode_solution (poly_field p) a b y)
     (forall i, (i <= d)%nat -> is_derivative (fun t => (y t)\_i) (fun t => (p\_i).[y t]) a b).
-Proof. exact (poly_solution_on (NormedModule0 := scalar_module) p (in_interval a b) y). Defined.
+Proof. exact (ode_solution_on_components (NormedModule0 := scalar_module) p (in_interval a b) y). Defined.
 End ODESolution.
 
 (** * Gluing solutions *)
@@ -105,9 +103,6 @@ Local Open Scope algebra_scope.
 
 Lemma abs_le_sub u v : u <= v -> abs (v - u) == v - u.
 Proof. intros. apply abs_pos. apply sub_nonneg. auto. Qed.
-
-Lemma abs_sym u v : abs (u - v) == abs (v - u).
-Proof. setoid_replace (u - v) with (- (v - u)) by ring. apply abs_opp. Qed.
 
 Lemma le_div D c s k : Qlt 0 k -> inject_Q k <= s -> D * s <= c * s -> D <= c.
 Proof.
@@ -135,7 +130,7 @@ Proof. intros L. apply (le_plus_compat _ _ u) in L. setoid_replace (0 + u) with 
 Section General.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-Lemma deriv_swap f f' a b e d (D : deriv_bound f f' a b e d) x y :
+Lemma deriv_diff_bound f f' a b e d (D : deriv_bound f f' a b e d) x y :
   in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q d ->
   `|f' y - f' x| * abs (y - x) <= (inject_Q e + inject_Q e) * abs (y - x).
 Proof.
@@ -146,12 +141,12 @@ Proof.
   apply le_le_plus_le; [rewrite norm_vsub_sym; apply (deriv_bound_swap f f' a b e d); auto|apply D'; auto].
 Qed.
 
-Lemma swap_div f f' a b e d (D : deriv_bound f f' a b e d) k u w : Qlt 0 k ->
+Lemma deriv_diff_le f f' a b e d (D : deriv_bound f f' a b e d) k u w : Qlt 0 k ->
   in_interval a b u -> in_interval a b w -> inject_Q k <= abs (u - w) ->
   abs (u - w) <= inject_Q d -> `|f' u - f' w| <= inject_Q (e + e).
 Proof.
   intros K Hu Hw Lk Ld. rewrite archimedean.Qplus.
-  apply (le_div _ _ (abs (u - w)) k); auto. apply (deriv_swap f f' a b e d D); auto.
+  apply (le_div _ _ (abs (u - w)) k); auto. apply (deriv_diff_bound f f' a b e d D); auto.
 Qed.
 
 Lemma deriv_cont_end f f' a b (D : is_derivative f f' a b) h e : Qlt 0 h -> Qlt 0 e -> inject_Q h <= b - a ->
@@ -178,8 +173,8 @@ Proof.
   assert (Exw : abs (x - w) == inject_Q h' - (b - x)).
   { unfold w. setoid_replace (x - (b - inject_Q h')) with (inject_Q h' - (b - x)) by ring. apply abs_pos.
     apply sub_nonneg. apply (le_trans _ _ _ Xb). apply archimedean.Qle. lra. }
-  pose proof (swap_div f f' a b e' d Dd h' b w P0 B W ltac:(rewrite Ebw; apply le_refl) ltac:(rewrite Ebw; auto)) as S1.
-  pose proof (swap_div f f' a b e' d Dd (h' * Qmake 1 2) x w ltac:(lra) (conj X0 X1) W) as S2.
+  pose proof (deriv_diff_le f f' a b e' d Dd h' b w P0 B W ltac:(rewrite Ebw; apply le_refl) ltac:(rewrite Ebw; auto)) as S1.
+  pose proof (deriv_diff_le f f' a b e' d Dd (h' * Qmake 1 2) x w ltac:(lra) (conj X0 X1) W) as S2.
   assert (Hh2 : inject_Q (h' * Qmake 1 2) <= inject_Q h' - (b - x)).
   { apply sub_le. setoid_replace (inject_Q h' - (b - x) - inject_Q (h' * Qmake 1 2))
       with (inject_Q (h' * Qmake 1 2) - (b - x)) by (rewrite (iq_eq h' (h' * Qmake 1 2 + h' * Qmake 1 2)) at 1 by ring;
@@ -213,12 +208,12 @@ Proof.
     - setoid_replace (b - (a + inject_Q h')) with (b - a - inject_Q h') by ring. apply sub_nonneg. auto. }
   assert (Aa : in_interval a b a) by (split; [apply le_refl|apply sub_le, (le_trans _ _ _ I0 Lh)]).
   assert (Eaw : abs (a - w) == inject_Q h').
-  { rewrite abs_sym. unfold w. setoid_replace (a + inject_Q h' - a) with (inject_Q h') by ring. apply abs_pos. auto. }
+  { rewrite abs_minus_sym. unfold w. setoid_replace (a + inject_Q h' - a) with (inject_Q h') by ring. apply abs_pos. auto. }
   assert (Exw : abs (x - w) == inject_Q h' - (x - a)).
-  { rewrite abs_sym. unfold w. setoid_replace (a + inject_Q h' - x) with (inject_Q h' - (x - a)) by ring. apply abs_pos.
+  { rewrite abs_minus_sym. unfold w. setoid_replace (a + inject_Q h' - x) with (inject_Q h' - (x - a)) by ring. apply abs_pos.
     apply sub_nonneg. apply (le_trans _ _ _ Xa). apply archimedean.Qle. lra. }
-  pose proof (swap_div f f' a b e' d Dd h' a w P0 Aa W ltac:(rewrite Eaw; apply le_refl) ltac:(rewrite Eaw; auto)) as S1.
-  pose proof (swap_div f f' a b e' d Dd (h' * Qmake 1 2) x w ltac:(lra) (conj X0 X1) W) as S2.
+  pose proof (deriv_diff_le f f' a b e' d Dd h' a w P0 Aa W ltac:(rewrite Eaw; apply le_refl) ltac:(rewrite Eaw; auto)) as S1.
+  pose proof (deriv_diff_le f f' a b e' d Dd (h' * Qmake 1 2) x w ltac:(lra) (conj X0 X1) W) as S2.
   assert (Hh2 : inject_Q (h' * Qmake 1 2) <= inject_Q h' - (x - a)).
   { apply sub_le. setoid_replace (inject_Q h' - (x - a) - inject_Q (h' * Qmake 1 2))
       with (inject_Q (h' * Qmake 1 2) - (x - a)) by (rewrite (iq_eq h' (h' * Qmake 1 2 + h' * Qmake 1 2)) at 1 by ring;
@@ -301,10 +296,10 @@ Proof.
   -
     rewrite Sp, (glue_split (f x) (f y) (f b)), Ee.
     assert (Bx : abs (b - x) <= abs (y - x)).
-    { rewrite (abs_sym b x), (abs_sym y x), !abs_le_sub; auto; [|apply (le_trans _ _ _ Yb Xb)].
+    { rewrite (abs_minus_sym b x), (abs_minus_sym y x), !abs_le_sub; auto; [|apply (le_trans _ _ _ Yb Xb)].
       apply sub_le. setoid_replace (x - y - (x - b)) with (b - y) by ring. apply sub_nonneg. auto. }
     assert (By : abs (y - b) <= abs (y - x)).
-    { rewrite (abs_sym y b), (abs_sym y x), !abs_le_sub; auto; [|apply (le_trans _ _ _ Yb Xb)].
+    { rewrite (abs_minus_sym y b), (abs_minus_sym y x), !abs_le_sub; auto; [|apply (le_trans _ _ _ Yb Xb)].
       apply le_plus_compat. auto. }
     apply glue_bound; auto.
     + apply (le_trans _ _ _ (Sr x b (conj Xb X1) (conj (le_refl _) (le_trans _ _ _ Xb X1))
@@ -314,7 +309,7 @@ Proof.
                                 (le_trans _ _ _ By R1))).
       apply mul_le_compat_pos; auto.
     + rewrite norm_vsub_sym. apply Cr; auto; [split; auto|]. rewrite <- (abs_le_sub b x Xb).
-      rewrite <- abs_sym. apply (le_trans _ _ _ Bx R4).
+      rewrite <- abs_minus_sym. apply (le_trans _ _ _ Bx R4).
   - apply (le_trans _ _ _ (Sr x y (conj Xb X1) (conj Yb Y1) R2)). exact Sc.
 Qed.
 
@@ -380,9 +375,9 @@ Proof.
       unfold in_interval. rewrite C2. setoid_replace (b + (t - b)) with t by ring. split; auto. }
     rewrite A1, A2. apply vsub_vadd_l. }
   assert (Dl : ode_solution F a b (glue y1 y2 a b c)).
-  { refine (is_derivative_ext_on _ _ _ _ _ _ _ _ D1); intros t T; [symmetry; apply GL, T|apply F_proper; symmetry; apply GL, T]. }
+  { refine (is_derivative_ext _ _ _ _ _ _ _ _ D1); intros t T; [symmetry; apply GL, T|apply F_proper; symmetry; apply GL, T]. }
   assert (Dr : ode_solution F b c (glue y1 y2 a b c)).
-  { refine (is_derivative_ext_on _ _ _ _ _ _ _ _ D2); intros t T; [symmetry; apply GR, T|apply F_proper; symmetry; apply GR, T]. }
+  { refine (is_derivative_ext _ _ _ _ _ _ _ _ D2); intros t T; [symmetry; apply GR, T|apply F_proper; symmetry; apply GR, T]. }
   split; [|split; auto].
   apply (deriv_glue _ _ a b c Dl Dr).
   - intros e He. apply (deriv_cont_end _ _ _ _ Dl hl); auto.
@@ -416,76 +411,7 @@ Qed.
 End General.
 End Glue.
 
-(** * Uniqueness *)
-(* On a subinterval of length h with L h <= 1/2 the difference of two solutions that
-   agree at its start is at most D 2^-n for every n, hence 0; finitely many such
-   subintervals cover [a, b]. *)
-
-Section Lipschitz.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Add Ring KRing: (ComRingTheory (A := R)).
-Local Open Scope algebra_scope.
-
-Context {E : Type} `{NormedAlgebra (CR := CR) E}.
-
-Definition comp_close {n} (B : Q) (x y : E^n) (e : R) := forall k, (k < n)%nat ->
-  `|x\_k| <= inject_Q B /\ `|y\_k| <= inject_Q B /\
-  `|x\_k - y\_k| <= e.
-
-Lemma poly_lip n (h : @mpoly E n) (B : Q) : (0 <= B)%Q ->
-  { L : Q | (0 <= L)%Q /\ forall x y e, 0 <= e -> comp_close B x y e ->
-      `|h.[x]| <= inject_Q L /\ `|h.[x] - h.[y]| <= inject_Q L * e }.
-Proof.
-  intros HB. revert h. induction n; intros h.
-  - exists (qupper (`|h|)). split; [apply nat_Q_nonneg|]. intros x y e He _. simpl. split.
-    + apply qupper_spec.
-    + rewrite vsub_diag, norm_vzero. apply mul_pos_pos; [apply inject_Q_nonneg, nat_Q_nonneg|auto].
-  - induction h as [|h0 h IHh].
-    + exists 0%Q. split; [apply Qle_refl|]. intros x y e He _.
-      change (nil : @mpoly E (S n)) with (0 : @mpoly E (S n)). rewrite !zero_poly_eval, vsub_diag, norm_vzero, alg_zero, norm_vzero, Q0.
-      split; [apply le_refl|]. setoid_replace (0 * e : R) with (0 : R) by ring. apply le_refl.
-    + destruct (IHn h0) as [L0 [L0p HL0]]. destruct IHh as [L1 [L1p HL1]].
-      exists (L0 + B * L1 + L1)%Q. split; [nra|]. intros x y e He C.
-      destruct (destruct_tuple_cons x) as [x0 [xs Ex]]. destruct (destruct_tuple_cons y) as [y0 [ys Ey]].
-      assert (C' : comp_close B xs ys e).
-      { intros k K. specialize (C (S k) ltac:(lia)). subst x y. rewrite !tuple_nth_cons_tl in C. exact C. }
-      assert (C0 : `|x0| <= inject_Q B /\ `|y0| <= inject_Q B /\ `|vsub x0 y0| <= e).
-      { specialize (C 0%nat ltac:(lia)). subst x y. rewrite !tuple_nth_cons_hd in C. exact C. }
-      destruct C0 as [X0 [Y0 E0]].
-      destruct (HL0 xs ys e He C') as [B0 D0]. destruct (HL1 x y e He C) as [B1 D1].
-      destruct (HL1 y y e He) as [B1y _].
-      { intros k K. destruct (C k K) as [_ [Yk _]]. repeat split; auto.
-        rewrite vsub_diag, norm_vzero. exact He. }
-      subst x y. rewrite !eval_tuple_cons. rewrite !archimedean.Qplus, !archimedean.Qmult.
-      assert (PB : 0 <= inject_Q B) by (apply inject_Q_nonneg; auto).
-      assert (P1 : 0 <= inject_Q L1) by (apply inject_Q_nonneg; auto).
-      assert (P0 : 0 <= inject_Q L0) by (apply inject_Q_nonneg; auto).
-      split.
-      * rewrite alg_add. apply (le_trans _ _ _ (norm_triangle _ _)). apply (le_trans _ (`|eval_tuple h0 xs| + `|x0| * `|eval_tuple (h : mpoly (S n)) (tuple_cons x0 xs)|)).
-        { apply le_le_plus_le; [apply le_refl|apply norm_mul]. }
-        setoid_replace (inject_Q L0 + inject_Q B * inject_Q L1 + inject_Q L1)
-          with (inject_Q L0 + (inject_Q B * inject_Q L1 + inject_Q L1)) by ring.
-        apply le_le_plus_le; auto.
-        setoid_replace (inject_Q B * inject_Q L1 + inject_Q L1) with (inject_Q B * inject_Q L1 + inject_Q L1 * 1) by ring.
-        apply (le_trans _ (inject_Q B * inject_Q L1 + 0)); [|apply le_le_plus_le; [apply le_refl|apply mul_pos_pos; auto; apply le_0_1]].
-        rewrite add0. apply mul_le_le_compat_pos; auto; apply norm_nonneg.
-      * set (a0 := eval_tuple h0 xs) in *. set (b0 := eval_tuple h0 ys) in *.
-        set (a1 := eval_tuple _ (tuple_cons x0 xs)) in *. set (b1 := eval_tuple _ (tuple_cons y0 ys)) in *.
-        assert (Eq : vsub (a0 + x0 * a1) (b0 + y0 * b1) == vadd (vsub a0 b0) (vadd (x0 * vsub a1 b1) (vsub x0 y0 * b1))).
-        { rewrite !alg_add, vsub_vadd, (vsub_split (x0 * a1) (x0 * b1) (y0 * b1)), mul_vsub_r, (mulC (vsub x0 y0)), mul_vsub_r, !(mulC b1).
-          reflexivity. }
-        rewrite Eq.
-        setoid_replace ((inject_Q L0 + inject_Q B * inject_Q L1 + inject_Q L1) * e)
-          with (inject_Q L0 * e + (inject_Q B * (inject_Q L1 * e) + e * inject_Q L1)) by ring.
-        apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le; auto.
-        apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le.
-        -- apply (le_trans _ _ _ (norm_mul _ _)). apply mul_le_le_compat_pos; auto; apply norm_nonneg.
-        -- apply (le_trans _ _ _ (norm_mul _ _)). apply mul_le_le_compat_pos; auto; apply norm_nonneg.
-Qed.
-End Lipschitz.
-
+(** * Mean value inequality *)
 Section MeanValue.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -496,7 +422,7 @@ Local Open Scope algebra_scope.
 Section General.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-Lemma mean_value (f f' : R -> E) a b (D : is_derivative f f' a b) (C x y : R) :
+Lemma mean_value_ineq (f f' : R -> E) a b (D : is_derivative f f' a b) (C x y : R) :
   in_interval a b x -> in_interval a b y -> x <= y ->
   (forall s, in_interval x y s -> `|f' s| <= C) -> `|f y - f x| <= C * (y - x).
 Proof.
@@ -598,7 +524,8 @@ Qed.
 Lemma in_seq0 i n : (i < n)%nat -> In i (seq 0 n).
 Proof. intros. apply in_seq. lia. Qed.
 
-Section Unique.
+(** * Functions determined by a bound on the derivative *)
+Section Vanish.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
@@ -606,29 +533,8 @@ Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 Context {E} `{NormedSpace (CR := CR) E}.
 
-Definition close (B : Q) (x y : E) (e : R) := `|x| <= inject_Q B /\ `|y| <= inject_Q B /\ `|x - y| <= e.
-
-Definition box_lipschitz (F : E -> E) (B L : Q) := (0 <= L)%Q /\
-  forall x y e, 0 <= e -> close B x y e -> `|F x| <= inject_Q L /\ `|F x - F y| <= inject_Q L * e.
-
-Variable F : E -> E.
-Variable F_lip : forall B : Q, (0 <= B)%Q -> { L : Q | box_lipschitz F B L }.
+Section Cover.
 Variables (a b : R).
-
-Local Notation solves w := (ode_solution F a b w).
-
-Definition lip (B : Q) : Q := proj1_sig (F_lip (Qmax 0 B) (Q.le_max_l 0 B)).
-
-Lemma lip_spec B x y e : 0 <= e -> close B x y e ->
-  `|F x| <= inject_Q (lip B) /\ `|F x - F y| <= inject_Q (lip B) * e.
-Proof.
-  intros He [Cx [Cy Cxy]]. unfold lip. destruct (F_lip (Qmax 0 B) (Q.le_max_l 0 B)) as [L [L0 HL]]. cbn [proj1_sig].
-  pose proof (archimedean.Qle _ _ (Q.le_max_r 0 B)) as M.
-  apply HL; [exact He|]. repeat split; auto; eapply le_trans; eauto.
-Qed.
-
-Lemma lip_nonneg B : (0 <= lip B)%Q.
-Proof. unfold lip. destruct (F_lip (Qmax 0 B) (Q.le_max_l 0 B)) as [L [L0 HL]]. exact L0. Qed.
 
 Lemma cover (del : Q) : (0 < del)%Q -> { N : nat | b <= a + inject_Q (qnat N * del) }.
 Proof.
@@ -664,216 +570,141 @@ Proof.
   setoid_replace (qnat 0 * del)%Q with 0%Q by (unfold qnat; simpl; ring). rewrite Q0. ring.
 Qed.
 
-Lemma solution_bound w (Dw : solves w) :
+End Cover.
+
+Lemma differentiable_bounded (w w' : R -> E) a b : is_derivative w w' a b ->
   exists B : Q, (0 <= B)%Q /\ forall t, in_interval a b t -> `|w t| <= inject_Q B.
 Proof.
-  destruct (Dw 1%Q ltac:(reflexivity)) as [del [D0 Dk]]. real_bound Dk.
-  set (B0 := qupper `|w a|).
-  set (Bs := fix Bs j := match j with O => B0 | S j => (Bs j + (lip (Bs j) + 1) * del)%Q end).
-  assert (Bmono : forall j, (Bs j <= Bs (S j))%Q).
-  { intros. simpl. pose proof (lip_nonneg (Bs j)). nra. }
-  assert (Bnn : forall j, (0 <= Bs j)%Q).
-  { induction j; [apply nat_Q_nonneg|]. apply (Qle_trans _ _ _ IHj (Bmono j)). }
-  assert (Claim : forall j t, in_interval a b t -> t <= a + inject_Q (qnat j * del) -> `|w t| <= inject_Q (Bs j)).
-  { induction j; intros t It T.
-    - assert (Ia : in_interval a b a) by (split; [apply le_refl|apply (le_trans _ _ _ (proj1 It) (proj2 It))]).
-      rewrite (deriv_proper _ _ _ _ Dw t a It Ia (start_point del t It T)). apply qupper_spec.
-    - apply (le_cases t (a + inject_Q (qnat j * del))).
-      + intros T'. apply (le_trans _ _ _ (IHj t It T')). apply archimedean.Qle, Bmono.
-      + intros T'. set (s := a + inject_Q (qnat j * del)) in *.
-        assert (Is : in_interval a b s) by (split; [apply step_point; lra|apply (le_trans _ _ _ T' (proj2 It))]).
-        assert (Ws : `|w s| <= inject_Q (Bs j)) by (apply IHj; auto; apply le_refl).
-        assert (TS : 0 <= t - s) by (apply sub_nonneg; auto).
-        assert (TD : t - s <= inject_Q del) by (apply step_next; auto).
-        pose proof (Dk s t Is It ltac:(rewrite (abs_pos _ TS); exact TD)) as M. rewrite (abs_pos _ TS) in M.
-        destruct (lip_spec (Bs j) (w s) (w s) 0 (le_refl _)) as [Pk _].
-        { repeat split; auto. rewrite vsub_diag, norm_vzero. apply le_refl. }
-        rewrite (vadd_vsub (w t) (w s)), (vadd_vsub (vsub (w t) (w s)) (vscale (t - s) (F (w s)))).
-        cbn [Bs]. fold Bs.
-        rewrite archimedean.Qplus, archimedean.Qmult, archimedean.Qplus, Q1.
-        setoid_replace (inject_Q (Bs j) + (inject_Q (lip (Bs j)) + 1) * inject_Q del)
-          with (1 * inject_Q del + inject_Q (lip (Bs j)) * inject_Q del + inject_Q (Bs j)) by ring.
-        apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le; [|exact Ws].
-        apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le.
-        * apply (le_trans _ _ _ M). rewrite Q1. apply mul_le_compat_pos; [apply le_0_1|auto].
-        * rewrite norm_scale, (abs_pos _ TS), (mulC (t - s)).
-          apply mul_le_le_compat_pos; auto; apply norm_nonneg. }
-  destruct (cover del D0) as [N HN]. exists (Bs N). split; auto.
-  intros t It. apply (Claim N); auto. apply (le_trans _ _ _ (proj2 It) HN).
+  intros Dw. destruct (Dw 1%Q ltac:(reflexivity)) as [del [D0 Dk]]. real_bound Dk.
+  destruct (cover a b del D0) as [N HN].
+  set (Bs := fun j => qupper (`|w (a + inject_Q (qnat j * del))| + (`|w' (a + inject_Q (qnat j * del))| + 1) * inject_Q del)).
+  set (B := fold_right Qmax 0%Q (map Bs (seq 0 (S N)))). exists B. split; [apply fold_max_nonneg|].
+  assert (IB : forall j, (j <= N)%nat -> `|w (a + inject_Q (qnat j * del))| + (`|w' (a + inject_Q (qnat j * del))| + 1) * inject_Q del <= inject_Q B).
+  { intros j J. apply (le_trans _ _ _ (qupper_spec _)). apply archimedean.Qle.
+    exact (fold_max_ge Bs (seq 0 (S N)) j (in_seq0 j (S N) ltac:(lia))). }
+  assert (Dp : 0 <= inject_Q del) by (apply inject_Q_nonneg, Qlt_le_weak, D0).
+  assert (Near : forall j t, (j <= N)%nat -> in_interval a b t -> a + inject_Q (qnat j * del) <= t ->
+    t - (a + inject_Q (qnat j * del)) <= inject_Q del -> `|w t| <= inject_Q B).
+  { intros j t J It Hs Ht. pose proof (IB j J) as Bj. cbv beta in Bj. set (s := a + inject_Q (qnat j * del)) in *.
+    apply (le_trans _ (1 * inject_Q del + inject_Q del * `|w' s| + `|w s|));
+      [clear Bj|setoid_replace (1 * inject_Q del + inject_Q del * `|w' s| + `|w s|)
+         with (`|w s| + (`|w' s| + 1) * inject_Q del) by ring; exact Bj].
+    assert (Is : in_interval a b s) by (split; [apply step_point; lra|apply (le_trans _ _ _ Hs (proj2 It))]).
+    assert (TS : 0 <= t - s) by (apply sub_nonneg; auto).
+    pose proof (Dk s t Is It ltac:(rewrite (abs_pos _ TS); exact Ht)) as M. rewrite (abs_pos _ TS), Q1 in M.
+    rewrite (vadd_vsub (w t) (w s)), (vadd_vsub (vsub (w t) (w s)) (vscale (t - s) (w' s))).
+    apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le; [|apply le_refl].
+    apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le.
+    - apply (le_trans _ _ _ M). apply mul_le_compat_pos; [apply le_0_1|exact Ht].
+    - rewrite norm_scale, (abs_pos _ TS). apply mul_le_le_compat_pos; auto; [apply norm_nonneg|apply le_refl]. }
+  intros t It. assert (C : forall j, (j <= N)%nat -> t <= a + inject_Q (qnat j * del) -> `|w t| <= inject_Q B).
+  { induction j; intros J T.
+    - assert (Et : t == a) by (apply (start_point a b del); auto).
+      assert (E0 : a + inject_Q (qnat 0 * del) == t).
+      { rewrite Et. setoid_replace (qnat 0 * del)%Q with 0%Q by (unfold qnat; simpl; ring). rewrite Q0. ring. }
+      apply (Near 0%nat t J It); [rewrite E0; apply le_refl|]. rewrite E0. setoid_replace (t - t) with (0 : R) by ring. exact Dp.
+    - apply (le_cases t (a + inject_Q (qnat j * del))); [intros T'; apply IHj; [lia|exact T']|].
+      intros T'. apply (Near j t); auto; [lia|]. apply step_next. exact T. }
+  apply (C N (Nat.le_refl N)), (le_trans _ _ _ (proj2 It) HN).
 Qed.
 
-Lemma local_unique y z (Dy : solves y) (Dz : solves z) (B h : Q) :
-  (0 <= B)%Q -> (0 <= h)%Q -> (lip B * h <= Qmake 1 2)%Q ->
-  (forall t, in_interval a b t -> `|y t| <= inject_Q B) ->
-  (forall t, in_interval a b t -> `|z t| <= inject_Q B) ->
-  forall s t, in_interval a b s -> in_interval a b t -> s <= t -> t - s <= inject_Q h ->
-  y s == z s -> `|y t - z t| <= 0.
+Lemma gronwall_zero (u u' : R -> E) a b (L r : Q) s : is_derivative u u' a b -> (0 <= L)%Q -> (0 < r)%Q ->
+  (forall t, in_interval a b t -> `|u t| <= inject_Q r -> `|u' t| <= inject_Q L * `|u t|) ->
+  in_interval a b s -> u s == 0%V -> forall t, in_interval a b t -> u t == 0%V.
 Proof.
-  intros HB Hh Lh By Bz s t Is It St Th Es.
-  assert (Iab : forall u, in_interval s t u -> in_interval a b u).
-  { intros u [U1 U2]. split; [apply (le_trans _ _ _ (proj1 Is) U1)|apply (le_trans _ _ _ U2 (proj2 It))]. }
-  assert (Claim : forall n u, in_interval s t u -> `|vsub (y u) (z u)| <= inject_Q (2 * B * qhalf n)).
-  { induction n; intros u Iu.
-    - apply (le_trans _ _ _ (norm_vsub_le _ _)).
-      assert (Eq : (2 * B * qhalf 0 == B + B)%Q) by (simpl; ring).
-      rewrite (iq_eq _ _ Eq), archimedean.Qplus. apply le_le_plus_le; [apply By|apply Bz]; auto.
-    - assert (C0 : (0 <= 2 * B * qhalf n)%Q) by (pose proof (qhalf_nonneg n); apply Qmult_le_0_compat; lra).
-      set (C := inject_Q (lip B) * inject_Q (2 * B * qhalf n)).
-      assert (HC : forall v, in_interval s u v -> `|vsub (F (y v)) (F (z v))| <= C).
-      { intros v [V1 V2]. assert (Iv : in_interval s t v) by (split; auto; apply (le_trans _ _ _ V2 (proj2 Iu))).
-        refine (proj2 (lip_spec B (y v) (z v) _ _ _)); [apply inject_Q_nonneg; auto|].
-        repeat split; [apply By|apply Bz|apply IHn]; auto. }
-      pose proof (mean_value _ _ _ _ (deriv_vsub _ _ _ _ _ Dy Dz) C s u Is (Iab u Iu) (proj1 Iu) HC) as M.
-      cbv beta in M. rewrite Es, vsub_diag, vsub_vzero in M.
-      apply (le_trans _ _ _ M). apply (le_trans _ (C * inject_Q h)).
-      + apply mul_le_compat_pos; [apply mul_pos_pos; apply inject_Q_nonneg; auto; apply lip_nonneg|].
-        apply (le_trans _ (t - s)); auto. apply le_plus_compat. apply Iu.
-      + unfold C. rewrite <- !archimedean.Qmult. apply archimedean.Qle. simpl qhalf.
-        pose proof (lip_nonneg B). pose proof (qhalf_nonneg n).
-        set (l := lip B) in *. set (q := qhalf n) in *. clearbody l q. nra. }
-  apply le_closed. intros eps He.
-  assert (P : (0 < eps / (2 * B + 1))%Q) by (apply Qlt_shift_div_l; lra).
-  destruct (qhalf_small _ P) as [N HN]. specialize (HN N (Nat.le_refl N)).
-  apply (le_trans _ _ _ (Claim N t (conj St (le_refl _)))).
-  rewrite addC, add0. apply archimedean.Qle.
-  assert (Eq : (eps / (2 * B + 1) * (2 * B + 1) == eps)%Q) by (field; lra).
-  set (v := (eps / (2 * B + 1))%Q) in *. clearbody v. pose proof (qhalf_nonneg N). nra.
+  intros Du HL Hr HD. revert s.
+  destruct (Du 1%Q ltac:(reflexivity)) as [del [D0 Dk]]. real_bound Dk.
+  set (h := Qmin (Qmin del r) (1 / (2 * (L + 1)))).
+  assert (h3 : (0 < 1 / (2 * (L + 1)))%Q) by (apply Qlt_shift_div_l; lra).
+  assert (Hh : (0 < h)%Q) by (unfold h; repeat apply Q.min_glb_lt; auto).
+  assert (Hdel : (h <= del)%Q) by (unfold h; apply (Qle_trans _ _ _ (Q.le_min_l _ _)), Q.le_min_l).
+  assert (Hhr : (h <= r)%Q) by (unfold h; apply (Qle_trans _ _ _ (Q.le_min_l _ _)), Q.le_min_r).
+  assert (Lh : (L * h <= Qmake 1 2)%Q).
+  { apply (Qle_trans _ (L * (1 / (2 * (L + 1))))); [|apply half_inv; exact HL].
+    rewrite !(Qmult_comm L). apply Qmult_le_compat_r; [apply Q.le_min_r|exact HL]. }
+  assert (h0 : 0 <= inject_Q h) by (apply inject_Q_nonneg, Qlt_le_weak, Hh).
+  (* one step of length h *)
+  assert (Step : forall s t, in_interval a b s -> in_interval a b t -> abs (t - s) <= inject_Q h -> u s == 0%V -> u t == 0%V).
+  { intros s t Is It Th Us.
+    assert (Us' : u' s == 0%V).
+    { apply norm_zero, le_anti_sym; [|apply norm_nonneg].
+      assert (N0 : `|u s| == 0) by (rewrite Us; apply norm_vzero).
+      apply (le_trans _ _ _ (HD s Is ltac:(rewrite N0; apply inject_Q_nonneg; lra))). rewrite N0.
+      setoid_replace (inject_Q L * 0) with (0 : R) by ring. apply le_refl. }
+    assert (C : forall n v, in_interval a b v -> abs (v - s) <= inject_Q h -> `|u v| <= inject_Q (h * qhalf n)).
+    { induction n; intros v Iv Hv.
+      - pose proof (Dk s v Is Iv (le_trans _ _ _ Hv (archimedean.Qle _ _ Hdel))) as M.
+        rewrite Us, Us', vscale_vzero, !vsub_vzero, Q1 in M.
+        apply (le_trans _ _ _ M). setoid_replace (1 * abs (v - s)) with (abs (v - s)) by ring.
+        rewrite (iq_eq (h * qhalf 0) h) by (simpl; ring). exact Hv.
+      - set (c := inject_Q (h * qhalf n)) in *.
+        assert (c0 : 0 <= c) by (apply inject_Q_nonneg; pose proof (qhalf_nonneg n); apply Qmult_le_0_compat; lra).
+        assert (cr : c <= inject_Q r).
+        { apply archimedean.Qle. pose proof (qhalf_nonneg n). pose proof (qhalf_le n). pose proof (nat_Q_nonneg n).
+          assert (P1 : (0 <= qhalf n * inject_Z (Z.of_nat n))%Q) by (apply Qmult_le_0_compat; assumption).
+          assert (P2 : (0 <= h * (1 - qhalf n))%Q) by (apply Qmult_le_0_compat; lra). lra. }
+        assert (F : inject_Q L * c * inject_Q h <= inject_Q (h * qhalf (S n))).
+        { unfold c. rewrite <- !archimedean.Qmult. apply archimedean.Qle. simpl qhalf. pose proof (qhalf_nonneg n).
+          set (q := qhalf n) in *. clearbody q h.
+          assert (P : (0 <= (h * q) * ((1 # 2) - L * h))%Q) by (apply Qmult_le_0_compat; [apply Qmult_le_0_compat|]; lra). lra. }
+        assert (Lc : 0 <= inject_Q L * c) by (apply mul_pos_pos; [apply inject_Q_nonneg, HL|exact c0]).
+        assert (HC : forall w, in_interval a b w -> abs (w - s) <= inject_Q h -> `|u' w| <= inject_Q L * c).
+        { intros w Iw Hw. specialize (IHn w Iw Hw). apply (le_trans _ _ _ (HD w Iw (le_trans _ _ _ IHn cr))).
+          apply mul_le_compat_pos; [apply inject_Q_nonneg, HL|exact IHn]. }
+        apply (le_cases s v); intros Sv.
+        + assert (Pv : 0 <= v - s) by (apply sub_nonneg, Sv). rewrite (abs_pos _ Pv) in Hv.
+          pose proof (mean_value_ineq u u' a b Du (inject_Q L * c) s v Is Iv Sv) as M. rewrite Us, vsub_vzero in M.
+          apply (le_trans _ _ _ (M ltac:(idtac; intros w [W1 W2]; apply HC;
+            [split; [apply (le_trans _ _ _ (proj1 Is) W1)|apply (le_trans _ _ _ W2 (proj2 Iv))]
+            |rewrite (abs_pos _ (sub_nonneg _ _ W1)); apply (le_trans _ (v - s)); [apply le_plus_compat, W2|exact Hv]]))).
+          apply (le_trans _ (inject_Q L * c * inject_Q h)); [|exact F]. apply mul_le_compat_pos; assumption.
+        + assert (Pv : 0 <= s - v) by (apply sub_nonneg, Sv).
+          assert (Ab : forall w, w <= s -> abs (w - s) == s - w).
+          { intros w Ws. setoid_replace (w - s) with (- (s - w)) by ring. rewrite abs_opp. apply abs_pos, sub_nonneg, Ws. }
+          rewrite (Ab v Sv) in Hv.
+          pose proof (mean_value_ineq u u' a b Du (inject_Q L * c) v s Iv Is Sv) as M. rewrite Us, norm_vsub_sym, vsub_vzero in M.
+          apply (le_trans _ _ _ (M ltac:(idtac; intros w [W1 W2]; apply HC;
+            [split; [apply (le_trans _ _ _ (proj1 Iv) W1)|apply (le_trans _ _ _ W2 (proj2 Is))]
+            |rewrite (Ab w W2); apply (le_trans _ (s - v)); [|exact Hv]; apply le_le_plus_le; [apply le_refl|apply le_opp, W1]]))).
+          apply (le_trans _ (inject_Q L * c * inject_Q h)); [|exact F]. apply mul_le_compat_pos; assumption. }
+    apply norm_zero, le_anti_sym; [|apply norm_nonneg]. apply le_closed. intros eps He.
+    assert (P : (0 < eps / h)%Q) by (apply Qlt_shift_div_l; lra).
+    destruct (qhalf_small _ P) as [N HN]. specialize (HN N (Nat.le_refl N)).
+    apply (le_trans _ _ _ (C N t It Th)). rewrite addC, add0. apply archimedean.Qle.
+    assert (Eq : (h * (eps / h) == eps)%Q) by (field; lra). rewrite <- Eq. apply Qmult_le_l; [exact Hh|exact HN]. }
+  intros s Is Us t It.
+  assert (C : forall j t, in_interval a b t -> abs (t - s) <= inject_Q (qnat j * h) -> u t == 0%V).
+  { induction j; intros v Iv Hv.
+    - apply (Step s v Is Iv); [|exact Us]. apply (le_trans _ _ _ Hv), archimedean.Qle.
+      assert (Z0 : (qnat 0 * h == 0)%Q) by (unfold qnat; simpl; ring). rewrite Z0. apply Qlt_le_weak, Hh.
+    - (* the point at the fraction q = j / (j + 1) of the way from s to v *)
+      set (q := (qnat j / qnat (S j))%Q). pose proof (qnat_nonneg j) as J0.
+      assert (SJ : (qnat (S j) == qnat j + 1)%Q) by apply qnat_S.
+      assert (Eq : (q * qnat (S j) == qnat j)%Q) by (unfold q; field; lra).
+      assert (q0 : (0 <= q)%Q) by (unfold q; apply Qle_shift_div_l; lra).
+      assert (q1 : (0 <= 1 - q)%Q) by (assert (q <= 1)%Q by (unfold q; apply Qle_shift_div_r; lra); lra).
+      set (w := s + inject_Q q * (v - s)).
+      assert (E1 : inject_Q (1 - q) == 1 - inject_Q q) by (unfold Qminus; rewrite archimedean.Qplus, archimedean.Qneg, Q1; reflexivity).
+      assert (Iw : in_interval a b w).
+      { split; apply sub_le.
+        - setoid_replace (w - a) with (inject_Q (1 - q) * (s - a) + inject_Q q * (v - a)) by (unfold w; rewrite E1; ring).
+          setoid_replace (0 : R) with (0 + 0 : R) by ring.
+          apply le_le_plus_le; apply mul_pos_pos; try (apply inject_Q_nonneg; assumption); apply sub_nonneg; [apply Is|apply Iv].
+        - setoid_replace (b - w) with (inject_Q (1 - q) * (b - s) + inject_Q q * (b - v)) by (unfold w; rewrite E1; ring).
+          setoid_replace (0 : R) with (0 + 0 : R) by ring.
+          apply le_le_plus_le; apply mul_pos_pos; try (apply inject_Q_nonneg; assumption); apply sub_nonneg; [apply Is|apply Iv]. }
+      apply (Step w v Iw Iv).
+      + setoid_replace (v - w) with (inject_Q (1 - q) * (v - s)) by (unfold w; rewrite E1; ring).
+        rewrite abs_mult, (abs_pos _ (inject_Q_nonneg _ q1)).
+        apply (le_trans _ _ _ (mul_le_compat_pos (inject_Q_nonneg _ q1) Hv)). rewrite <- archimedean.Qmult. apply archimedean.Qle.
+        assert (Eh : ((1 - q) * (qnat (S j) * h) == h)%Q) by (transitivity ((qnat (S j) - q * qnat (S j)) * h)%Q; [ring|rewrite Eq, SJ; ring]).
+        rewrite Eh. apply Qle_refl.
+      + apply (IHj w Iw). setoid_replace (w - s) with (inject_Q q * (v - s)) by (unfold w; ring).
+        rewrite abs_mult, (abs_pos _ (inject_Q_nonneg _ q0)).
+        apply (le_trans _ _ _ (mul_le_compat_pos (inject_Q_nonneg _ q0) Hv)). rewrite <- archimedean.Qmult. apply archimedean.Qle.
+        assert (Eh : (q * (qnat (S j) * h) == qnat j * h)%Q) by (rewrite Qmult_assoc, Eq; reflexivity).
+        rewrite Eh. apply Qle_refl. }
+  destruct (cover 0 (abs (t - s)) h Hh) as [N HN]. apply (C N t It). apply (le_trans _ _ _ HN).
+  setoid_replace (0 + inject_Q (qnat N * h)) with (inject_Q (qnat N * h) : R) by ring. apply le_refl.
 Qed.
-
-Theorem ode_unique y z (Dy : solves y) (Dz : solves z) :
-  y a == z a -> forall t, in_interval a b t -> y t == z t.
-Proof.
-  intros E0.
-  destruct (solution_bound y Dy) as [B1 [B1p HB1]]. destruct (solution_bound z Dz) as [B2 [B2p HB2]].
-  set (B := Qmax B1 B2).
-  assert (By : forall t, in_interval a b t -> `|y t| <= inject_Q B).
-  { intros t It. apply (le_trans _ _ _ (HB1 t It)). apply archimedean.Qle, Q.le_max_l. }
-  assert (Bz : forall t, in_interval a b t -> `|z t| <= inject_Q B).
-  { intros t It. apply (le_trans _ _ _ (HB2 t It)). apply archimedean.Qle, Q.le_max_r. }
-  assert (HB : (0 <= B)%Q) by (apply (Qle_trans _ _ _ B1p), Q.le_max_l).
-  set (h := (1 / (2 * (lip B + 1)))%Q).
-  assert (L0 : (0 <= lip B)%Q) by apply lip_nonneg.
-  assert (Hh : (0 < h)%Q) by (unfold h; apply Qlt_shift_div_l; lra).
-  assert (Lh : (lip B * h <= Qmake 1 2)%Q) by (unfold h; apply half_inv; auto).
-  assert (Claim : forall j t, in_interval a b t -> t <= a + inject_Q (qnat j * h) -> `|vsub (y t) (z t)| <= 0).
-  { induction j; intros t It T.
-    - assert (Ia : in_interval a b a) by (split; [apply le_refl|apply (le_trans _ _ _ (proj1 It) (proj2 It))]).
-      pose proof (start_point h t It T) as Ea.
-      rewrite (deriv_proper _ _ _ _ Dy t a It Ia Ea), (deriv_proper _ _ _ _ Dz t a It Ia Ea), E0, vsub_diag, norm_vzero.
-      apply le_refl.
-    - apply (le_cases t (a + inject_Q (qnat j * h))); [intros; apply IHj; auto|].
-      intros T'. set (s := a + inject_Q (qnat j * h)) in *.
-      assert (Is : in_interval a b s) by (split; [apply step_point; lra|apply (le_trans _ _ _ T' (proj2 It))]).
-      apply (local_unique y z Dy Dz B h HB (Qlt_le_weak _ _ Hh) Lh By Bz s t Is It T'); auto.
-      + apply step_next. auto.
-      + apply vsub_eq. apply IHj; auto. apply le_refl. }
-  destruct (cover h Hh) as [N HN]. intros t It.
-  apply vsub_eq. apply (Claim N); auto. apply (le_trans _ _ _ (proj2 It) HN).
-Qed.
-End Unique.
-
-Section Backward.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Add Ring KRing: (ComRingTheory (A := R)).
-Local Open Scope algebra_scope.
-Context {E} `{NormedSpace (CR := CR) E}.
-
-Lemma deriv_reflect (g g' : R -> E) a b : is_derivative g g' a b ->
-  is_derivative (fun t => g (- t)) (fun t => (- g' (- t)%alg)%V) (- b) (- a).
-Proof.
-  intros D. refine (is_derivative_on_mono _ _ _ _ _ (deriv_reflect_on _ g g' D)).
-  intros u [U0 U1]. split.
-  - setoid_replace a with (- - a) by ring. apply le_opp. auto.
-  - setoid_replace b with (- - b) by ring. apply le_opp. auto.
-Qed.
-
-Variable F : E -> E.
-Variable F_lip : forall B : Q, (0 <= B)%Q -> { L : Q | box_lipschitz F B L }.
-
-Definition neg_field (x : E) : E := (- F x)%V.
-
-Lemma neg_field_lip B : (0 <= B)%Q -> { L : Q | box_lipschitz neg_field B L }.
-Proof.
-  intros HB. destruct (F_lip B HB) as [L [L0 HL]]. exists L. split; [exact L0|].
-  intros x y e He C. destruct (HL x y e He C) as [B1 B2]. unfold neg_field.
-  rewrite norm_vopp, vsub_vopp, norm_vopp. split; auto.
-Qed.
-
-Lemma solves_reflect a b w : ode_solution F a b w -> ode_solution neg_field (- b) (- a) (fun t => w (- t)).
-Proof. intros Dw. exact (deriv_reflect _ _ _ _ Dw). Qed.
-
-Theorem ode_unique_back a b y z (Dy : ode_solution F a b y) (Dz : ode_solution F a b z) :
-  y b == z b -> forall t, in_interval a b t -> y t == z t.
-Proof.
-  intros Eb t It.
-  assert (Ib : in_interval a b b) by (split; [apply (le_trans _ _ _ (proj1 It) (proj2 It))|apply le_refl]).
-  assert (Ir : forall u, in_interval a b u -> in_interval a b (- - u)).
-  { intros u [U0 U1]. split; setoid_replace (- - u) with u by ring; auto. }
-  assert (Ib' : in_interval (- b) (- a) (- b)) by (split; [apply le_refl|apply le_opp, (le_trans _ _ _ (proj1 It) (proj2 It))]).
-  assert (It' : in_interval (- b) (- a) (- t)) by (split; apply le_opp; apply It).
-  pose proof (ode_unique neg_field neg_field_lip (- b) (- a) _ _ (solves_reflect a b y Dy) (solves_reflect a b z Dz)) as U.
-  cbv beta in U.
-  assert (Ew : forall u w (Dw : ode_solution F a b w), in_interval a b u -> w (- - u) == w u).
-  { intros u w Dw Iu. apply (deriv_proper _ _ _ _ Dw); auto. ring. }
-  rewrite <- (Ew t y Dy It), <- (Ew t z Dz It). apply U; auto.
-  rewrite (Ew b y Dy Ib), (Ew b z Dz Ib). exact Eb.
-Qed.
-End Backward.
-
-(** * Polynomial vector fields *)
-Section Polynomial.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Local Open Scope algebra_scope.
-Context {E : Type} `{NormedAlgebra (CR := CR) E}.
-Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
-
-Lemma poly_field_lip (B : Q) : (0 <= B)%Q -> { L : Q | box_lipschitz (poly_field p) B L }.
-Proof.
-  intros HB. set (Lf := fun i => proj1_sig (poly_lip _ (tuple_nth i p 0) B HB)).
-  set (L := fold_right Qmax 0%Q (map Lf (seq 0 (S d)))).
-  exists L. split; [apply fold_max_nonneg|]. intros x y e He [Cx [Cy Cxy]].
-  assert (C : comp_close B x y e).
-  { intros k K. rewrite (tuple_nth_default x k 0 vzero K), (tuple_nth_default y k 0 vzero K).
-    pose proof (norm_le_max_norm (CR := CR) (vsub x y) k K) as N. rewrite vsub_nth in N by exact K.
-    repeat split.
-    - apply (le_trans _ _ _ (norm_le_max_norm (CR := CR) x k K) Cx).
-    - apply (le_trans _ _ _ (norm_le_max_norm (CR := CR) y k K) Cy).
-    - apply (le_trans _ _ _ N Cxy). }
-  assert (G : forall i, (i < S d)%nat -> (Lf i <= L)%Q) by (intros i Hi; exact (fold_max_ge Lf (seq 0 (S d)) i (in_seq0 i (S d) Hi))).
-  assert (IL : 0 <= inject_Q L) by (apply inject_Q_nonneg, fold_max_nonneg).
-  split.
-  - apply max_norm_lub; [exact IL|]. intros i Hi.
-    rewrite (tuple_nth_default _ i vzero 0 Hi), poly_field_nth by exact Hi.
-    specialize (G i Hi). unfold Lf in G. destruct (poly_lip _ (tuple_nth i p 0) B HB) as [Li [Li0 HLi]]. cbn [proj1_sig] in G.
-    apply (le_trans _ _ _ (proj1 (HLi x y e He C))). apply archimedean.Qle, G.
-  - apply max_norm_lub; [apply mul_pos_pos; auto|]. intros i Hi.
-    rewrite vsub_nth, (tuple_nth_default (poly_field p x) i vzero 0 Hi), (tuple_nth_default (poly_field p y) i vzero 0 Hi),
-      !poly_field_nth by exact Hi.
-    specialize (G i Hi). unfold Lf in G. destruct (poly_lip _ (tuple_nth i p 0) B HB) as [Li [Li0 HLi]]. cbn [proj1_sig] in G.
-    apply (le_trans _ _ _ (proj2 (HLi x y e He C))). rewrite !(mulC _ e). apply mul_le_compat_pos; auto. apply archimedean.Qle, G.
-Qed.
-
-Theorem solution_unique a b y z
-  (Dy : ode_solution (poly_field p) a b y) (Dz : ode_solution (poly_field p) a b z) :
-  (forall k, (k <= d)%nat -> (y a)\_k == (z a)\_k) ->
-  forall t k, in_interval a b t -> (k <= d)%nat -> (y t)\_k == (z t)\_k.
-Proof.
-  intros E0 t k It Hk. apply tuple_nth_ext2; [|lia].
-  apply (ode_unique (poly_field p) poly_field_lip a b y z Dy Dz); auto.
-  apply (tuple_nth_ext' _ _ 0 0). intros i Hi. apply E0. lia.
-Qed.
-
-Theorem solution_unique_back a b y z
-  (Dy : ode_solution (poly_field p) a b y) (Dz : ode_solution (poly_field p) a b z) :
-  (forall k, (k <= d)%nat -> (y b)\_k == (z b)\_k) ->
-  forall t k, in_interval a b t -> (k <= d)%nat -> (y t)\_k == (z t)\_k.
-Proof.
-  intros Eb t k It Hk. apply tuple_nth_ext2; [|lia].
-  apply (ode_unique_back (poly_field p) poly_field_lip a b y z Dy Dz); auto.
-  apply (tuple_nth_ext' _ _ 0 0). intros i Hi. apply Eb. lia.
-Qed.
-End Polynomial.
+End Vanish.

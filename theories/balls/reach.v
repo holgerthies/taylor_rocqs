@@ -15,12 +15,12 @@
      maj, Maj c r u == bounds for a ball: center at most c + u 2^-w and radius at most r
          + u 2^-w
      bounded w b x == the bound x holds for the ball b
-     errinv == the bound for the radii after the steps of a run
+     error_invariant == the bound for the radii after the steps of a run
      attempt m w j == precision and j after m attempts
 
    Main results:
      radius_bounded, step_bound : bounds for the rate and for the radii after a step
-     errinv_step, errinv_bounded : errinv is preserved by a step, and implies that the
+     error_invariant_step, error_invariant_bounded : it is preserved by a step, and implies that the
          radii are at most 1/2
      run_extends : for enough precision, every run before T can be extended by a step
      solver_reaches : if the solution exists on [0, T], then choose_steps reaches T for
@@ -371,26 +371,26 @@ Variable K : Q.
 #[local] Instance maj_ring1 : @RawRing maj _ := maj_rawRing K.
 #[local] Instance maj_opp1 : @RawRingWithOpp maj _ _ := maj_rawRingWithOpp K.
 #[local] Instance maj_ops1 : @RawFieldOps maj _ _ _ := maj_rawFieldOps K.
-Definition Rc (x : maj) (q : Q) := mc x == q.
-Definition Rcr (x : maj) (q : Q) := mc x + mr x == q.
+Definition center_rel (x : maj) (q : Q) := mc x == q.
+Definition center_radius_rel (x : maj) (q : Q) := mc x + mr x == q.
 
-Lemma Rc_ops : Rc zero zero /\ Rc one one /\
-  (forall a b a' b', Rc a b -> Rc a' b' -> Rc (add a a') (add b b')) /\
-  (forall a b a' b', Rc a b -> Rc a' b' -> Rc (mul a a') (mul b b')) /\
-  (forall q, 0 <= q -> Rc (inject_Q q) (inject_Q q)).
+Lemma center_rel_ops : center_rel zero zero /\ center_rel one one /\
+  (forall a b a' b', center_rel a b -> center_rel a' b' -> center_rel (add a a') (add b b')) /\
+  (forall a b a' b', center_rel a b -> center_rel a' b' -> center_rel (mul a a') (mul b b')) /\
+  (forall q, 0 <= q -> center_rel (inject_Q q) (inject_Q q)).
 Proof.
-  unfold Rc; simpl; repeat split; try reflexivity; intros.
+  unfold center_rel; simpl; repeat split; try reflexivity; intros.
   - rewrite H, H0; reflexivity.
   - rewrite H, H0; reflexivity.
   - apply Qabs_pos; auto.
 Qed.
 
-Lemma Rcr_ops : Rcr zero zero /\ Rcr one one /\
-  (forall a b a' b', Rcr a b -> Rcr a' b' -> Rcr (add a a') (add b b')) /\
-  (forall a b a' b', Rcr a b -> Rcr a' b' -> Rcr (mul a a') (mul b b')) /\
-  (forall q, 0 <= q -> Rcr (inject_Q q) (inject_Q q)).
+Lemma center_radius_rel_ops : center_radius_rel zero zero /\ center_radius_rel one one /\
+  (forall a b a' b', center_radius_rel a b -> center_radius_rel a' b' -> center_radius_rel (add a a') (add b b')) /\
+  (forall a b a' b', center_radius_rel a b -> center_radius_rel a' b' -> center_radius_rel (mul a a') (mul b b')) /\
+  (forall q, 0 <= q -> center_radius_rel (inject_Q q) (inject_Q q)).
 Proof.
-  unfold Rcr; simpl; repeat split; try reflexivity; intros.
+  unfold center_radius_rel; simpl; repeat split; try reflexivity; intros.
   - rewrite <- H, <- H0; ring.
   - rewrite <- H, <- H0; ring.
   - rewrite Qabs_pos; auto; ring.
@@ -407,7 +407,7 @@ Variable rho : Q.
 Hypothesis rho0 : 0 <= rho.
 Hypothesis rho1 : rho <= 1.
 
-Definition Rs (x x' : maj) := 0 <= mc x /\ 0 <= mr x /\ 0 <= mu x /\ 0 <= mr x' /\
+Definition scaled_rel (x x' : maj) := 0 <= mc x /\ 0 <= mr x /\ 0 <= mu x /\ 0 <= mr x' /\
   mc x <= mc x' /\ mr x <= rho * mr x' /\ mu x <= mu x'.
 
 Lemma scale_mul_r a1 d1 a2 d2 a1' d1' a2' d2' : 0 <= a1 -> 0 <= d1 -> 0 <= a2 -> 0 <= d2 ->
@@ -435,30 +435,30 @@ Proof.
   lra.
 Qed.
 
-Lemma Rs_round a b : Rs a b -> Rs (maj_round K a) (maj_round K b).
+Lemma scaled_rel_round a b : scaled_rel a b -> scaled_rel (maj_round K a) (maj_round K b).
 Proof.
-  unfold Rs, maj_round. cbn [mc mr mu]. intros [? [? [? [? [? [? ?]]]]]].
+  unfold scaled_rel, maj_round. cbn [mc mr mu]. intros [? [? [? [? [? [? ?]]]]]].
   assert (mr a <= mr b) by nra.
   assert (0 <= K * (1 + mc a + mr a + 2 * mu a)) by (apply Qmult_le_0_compat; lra).
   assert (K * (1 + mc a + mr a + 2 * mu a) <= K * (1 + mc b + mr b + 2 * mu b)) by (apply Qmult_le_l'; lra).
   repeat split; lra.
 Qed.
 
-Lemma Rs_cst q : 0 <= q -> Rs (cst K q) (cst K q).
-Proof. intros. apply Rs_round. unfold Rs. cbn [mc mr mu]. repeat split; lra. Qed.
+Lemma scaled_rel_cst q : 0 <= q -> scaled_rel (cst K q) (cst K q).
+Proof. intros. apply scaled_rel_round. unfold scaled_rel. cbn [mc mr mu]. repeat split; lra. Qed.
 
-Lemma Rs_ops : Rs zero zero /\ Rs one one /\
-  (forall a b a' b', Rs a b -> Rs a' b' -> Rs (add a a') (add b b')) /\
-  (forall a b a' b', Rs a b -> Rs a' b' -> Rs (mul a a') (mul b b')) /\
-  (forall q, 0 <= q -> Rs (inject_Q q) (inject_Q q)).
+Lemma scaled_rel_ops : scaled_rel zero zero /\ scaled_rel one one /\
+  (forall a b a' b', scaled_rel a b -> scaled_rel a' b' -> scaled_rel (add a a') (add b b')) /\
+  (forall a b a' b', scaled_rel a b -> scaled_rel a' b' -> scaled_rel (mul a a') (mul b b')) /\
+  (forall q, 0 <= q -> scaled_rel (inject_Q q) (inject_Q q)).
 Proof.
-  split; [unfold Rs; simpl; repeat split; lra|]. split; [apply Rs_cst; discriminate|]. split; [|split].
-  - intros a b a' b' H H'. apply Rs_round. unfold Rs in *. cbn [mc mr mu].
+  split; [unfold scaled_rel; simpl; repeat split; lra|]. split; [apply scaled_rel_cst; discriminate|]. split; [|split].
+  - intros a b a' b' H H'. apply scaled_rel_round. unfold scaled_rel in *. cbn [mc mr mu].
     repeat match goal with H : _ /\ _ |- _ => destruct H end. repeat split; lra.
-  - intros a b a' b' H H'. apply Rs_round. unfold Rs in *. cbn [mc mr mu].
+  - intros a b a' b' H H'. apply scaled_rel_round. unfold scaled_rel in *. cbn [mc mr mu].
     repeat match goal with H : _ /\ _ |- _ => destruct H end.
     repeat split; try nra; try (apply scale_mul_r; lra); try (apply scale_mul_u; lra).
-  - intros q _. apply Rs_cst, Qabs_nonneg.
+  - intros q _. apply scaled_rel_cst, Qabs_nonneg.
 Qed.
 End Scale.
 
@@ -546,33 +546,33 @@ Proof.
     - intros i Hi a b. rewrite (tuple_nth_indep y i a (bt_zero w)) by auto.
       unfold cvec. destruct (seq_to_tuple _ _) as [t T]. cbn [proj1_sig].
       rewrite (tuple_nth_indep t i b (Maj M rho 0)), T by auto. apply Hy; auto. }
-  destruct (Rs_ops K K0 rho rho0 rho1) as [S0 [S1 [Sa [Sm SQ]]]].
-  assert (Lr : Forall2 (mrel (Rs rho) (S d)) Lm Lm).
+  destruct (scaled_rel_ops K K0 rho rho0 rho1) as [S0 [S1 [Sa [Sm SQ]]]].
+  assert (Lr : Forall2 (mrel (scaled_rel rho) (S d)) Lm Lm).
   { unfold Lm. clear -HL rho0 rho1 K0. induction HL; constructor; auto.
     eapply (mrel_map_2 (fun a b => 0 <= a /\ bounded w b (cst K a))); [|eauto].
-    intros a' b' [A _]. apply Rs_cst; auto; lra. }
-  assert (Ly : trel (Rs rho) (cvec (S d) (Maj M rho 0)) (cvec (S d) (Maj M 1 0))).
-  { apply cvec_trel. unfold Rs; simpl; repeat split; lra. }
-  assert (SX : Rs rho X X1).
-  { apply (eval_poly_rel (Rs rho)); auto; [|unfold Rs; simpl; repeat split; lra].
-    apply (taylor_coeffs_with_rel (Rs rho)); auto. }
-  assert (SU : Rs rho X taylor_unit).
-  { apply (eval_poly_rel (Rs rho)); auto; [apply (taylor_coeffs_with_rel (Rs rho)); auto|].
-    unfold Rs; simpl; repeat split; try lra.
+    intros a' b' [A _]. apply scaled_rel_cst; auto; lra. }
+  assert (Ly : trel (scaled_rel rho) (cvec (S d) (Maj M rho 0)) (cvec (S d) (Maj M 1 0))).
+  { apply cvec_trel. unfold scaled_rel; simpl; repeat split; lra. }
+  assert (SX : scaled_rel rho X X1).
+  { apply (eval_poly_rel (scaled_rel rho)); auto; [|unfold scaled_rel; simpl; repeat split; lra].
+    apply (taylor_coeffs_with_rel (scaled_rel rho)); auto. }
+  assert (SU : scaled_rel rho X taylor_unit).
+  { apply (eval_poly_rel (scaled_rel rho)); auto; [apply (taylor_coeffs_with_rel (scaled_rel rho)); auto|].
+    unfold scaled_rel; simpl; repeat split; try lra.
     unfold h, QArith_base.Qle; simpl. rewrite Z.shiftl_1_l. assert (0 < 2 ^ s)%Z by (apply Z.pow_pos_nonneg; lia). lia. }
-  assert (C : Rc X1 (taylor_at M)).
-  { destruct (Rc_ops K) as [C0 [C1 [Ca [Cm CQ]]]].
-    apply (eval_poly_rel Rc); auto; [|reflexivity].
-    apply (taylor_coeffs_with_rel Rc); auto; [|apply cvec_trel; reflexivity].
+  assert (C : center_rel X1 (taylor_at M)).
+  { destruct (center_rel_ops K) as [C0 [C1 [Ca [Cm CQ]]]].
+    apply (eval_poly_rel center_rel); auto; [|reflexivity].
+    apply (taylor_coeffs_with_rel center_rel); auto; [|apply cvec_trel; reflexivity].
     unfold Lm. clear -HL. induction HL; constructor; auto.
     eapply (mrel_map_l (fun a b => 0 <= a /\ bounded w b (cst K a))); [|eauto]. intros; reflexivity. }
-  assert (CR : Rcr X1 (taylor_at (M + 1))).
-  { destruct (Rcr_ops K) as [C0 [C1 [Ca [Cm CQ]]]].
-    apply (eval_poly_rel Rcr); auto; [|unfold Rcr; cbn [mc mr]; ring].
-    apply (taylor_coeffs_with_rel Rcr); auto; [|apply cvec_trel; reflexivity].
+  assert (CR : center_radius_rel X1 (taylor_at (M + 1))).
+  { destruct (center_radius_rel_ops K) as [C0 [C1 [Ca [Cm CQ]]]].
+    apply (eval_poly_rel center_radius_rel); auto; [|unfold center_radius_rel; cbn [mc mr]; ring].
+    apply (taylor_coeffs_with_rel center_radius_rel); auto; [|apply cvec_trel; reflexivity].
     unfold Lm. clear -HL. induction HL; constructor; auto.
-    eapply (mrel_map_l (fun a b => 0 <= a /\ bounded w b (cst K a))); [|eauto]. intros; unfold Rcr, cst, maj_round; cbn [mc mr]; ring. }
-  unfold Rc, Rcr in C, CR. destruct BX as [_ [BE [BC BR]]]. destruct SX as [_ [_ [_ [_ [_ [SX _]]]]]].
+    eapply (mrel_map_l (fun a b => 0 <= a /\ bounded w b (cst K a))); [|eauto]. intros; unfold center_radius_rel, cst, maj_round; cbn [mc mr]; ring. }
+  unfold center_rel, center_radius_rel in C, CR. destruct BX as [_ [BE [BC BR]]]. destruct SX as [_ [_ [_ [_ [_ [SX _]]]]]].
   destruct SU as [X0 [X2 [X3 [V0 [V1 [V2 V3]]]]]]. set (V := taylor_unit) in *.
   pose proof (ulp_bounds w) as [u0 u1].
   assert (E : Qeq (mr X1) (taylor_at (M + 1) - taylor_at M)) by (rewrite <- C, <- CR; ring).
@@ -623,7 +623,7 @@ Local Open Scope algebra_scope.
 Variables (d : nat) (g : @tuple (S d) (@mpoly A (S d))).
 
 Lemma taylor_near N i (x h : A) : (i < S d)%nat -> 0 <= h ->
-  let r := Rb d g (cvec (S d) x) (qpow 2 0) in
+  let r := rate_bound d g (cvec (S d) x) (qpow 2 0) in
   embNat 2 * (h * r) <= 1 ->
   abs (eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv g) (poly_comp1 i) N) (cvec (S d) x)) h - x) <= embNat 2 * (h * r).
 Proof.
@@ -679,8 +679,8 @@ Proof.
                   (eval_poly (taylor_coeffs (taylor_list (poly_lie_deriv fR) (poly_comp1 i) N) (cvec (S d) (inject_Q x))) (inject_Q h))).
   { apply (eval_poly_rel Rq); auto; [|unfold Rq; reflexivity].
     apply (taylor_coeffs_rel Rq); auto; [intros; unfold Rq; reflexivity|]. apply (lie_taylor_list_rel Rq); auto. }
-  assert (Er : Rq (rq x) (Rb d fR (cvec (S d) (inject_Q x)) (qpow 2 0))).
-  { unfold rq, Rb. change (qpow 2 0) with 1%Q. unfold Rq. rewrite Mw_poly_M by (unfold QPos; reflexivity). fold (Rq 1 (inject_Q 1)).
+  assert (Er : Rq (rq x) (rate_bound d fR (cvec (S d) (inject_Q x)) (qpow 2 0))).
+  { unfold rq, rate_bound. change (qpow 2 0) with 1%Q. unfold Rq. rewrite rhs_bound_poly_M by (unfold QPos; reflexivity). fold (Rq 1 (inject_Q 1)).
     apply Rq_mul; [apply Rq_mul|unfold Rq; reflexivity]; [unfold Rq; reflexivity|].
     apply (poly_M_with_rel Rq Rq abs abs); auto. }
   assert (two : Rq 2 (embNat 2)) by (unfold Rq; reflexivity).
@@ -692,9 +692,9 @@ Proof.
 Qed.
 End TaylorQ.
 
-Lemma Rs_max rho a b a' b' : 0 <= rho -> Rs rho a b -> Rs rho a' b' -> Rs rho (maj_max a a') (maj_max b b').
+Lemma scaled_rel_max rho a b a' b' : 0 <= rho -> scaled_rel rho a b -> scaled_rel rho a' b' -> scaled_rel rho (maj_max a a') (maj_max b b').
 Proof.
-  unfold Rs. simpl. intros r0 [? [? [? [? [? [? ?]]]]]] [? [? [? [? [? [? ?]]]]]].
+  unfold scaled_rel. simpl. intros r0 [? [? [? [? [? [? ?]]]]]] [? [? [? [? [? [? ?]]]]]].
   pose proof (Q.le_max_l (mc a) (mc a')). pose proof (Q.le_max_l (mr a) (mr a')). pose proof (Q.le_max_l (mu a) (mu a')).
   pose proof (Q.le_max_l (mr b) (mr b')).
   pose proof (Q.le_max_l (mc b) (mc b')). pose proof (Q.le_max_r (mc b) (mc b')).
@@ -746,13 +746,13 @@ Hypotheses (K4 : 4 <= K) (HK : Qabs bt_loss <= K).
 
 Definition fabs : @tuple (S d) (@mpoly Q (S d)) := tuple_map (mpoly_map c_norm) (vecp (fun c : C => c) (S d) rhs).
 
-Definition RA (c : C) (a : Q) := c_norm c <= a.
+Definition norm_rel (c : C) (a : Q) := c_norm c <= a.
 
-Lemma RA_ops : RA zero zero /\ RA one one /\
-  (forall a b a' b', RA a b -> RA a' b' -> RA (add a a') (add b b')) /\
-  (forall a b a' b', RA a b -> RA a' b' -> RA (mul a a') (mul b b')).
+Lemma norm_rel_ops : norm_rel zero zero /\ norm_rel one one /\
+  (forall a b a' b', norm_rel a b -> norm_rel a' b' -> norm_rel (add a a') (add b b')) /\
+  (forall a b a' b', norm_rel a b -> norm_rel a' b' -> norm_rel (mul a a') (mul b b')).
 Proof.
-  unfold RA. split; [|split; [|split]].
+  unfold norm_rel. split; [|split; [|split]].
   - apply c_norm0.
   - apply c_norm1.
   - intros a b a' b' Ha Ha'. eapply Qle_trans; [apply c_norm_add|]. cbn [add Q_rawRing]. lra.
@@ -760,11 +760,11 @@ Proof.
     apply Qmult_le_compat_nonneg; split; auto; apply c_norm_nonneg.
 Qed.
 
-Lemma rhs_RA : trel (mrel RA (S d)) (vecp (fun c : C => c) (S d) rhs) fabs.
+Lemma rhs_norm_rel : trel (mrel norm_rel (S d)) (vecp (fun c : C => c) (S d) rhs) fabs.
 Proof.
   intros i Hi a b. unfold fabs. rewrite (tuple_map_nth _ _ _ _ (zero : @mpoly C (S d))) by auto.
   rewrite (tuple_nth_indep _ i a zero) by (unfold vecp; rewrite ?tuple_map_length; auto).
-  apply mrel_map_self. intros c. unfold RA. apply Qle_refl.
+  apply mrel_map_self. intros c. unfold norm_rel. apply Qle_refl.
 Qed.
 
 Definition fabs_list i N : list (@mpoly Q (S d)) :=
@@ -785,11 +785,11 @@ Proof.
   - intros a b E. change (Qeq (h * a) (h * b)). rewrite (E : Qeq a b). reflexivity.
 Qed.
 
-Definition Rb w (a : Q) (b : Bt) := 0 <= a /\ bounded w b (cst K a).
+Definition const_rel w (a : Q) (b : Bt) := 0 <= a /\ bounded w b (cst K a).
 
-Lemma RA_Rb w (w0 : (0 <= w)%Z) n q a : RA q a -> Rb w ((1 # n) * a) (c_ball w q n).
+Lemma norm_rel_const w (w0 : (0 <= w)%Z) n q a : norm_rel q a -> const_rel w ((1 # n) * a) (c_ball w q n).
 Proof.
-  unfold RA, Rb. intros Hq. pose proof (c_norm_nonneg q). pose proof (loss_le K HK) as [L K0].
+  unfold norm_rel, const_rel. intros Hq. pose proof (c_norm_nonneg q). pose proof (loss_le K HK) as [L K0].
   assert (n0 : 0 <= 1 # n) by discriminate.
   assert (H1 : c_norm q * (1 # n) <= (1 # n) * a) by (rewrite Qmult_comm; apply Qmult_le_l'; auto).
   assert (H2 : 0 <= c_norm q * (1 # n)) by (apply Qmult_le_0_compat; auto).
@@ -799,34 +799,34 @@ Proof.
   apply (bounded_round K HK w _ _ _ _ _ (c_ball_rounded w w0 q n)); cbn [mc mr mu]; fold c; auto; lra.
 Qed.
 
-Lemma Rb_proper w a a' b : Qeq a a' -> Rb w a b -> Rb w a' b.
+Lemma const_rel_proper w a a' b : Qeq a a' -> const_rel w a b -> const_rel w a' b.
 Proof.
   intros E [A0 Hb]. split; [lra|]. pose proof (loss_le K HK) as [L K0].
   assert (K * (1 + a + 0 + 2 * 0) <= K * (1 + a' + 0 + 2 * 0)) by (apply Qmult_le_l'; lra).
   apply (bounded_weaken w _ _ _ Hb); cbn [mc mr mu cst maj_round]; lra.
 Qed.
 
-Lemma rhs_bounded w (w0 : (0 <= w)%Z) : trel (mrel (Rb w) (S d)) fabs (ball_rhs w d rhs).
+Lemma rhs_bounded w (w0 : (0 <= w)%Z) : trel (mrel (const_rel w) (S d)) fabs (ball_rhs w d rhs).
 Proof.
   intros i Hi a b. unfold ball_rhs. rewrite (tuple_map_nth _ _ _ _ (zero : @mpoly C (S d))) by auto.
-  apply (mrel_map RA); [|apply rhs_RA; auto].
-  intros q x Hq. apply (Rb_proper w ((1 # 1) * x)); [ring|apply RA_Rb; auto].
+  apply (mrel_map norm_rel); [|apply rhs_norm_rel; auto].
+  intros q x Hq. apply (const_rel_proper w ((1 # 1) * x)); [ring|apply norm_rel_const; auto].
 Qed.
 
 Lemma Fis_bounded {Nmax} (F : @tuple (S d) (list (@mpoly C (S d)))) w (w0 : (0 <= w)%Z) N i :
   F = taylor_lists (vecp (fun c : C => c) (S d) rhs) Nmax -> (N <= Nmax)%nat -> (i < S d)%nat ->
   let l := tuple_nth i (ball_Fis w d F) nil in
-  Forall2 (mrel (Rb w) (S d)) (fabs_list i N) (skipn (length l - S N) l).
+  Forall2 (mrel (const_rel w) (S d)) (fabs_list i N) (skipn (length l - S N) l).
 Proof.
   intros -> HN Hi l. unfold l, ball_Fis, taylor_lists.
   rewrite (tuple_map_nth _ _ _ _ (nil : list (@mpoly C (S d)))) by auto.
   destruct (seq_to_tuple _ _) as [t T]; cbn [proj1_sig]. rewrite (tuple_nth_indep _ _ _ zero), T by auto.
   rewrite scale_list_length, taylor_list_length. replace (S Nmax - S N)%nat with (Nmax - N)%nat by lia. unfold fabs_list.
   rewrite <- (taylor_list_skipn (poly_lie_deriv fabs) (poly_comp1 i) Nmax N HN), <- scale_list_skipn.
-  apply Forall2_skipn, (scale_list_rel (fun a c => RA c a)).
-  { intros k a c Hc. cbv zeta. apply (Rb_proper w ((1 # fact_pos k) * a)); [rewrite inv_fact_pos; reflexivity|apply RA_Rb; auto]. }
-  apply Forall2_mrel_flip. destruct RA_ops as [R0 [R1 [Ra Rm]]].
-  apply (lie_taylor_list_rel RA R0 R1 Ra Rm d _ _ Nmax i rhs_RA).
+  apply Forall2_skipn, (scale_list_rel (fun a c => norm_rel c a)).
+  { intros k a c Hc. cbv zeta. apply (const_rel_proper w ((1 # fact_pos k) * a)); [rewrite inv_fact_pos; reflexivity|apply norm_rel_const; auto]. }
+  apply Forall2_mrel_flip. destruct norm_rel_ops as [R0 [R1 [Ra Rm]]].
+  apply (lie_taylor_list_rel norm_rel R0 R1 Ra Rm d _ _ Nmax i rhs_norm_rel).
 Qed.
 
 Definition kmax (M : Q) : nat := Z.to_nat (Z.log2_up (Qceiling (M + 1 + 2 * K * (2 + M)))).
@@ -904,7 +904,7 @@ Proof.
     unfold G. rewrite !qpow2, <- Zle_Qle. apply Z.pow_le_mono_r; lia. }
   assert (Hp : trel (mrel (bounded w) (S d)) (ball_rhs w d rhs) (tuple_map (mpoly_map (cst K)) fabs)).
   { intros i Hi a b. rewrite (tuple_map_nth _ _ _ _ (zero : @mpoly Q (S d))) by auto.
-    apply (mrel_map (Rb w)); [intros ? ? [_ Hb]; exact Hb|]. apply (rhs_bounded w w0 i Hi zero a). }
+    apply (mrel_map (const_rel w)); [intros ? ? [_ Hb]; exact Hb|]. apply (rhs_bounded w w0 i Hi zero a). }
   assert (B : bounded w (poly_M_with (bt_norm w) (bpow2 w k) (ball_rhs w d rhs) y) (poly_M (Maj G 0 0) (tuple_map (mpoly_map (cst K)) fabs) (cvec (S d) (Maj M rho 0)))).
   { apply (poly_M_with_rel (bounded w) (bounded w)); auto.
     - apply bE_zero; auto.
@@ -917,18 +917,18 @@ Proof.
     - intros a b a' b' Ha Ha'. exact (bE_mul (Bt := ball) K KR w w0 _ _ _ _ Ha Ha').
     - intros; apply bounded_max; auto.
     - intros i Hi a b. rewrite (tuple_nth_indep y i a (bt_zero w)), cvec_nth by auto. apply Hy; auto. }
-  destruct (Rs_ops K K0 1 ltac:(lra) ltac:(lra)) as [S0 [S1 [Sa [Sm _]]]].
-  assert (Sc : Rs 1 (poly_M (Maj G 0 0) (tuple_map (mpoly_map (cst K)) fabs) (cvec (S d) (Maj M rho 0)))
+  destruct (scaled_rel_ops K K0 1 ltac:(lra) ltac:(lra)) as [S0 [S1 [Sa [Sm _]]]].
+  assert (Sc : scaled_rel 1 (poly_M (Maj G 0 0) (tuple_map (mpoly_map (cst K)) fabs) (cvec (S d) (Maj M rho 0)))
                     (poly_M (Maj G 0 0) (tuple_map (mpoly_map (cst K)) fabs) (cvec (S d) (Maj M 1 0)))).
-  { apply (poly_M_with_rel (Rs 1) (Rs 1) abs abs); auto.
-    - intros a b Ha. apply (Rs_round K K0 1 ltac:(lra) a b Ha).
-    - intros a b a' b' Ha Ha'; exact (Rs_max 1 a b a' b' ltac:(lra) Ha Ha').
-    - unfold Rs; cbn [mc mr mu]; repeat split; lra.
+  { apply (poly_M_with_rel (scaled_rel 1) (scaled_rel 1) abs abs); auto.
+    - intros a b Ha. apply (scaled_rel_round K K0 1 ltac:(lra) a b Ha).
+    - intros a b a' b' Ha Ha'; exact (scaled_rel_max 1 a b a' b' ltac:(lra) Ha Ha').
+    - unfold scaled_rel; cbn [mc mr mu]; repeat split; lra.
     - intros i Hi a b. rewrite (tuple_map_nth _ _ _ _ (zero : @mpoly Q (S d))) by auto.
       rewrite (tuple_map_nth _ _ _ _ (zero : @mpoly Q (S d))) by auto.
-      apply (mrel_map_2 (fun a b => Rb w a b) _ _ _ _ _ (tuple_nth i (ball_rhs w d rhs) zero)); [|apply rhs_bounded; auto].
-      intros a' b' [A _]. apply Rs_cst; auto; lra.
-    - apply cvec_trel. unfold Rs; simpl; repeat split; lra. }
+      apply (mrel_map_2 (fun a b => const_rel w a b) _ _ _ _ _ (tuple_nth i (ball_rhs w d rhs) zero)); [|apply rhs_bounded; auto].
+      intros a' b' [A _]. apply scaled_rel_cst; auto; lra.
+    - apply cvec_trel. unfold scaled_rel; simpl; repeat split; lra. }
   unfold radius, radius_max. cbv zeta.
   fold G. set (P := poly_M (Maj G 0 0) (tuple_map (mpoly_map (cst K)) fabs) (cvec (S d) (Maj M 1 0))) in *.
   pose proof (sup_bounded w _ _ B) as U. destruct Sc as [? [? [? [? [? [? ?]]]]]].
@@ -948,16 +948,16 @@ Lemma step_bound {Nmax} (F : @tuple (S d) (list (@mpoly C (S d)))) N (y y' : @tu
   0 <= M -> 0 <= rho -> rho <= 1 ->
   (forall i, (i < S d)%nat -> bounded w (tuple_nth i y (bt_zero w)) (Maj M rho 0)) ->
   2 * ((1 # Z.to_pos (Z.shiftl 1 s)) * rq d fabs M) <= 1 -> 2 * ((1 # Z.to_pos (Z.shiftl 1 s)) * rq d fabs (M + 1)) <= 1 ->
-  trunc N (weight_exp w y) (radius w (weight_exp w y) (ball_rhs w d rhs) y) s <= 1 ->
+  trunc_error N (weight_exp w y) (radius w (weight_exp w y) (ball_rhs w d rhs) y) s <= 1 ->
   step w (ball_rhs w d rhs) (ball_Fis w d F) N s y = Some y' ->
   forall i, (i < S d)%nat -> bt_radius w (tuple_nth i y' (bt_zero w)) <=
     rho * (1 + 2 * (1 # Z.to_pos (Z.shiftl 1 s)) * (rq d fabs (M + 1) + rq d fabs M))
-      + trunc N (weight_exp w y) (radius w (weight_exp w y) (ball_rhs w d rhs) y) s
+      + trunc_error N (weight_exp w y) (radius w (weight_exp w y) (ball_rhs w d rhs) y) s
       + (taylor_round K d (fabs_list i N) M + 2) * ulp w.
 Proof.
   intros HF HN M0 r0 r1 Hy HrM HrM1 Ht1 Es.
   pose proof (radius_bounded y M rho M0 r0 r1 Hy) as [R0 _].
-  unfold trunc in Ht1 |- *. set (h := 1 # Z.to_pos (Z.shiftl 1 s)) in *.
+  unfold trunc_error in Ht1 |- *. set (h := 1 # Z.to_pos (Z.shiftl 1 s)) in *.
   change (Qmake 1 (Z.to_pos (Z.shiftl 1 s))) with h in Ht1 |- *.
   set (q := radius w (weight_exp w y) (ball_rhs w d rhs) y * h) in *.
   set (k := weight_exp w y) in *.
@@ -1151,7 +1151,7 @@ Proof.
 Qed.
 
 Lemma step_size_spec N k r g j s : (0 <= g)%Z -> (0 <= j)%Z -> (g <= (j + 2) * Z.of_nat N)%Z -> 1 <= r -> s = step_size j r ->
-  (0 <= s)%Z /\ (g <= s * Z.of_nat N)%Z /\ trunc N k r s * e2 (s + g) <= 2 * (qpow 2 k * r).
+  (0 <= s)%Z /\ (g <= s * Z.of_nat N)%Z /\ trunc_error N k r s * e2 (s + g) <= 2 * (qpow 2 k * r).
 Proof.
   intros g0 j0 Gu r1 Hs. unfold step_size in Hs. destruct (step_exp r) as [_ L1].
   assert (L2 : (2 <= Z.log2_up (Qceiling (4 * r)))%Z).
@@ -1160,7 +1160,7 @@ Proof.
   set (l := Z.log2_up (Qceiling (4 * r))) in *.
   set (u := (j + 2)%Z) in *. assert (s0 : (0 <= s)%Z) by lia. assert (u0 : (0 <= u)%Z) by lia.
   split; [exact s0|]. split; [assert (u <= s)%Z by lia; nia|].
-  unfold trunc. set (h := Qmake 1 (Z.to_pos (Z.shiftl 1 s))). pose proof (h_e2 s s0) as hs. fold h in hs.
+  unfold trunc_error. set (h := Qmake 1 (Z.to_pos (Z.shiftl 1 s))). pose proof (h_e2 s s0) as hs. fold h in hs.
   assert (h0 : 0 < h) by reflexivity. set (q := r * h). assert (q0 : 0 <= q) by (unfold q; nra).
   assert (Qu : q * e2 u <= 1).
   { assert (Eu : Qeq (e2 l * e2 u) (4 * e2 s)).
@@ -1242,7 +1242,7 @@ Proof. change 1 with (inject_Z 1). rewrite <- Zle_Qle. unfold n. lia. Qed.
 Lemma n_a : 2 * a * (Qabs T + 1) <= inject_Z (Z.of_nat n).
 Proof. unfold n. apply (Qle_trans _ _ _ (Qle_ceiling _)). rewrite <- Zle_Qle. lia. Qed.
 
-Lemma round_c i N : (i < S d)%nat -> (N <= Nmax)%nat -> taylor_round L d (fabs_list (ivp_rhs ivp) i N) M + 2 <= c.
+Lemma taylor_round_bound i N : (i < S d)%nat -> (N <= Nmax)%nat -> taylor_round L d (fabs_list (ivp_rhs ivp) i N) M + 2 <= c.
 Proof.
   intros Hi HN'. unfold c. apply Qplus_le_compat; [|apply Qle_refl].
   apply (Qle_trans _ (round N)); [|apply (fold_max_ge round), in_seq0; lia].
@@ -1284,11 +1284,11 @@ Lemma w_nonneg : (0 <= w)%Z. Proof. pose proof gw. lia. Qed.
 
 (* the radii rho after time t, with the product P of n factors (1 - a h / n) <= e^(-a t):
    rho P^n <= (K t + I0) 2^-g *)
-Definition errinv ss (y : @tuple (S d) Bt) := exists rho P, 0 <= rho /\ 0 <= P /\ P <= 1 /\
+Definition error_invariant ss (y : @tuple (S d) Bt) := exists rho P, 0 <= rho /\ 0 <= P /\ P <= 1 /\
   1 - a * time ss / inject_Z (Z.of_nat n) <= P /\ rho * qpow P n * e2 g <= K * time ss + I0 /\
   forall i, (i < S d)%nat -> bt_radius w (tuple_nth i y (bt_zero w)) <= rho.
 
-Lemma errinv_bounded ss y rho P : srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T ->
+Lemma error_invariant_bounded ss y rho P : srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T ->
   0 <= rho -> 0 <= P -> P <= 1 -> 1 - a * time ss / inject_Z (Z.of_nat n) <= P ->
   rho * qpow P n * e2 g <= K * time ss + I0 ->
   (forall i, (i < S d)%nat -> bt_radius w (tuple_nth i y (bt_zero w)) <= rho) ->
@@ -1341,8 +1341,8 @@ Proof.
   rewrite Zle_Qle. change (inject_Z en <= e2 w). lra.
 Qed.
 
-Lemma errinv_step ss s y y' : srun D w N j ss (ball_y0 D w) = Some y -> time (ss ++ cons s nil) <= T ->
-  errinv ss y -> srun D w N j (cons s nil) y = Some y' -> errinv (ss ++ cons s nil) y'.
+Lemma error_invariant_step ss s y y' : srun D w N j ss (ball_y0 D w) = Some y -> time (ss ++ cons s nil) <= T ->
+  error_invariant ss y -> srun D w N j (cons s nil) y = Some y' -> error_invariant (ss ++ cons s nil) y'.
 Proof.
   intros E Tl [rho [P [rho0 [P0 [P1 [Pa [HI Hb]]]]]]] Gs.
   pose proof a_nonneg as a0. pose proof n_ge1 as n1. pose proof c_ge2 as c2. pose proof M_nonneg as M0.
@@ -1357,7 +1357,7 @@ Proof.
   assert (h0 : 0 < h) by reflexivity.
   assert (Ts : Qeq (time (ss ++ cons s nil)) (time ss + h)) by apply time_snoc.
   assert (Tl0 : time ss <= T) by lra.
-  destruct (errinv_bounded ss y rho P E Tl0 rho0 P0 P1 Pa HI Hb) as [r2 Hy]. assert (r1 : rho <= 1) by lra.
+  destruct (error_invariant_bounded ss y rho P E Tl0 rho0 P0 P1 Pa HI Hb) as [r2 Hy]. assert (r1 : rho <= 1) by lra.
   assert (Es4 : 4 * a <= e2 s) 
     by (apply Ga; [exact s0|]; pose proof NN; nia).
   set (x := a * h).
@@ -1369,8 +1369,8 @@ Proof.
   destruct (radius_bounded (ivp_rhs ivp) L L4 HL w w_nonneg y M rho M0 rho0 r1 Hy) as [R0 RR]. fold Rm in RR.
   pose proof (step_room _ RR) as Csw. rewrite <- Es in Csw.
   pose proof (weight_le L L4 HL w w_nonneg y M rho M0 r1 Hy) as Kk.
-  set (tr := trunc _ _ _ s) in *.
-  assert (tr0 : 0 <= tr) by (unfold tr, trunc; apply Qmult_le_0_compat; [apply qpow_nonneg; discriminate|]; apply Qmult_le_0_compat; [discriminate|];
+  set (tr := trunc_error _ _ _ s) in *.
+  assert (tr0 : 0 <= tr) by (unfold tr, trunc_error; apply Qmult_le_0_compat; [apply qpow_nonneg; discriminate|]; apply Qmult_le_0_compat; [discriminate|];
     apply qpow_nonneg, Qmult_le_0_compat; [exact R0|discriminate]).
   assert (Gk : 0 <= qpow 2 (weight_exp w y) <= G).
   { unfold G. rewrite !qpow2. change 0 with (inject_Z 0). rewrite <- !Zle_Qle.
@@ -1435,7 +1435,7 @@ Proof.
     assert (dl * (QP * QX) * e2 g <= dl * e2 g) by (apply Qmult_le_compat_r; lra).
     assert (Qeq (K * (time ss + h) + I0) (K * time ss + I0 + K * h)) by ring.
     lra.
-  - intros i Hi. specialize (By i Hi). pose proof (round_c i N Hi NN).
+  - intros i Hi. specialize (By i Hi). pose proof (taylor_round_bound i N Hi NN).
     assert (Ex : Qeq (2 * h * (rq d (fabs (ivp_rhs ivp)) (M + 1) + rq d (fabs (ivp_rhs ivp)) M)) x) by (unfold x, a; ring).
     fold h in By. rewrite Ex in By.
     assert (Eu : Qeq (c / e2 w) (c * ulp w)).
@@ -1445,7 +1445,7 @@ Proof.
     unfold dl. rewrite Eu. lra.
 Qed.
 
-Lemma errinv_all ss : forall y, srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T -> errinv ss y.
+Lemma error_invariant_run ss : forall y, srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T -> error_invariant ss y.
 Proof.
   induction ss as [|s ss IH] using rev_ind; intros y E Tl.
   - injection E as <-. pose proof (e2_pos w w_nonneg) as Ew. pose proof I0_nonneg as i0.
@@ -1477,14 +1477,14 @@ Proof.
   - rewrite srun_snoc in E. destruct (srun D w N j ss (ball_y0 D w)) as [y1|] eqn:E1; [|discriminate].
     assert (Tl0 : time ss <= T).
     { rewrite time_snoc in Tl. assert (0 < 1 # Z.to_pos (Z.shiftl 1 s)) by reflexivity. lra. }
-    exact (errinv_step ss s y1 y E1 Tl (IH y1 eq_refl Tl0) E).
+    exact (error_invariant_step ss s y1 y E1 Tl (IH y1 eq_refl Tl0) E).
 Qed.
 Lemma step_choice ss y : srun D w N j ss (ball_y0 D w) = Some y -> time ss <= T ->
   exists s y', next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) w N j y = Some (s, y').
 Proof.
   intros E Tl. set (r := radius w (weight_exp w y) (ball_rhs w d (ivp_rhs ivp)) y).
-  destruct (errinv_all ss y E Tl) as [rho [P [rho0 [P0 [P1 [Pa [HI Hb]]]]]]].
-  destruct (errinv_bounded ss y rho P E Tl rho0 P0 P1 Pa HI Hb) as [r2 Hy]. assert (r1 : rho <= 1) by lra.
+  destruct (error_invariant_run ss y E Tl) as [rho [P [rho0 [P0 [P1 [Pa [HI Hb]]]]]]].
+  destruct (error_invariant_bounded ss y rho P E Tl rho0 P0 P1 Pa HI Hb) as [r2 Hy]. assert (r1 : rho <= 1) by lra.
   destruct (radius_bounded (ivp_rhs ivp) L L4 HL w w_nonneg y M rho M_nonneg rho0 r1 Hy) as [R0 RR]. fold Rm r in RR, R0.
   rewrite next_step_ok, (narrow_ok y rho rho0 r2 Hy). cbv zeta. fold r.
   pose proof (step_room r RR) as Sw. pose proof g0 as gn. pose proof w_nonneg as wn. set (s := step_size j r) in *.
@@ -1661,7 +1661,7 @@ Lemma bounded_solution (Y : CRcarrier CR -> @tuple (S d) Ev) (T : Q) :
     CRle CR (norm (tuple_nth i (Y t) zero)) (inject_Q B).
 Proof.
   intros HY.
-  destruct (solution_bound (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (poly_field_lip d (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (inject_Q T) Y (snd HY)) as [B [_ HB]].
+  destruct (differentiable_bounded _ _ _ _ (snd HY)) as [B [_ HB]].
   exists B. intros t It i Hi. rewrite (tuple_nth_default (Y t) i zero (vzero (CR := CR))) by lia.
   assert (Hi' : (i < S d)%nat) by lia.
   exact (CRle_trans _ _ _ (norm_le_max_norm (CR := CR) (Y t) i Hi') (HB t It)).

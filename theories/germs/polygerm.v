@@ -20,12 +20,13 @@
      taylor_map_poly_comp, polynomial_formal_ivp : the formal solution satisfies y_i' =
          F_i(y), y_i(0) = y0_i
      poly_germ_eval : the germ of a polynomial evaluates to the values of the polynomial
+     poly_analytic : polynomials are analytic on every domain
 *)
 From Stdlib Require Import Psatz QArith Qpower Qround ZArith List Arith Lia Permutation.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean combinatorics powers multiindex hurwitz formalsolution hurwitzcomp.
-Require Import polynomial polyivp normedspace germ.
+Require Import polynomial polyivp normedspace powerseries germ.
 Import ListNotations.
 
 (** * Bounds on the formal solution *)
@@ -831,13 +832,13 @@ Proof.
   - apply Nat.ltb_ge in Hn. rewrite nth_overflow by (simpl in Hq; lia). apply poly_coeff0.
 Qed.
 
-Fixpoint mono (e : nat) (f : nat -> A) : multi_index e -> A :=
+Fixpoint monomial_value (e : nat) (f : nat -> A) : multi_index e -> A :=
   match e return multi_index e -> A with
   | O => fun _ => 1
-  | S e' => fun a => npow (f O) (fst a) * mono e' (fun i => f (S i)) (snd a)
+  | S e' => fun a => npow (f O) (fst a) * monomial_value e' (fun i => f (S i)) (snd a)
   end.
 
-Lemma mono_ext_lt e f g a : (forall i, (i < e)%nat -> f i == g i) -> mono e f a == mono e g a.
+Lemma monomial_value_ext e f g a : (forall i, (i < e)%nat -> f i == g i) -> monomial_value e f a == monomial_value e g a.
 Proof.
   revert f g; induction e as [|e IH]; intros f g Hfg; [reflexivity|].
   destruct a as [n b]; simpl. apply ring_eq_mult_eq; [|apply IH; intros i Hi; apply Hfg; lia].
@@ -859,10 +860,10 @@ Proof.
 Qed.
 
 Lemma eval_box e (q : @mpoly A e) (x : A^e) B : (pbound e q <= B)%nat ->
-  q.[x] == lsum (fun a => poly_coeff q (to_tuple e a) * mono e (fun i => x\_i) a) (mi_box e B).
+  q.[x] == lsum (fun a => poly_coeff q (to_tuple e a) * monomial_value e (fun i => x\_i) a) (mi_box e B).
 Proof.
   revert q x; induction e as [|e IH]; intros q x Hq.
-  { cbn [mi_box lsum fold_right mono]. rewrite mul1, add0. reflexivity. }
+  { cbn [mi_box lsum fold_right monomial_value]. rewrite mul1, add0. reflexivity. }
   destruct (destruct_tuple_cons x) as [hd [tl ->]].
   rewrite (eval_cons_sum e q hd tl B) by (simpl in Hq; lia).
   symmetry; etransitivity; [apply (lsum_list_prod_nested (X := nat) (Y := multi_index e))|]; symmetry.
@@ -870,13 +871,39 @@ Proof.
   rewrite (IH (nth i q (0 : @mpoly A e)) tl) by (eapply Nat.le_trans; [apply pbound_nth|exact Hq]).
   rewrite mulC, lsum_mul_l. apply lsum_ext; intros b _.
   change (to_tuple (S e) (i, b)) with (tuple_cons i (to_tuple e b)); rewrite poly_coeff_cons.
-  cbn [mono fst snd]; rewrite tuple_nth_cons_hd.
-  rewrite (mono_ext_lt e (fun j => tuple_nth (S j) (tuple_cons hd tl) 0) (fun j => tuple_nth j tl 0) b)
+  cbn [monomial_value fst snd]; rewrite tuple_nth_cons_hd.
+  rewrite (monomial_value_ext e (fun j => tuple_nth (S j) (tuple_cons hd tl) 0) (fun j => tuple_nth j tl 0) b)
     by (intros j _; rewrite tuple_nth_cons_tl; reflexivity).
   rewrite <- !mulA, (mulC (npow hd i)); reflexivity.
 Qed.
 
 End Box.
+
+Section Shift.
+Context `{A_semiRing : SemiRing}.
+Add Ring ShiftRing : (ComSemiRingTheory (A := A)).
+Local Open Scope algebra_scope.
+
+Lemma eval_tuple_rec_nth {n m} (qs : @tuple n (@mpoly A m)) xs j : (j < n)%nat ->
+  (eval_tuple_rec qs xs)\_j == (qs\_j).[xs].
+Proof.
+  revert j. induction n; intros j J; [lia|].
+  destruct (destruct_tuple_cons qs) as [q0 [qs' ->]]. rewrite eval_tuple_rec_cons.
+  destruct j.
+  - rewrite !tuple_nth_cons_hd. reflexivity.
+  - rewrite !tuple_nth_cons_tl. apply IHn. lia.
+Qed.
+
+Lemma shift_mpoly_eval {d e} (p : (@mpoly A (S d))^e) y0 i (x : A^(S d)) : (i < e)%nat ->
+  ((shift_mpoly p y0)\_i).[x] == (p\_i).[y0 + x].
+Proof.
+  intros Hi. unfold shift_mpoly. destruct seq_to_tuple as [z Hz].
+  rewrite (tuple_map_nth _ _ _ _ 0) by exact Hi. rewrite mpoly_composition_spec.
+  apply (pmeval_proper2 _ _ _ (reflexivity _)). apply (tuple_nth_ext' _ _ 0 0). intros m Hm.
+  rewrite eval_tuple_rec_nth, Hz by auto. rewrite mpoly_add_spec, poly_comp1_eval, const_to_mpoly_eval.
+  rewrite vec_plus_spec by auto. ring.
+Qed.
+End Shift.
 
 Section PolyGerm.
 Context `{CR : ConstructiveReals}.
@@ -890,7 +917,7 @@ Local Open Scope algebra_scope.
 Variable d : nat.
 Local Notation T := (derivatives (eval_at (0 : E^(S d))) (S d)).
 
-Lemma act_mono_mul e f a (y : E) : act_mono e f a y == mono e f a * y.
+Lemma act_mono_value e f a (y : E) : act_mono e f a y == monomial_value e f a * y.
 Proof.
   assert (P : forall k n (z : E), act_pow k n z == npow k n * z).
   { intros k n z. induction n as [|n IHn]; simpl; [ring|]. change (act k (act_pow k n z)) with (k * act_pow k n z).
@@ -901,20 +928,17 @@ Qed.
 
 Lemma poly_term (c : multi_index (S d) -> E) (q : @mpoly E (S d)) (x : E^(S d)) a : c a == T q a ->
   germ_term (J := multi_index (S d)) c x a
-  == poly_coeff q (to_tuple (S d) a) * mono (S d) (fun i => x\_i) a.
+  == poly_coeff q (to_tuple (S d) a) * monomial_value (S d) (fun i => x\_i) a.
 Proof.
   intros Hc. unfold germ_term; cbn [to_mi idx_dim multi_index_IndexSet].
-  rewrite act_mono_mul, Hc, derivatives_coeff.
-  rewrite (mono_ext_lt (S d) _ (fun i => tuple_nth i x 0) a) by (intros i Hi; apply (tuple_nth_ext2 x x); [reflexivity|exact Hi]).
+  rewrite act_mono_value, Hc, derivatives_coeff.
+  rewrite (monomial_value_ext (S d) _ (fun i => tuple_nth i x 0) a) by (intros i Hi; apply (tuple_nth_ext2 x x); [reflexivity|exact Hi]).
   assert (F : inv_idx_fact (J := multi_index (S d)) a * ntimes (idx_fact a) 1 == (1 : R)).
   { rewrite <- ntimes_embed. unfold inv_idx_fact; rewrite embNatQ, <- archimedean.Qmult, <- Q1; apply injectQ_proper.
     rewrite Qmult_comm; apply Qmult_inv_r. pose proof (idx_fact_pos a) as P.
     intros Ez; unfold QArith_base.Qeq in Ez; cbn [Qnum Qden inject_Z] in Ez; lia. }
   rewrite <- ntimes_mult, ntimes_vscale, <- vscale_mul, F, vscale1. apply mulC.
 Qed.
-
-Lemma vsum_list_lsum {I} (f : I -> E) l : vsum_list f l == lsum f l.
-Proof. induction l as [|i l IH]; simpl; [symmetry; apply alg_zero|rewrite IH, alg_add; reflexivity]. Qed.
 
 Lemma in_degrees_lt (a : multi_index (S d)) N :
   In a (flat_map of_degree (seq 0 N)) <-> (mi_degree (S d) a < N)%nat.
@@ -930,7 +954,7 @@ Lemma poly_germ_partial (g : germ (J := multi_index (S d)) (E := E)) q :
   germ_partial g x N == q.[x].
 Proof.
   intros Hg x N HN; set (B := pbound (S d) q).
-  set (h a := poly_coeff q (to_tuple (S d) a) * mono (S d) (fun i => tuple_nth i x 0) a).
+  set (h a := poly_coeff q (to_tuple (S d) a) * monomial_value (S d) (fun i => tuple_nth i x 0) a).
   transitivity (lsum h (flat_map of_degree (seq 0 N))).
   { unfold germ_partial, germ_block. rewrite vsum_list_lsum, lsum_flat_map.
     apply lsum_ext; intros n _. rewrite vsum_list_lsum. apply lsum_ext; intros a _. apply poly_term, Hg. }
@@ -964,5 +988,19 @@ Proof.
   transitivity (vadd (vsub v (q.[x])) (q.[x])).
   - unfold vsub. rewrite vaddA, (vaddC (vopp _)), vaddI, vadd0. reflexivity.
   - rewrite Z, vaddC, vadd0. reflexivity.
+Qed.
+
+(* around c, q is given by the germ of the shifted polynomial q(x + c) *)
+Theorem poly_analytic (q : @mpoly E (S d)) D : analytic_on (J := multi_index (S d)) (K := E) D (fun x => q.[x]).
+Proof.
+  intros c _. set (r := (shift_mpoly (tuple_cons q nil_tuple) c)\_0).
+  assert (B : l1_bounded (T r) 1 (qupper (mpoly_norm (S d) (inject_Q 1) r))).
+  { intros L HL. apply (le_trans _ _ _ (derivatives_l1 d (inject_Q 1) 1 r L (inject_Q_nonneg 1 ltac:(discriminate)) (npow_inject_Qpower 1) HL)), qupper_spec. }
+  exists {| germ_coeffs := T r; germ_radius := 1; germ_bound := qupper (mpoly_norm (S d) (inject_Q 1) r); germ_radius_pos := eq_refl; germ_l1 := B |}.
+  intros x Hx _. rewrite (poly_germ_eval _ r) by reflexivity. unfold r. rewrite shift_mpoly_eval, tuple_nth_cons_hd by lia.
+  apply (pmeval_proper2 _ _ _ (reflexivity _)). apply (tuple_nth_ext' _ _ 0%V 0%V). intros j Hj.
+  rewrite (tuple_nth_default (c + (x - c)%V) j 0%V 0 Hj), vec_plus_spec, alg_add by exact Hj.
+  rewrite <- (tuple_nth_default (x - c)%V j 0%V 0 Hj), <- (tuple_nth_default c j 0%V 0 Hj), vsub_nth by exact Hj.
+  rewrite vaddC. apply vadd_vsub.
 Qed.
 End PolyGerm.
