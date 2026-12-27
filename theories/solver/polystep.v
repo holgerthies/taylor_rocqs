@@ -26,6 +26,80 @@ Require Import tuple algebra archimedean combinatorics powers multiindex hurwitz
 Require Import polynomial polyivp normedspace derivative powerseries odesolution germ polygerm germcomp.
 Require Import germode.
 
+(** * Shifting the initial value to 0 *)
+Import ListNotations.
+Open Scope algebra_scope.
+
+Section Shift.
+Context `{A_semiRing : SemiRing}.
+Add Ring SRing: (ComSemiRingTheory (A := A)).
+
+Lemma mpoly_composition_sum {m n} (f : nat -> @mpoly A m) (g : (@mpoly A (S n))^m) i :
+  mpoly_composition (sum f i) g == sum (fun j => mpoly_composition (f j) g) i.
+Proof.
+  induction i; [apply composition_zero; reflexivity|].
+  rewrite !sum_S, poly_composition_plus_comp, IHi; reflexivity.
+Qed.
+
+Lemma sum_delta {d} (X : nat -> @mpoly A (S d)) (j m : nat) : (j < m)%nat -> (m <= S d)%nat ->
+  sum (fun k => D[j] (poly_comp1 (m := S d) k) * X k) m == X j.
+Proof.
+  intros Hjm Hm.
+  induction m; [lia|].
+  rewrite sum_S.
+  assert (Z : forall l, (l <= S d)%nat -> (forall k, (k < l)%nat -> j <> k) ->
+                   sum (fun k => D[j] (poly_comp1 (m := S d) k) * X k) l == 0).
+  { intros l Hl Hne. induction l; [reflexivity|].
+    rewrite sum_S, poly_comp_diff0 by (apply Hne; lia).
+    rewrite IHl by (try lia; intros; apply Hne; lia).
+    rewrite mulC, mul0, add0. reflexivity. }
+  destruct (PeanoNat.Nat.eq_dec j m).
+  - subst. rewrite poly_comp_diff1 by lia.
+    rewrite Z by (try lia; intros; lia).
+    rewrite addC, add0, mulC, mul1. reflexivity.
+  - rewrite IHm by lia. rewrite poly_comp_diff0 by auto.
+    rewrite mulC, mul0, add0. reflexivity.
+Qed.
+
+Lemma pdiff_shift {d} (y0 : A^(S d)) (tau : (@mpoly A (S d))^(S d))
+  (Htau : forall i, (i < S d)%nat -> tau\_i == poly_comp1 i + const_to_mpoly (S d) y0\_i)
+  (g : @mpoly A (S d)) j : (j < S d)%nat -> D[j] (mpoly_composition g tau) == mpoly_composition (D[j] g) tau.
+Proof.
+  intros Hj.
+  setoid_rewrite mpoly_pdiff_chain.
+  transitivity (sum (fun k => D[j] (poly_comp1 (m := S d) k) * mpoly_composition (poly_pdiff k g) tau) (S d)).
+  - apply sum_ext; intros k Hk.
+    apply mult_poly_proper; [|reflexivity].
+    rewrite Htau by lia.
+    rewrite poly_pdiff_plus, poly_pdiff_const, add0. reflexivity.
+  - rewrite (sum_delta (fun k => mpoly_composition (poly_pdiff k g) tau)) by lia. reflexivity.
+Qed.
+
+Lemma iter_shift {d} (y0 : A^(S d)) (tau : (@mpoly A (S d))^(S d))
+  (Htau : forall i, (i < S d)%nat -> tau\_i == poly_comp1 i + const_to_mpoly (S d) y0\_i)
+  (f : (@mpoly A (S d))^(S d)) i n : (i < S d)%nat ->
+  Nat.iter (S n) (lie_deriv (tuple_map (fun q => mpoly_composition q tau) f)) (poly_comp1 i)
+  == mpoly_composition (Nat.iter (S n) (lie_deriv f) (poly_comp1 i)) tau.
+Proof.
+  intros Hi.
+  set (f' := tuple_map (fun q => mpoly_composition q tau) f).
+  assert (step : forall n, (forall j, (j < S d)%nat -> D[j] (Nat.iter n (lie_deriv f') (poly_comp1 i)) == mpoly_composition (D[j] (Nat.iter n (lie_deriv f) (poly_comp1 i))) tau) ->
+                      Nat.iter (S n) (lie_deriv f') (poly_comp1 i) == mpoly_composition (Nat.iter (S n) (lie_deriv f) (poly_comp1 i)) tau).
+  { intros m IH. simpl Nat.iter. unfold lie_deriv at 1 2.
+    change (sum (fun j => f'\_j * D[j] (Nat.iter m (lie_deriv f') (poly_comp1 i))) (S d) == mpoly_composition (sum (fun j => f\_j * D[j] (Nat.iter m (lie_deriv f) (poly_comp1 i))) (S d)) tau).
+    rewrite mpoly_composition_sum.
+    apply sum_ext; intros j Hj.
+    rewrite poly_composition_mult_comp, <-IH by lia.
+    unfold f'. rewrite (tuple_map_nth _ _ _ _ 0) by lia. reflexivity. }
+  induction n; apply step.
+  - intros j Hj. simpl Nat.iter.
+    rewrite <-pdiff_shift by eauto.
+    rewrite poly_comp1_composition, Htau by lia.
+    setoid_rewrite poly_pdiff_plus. rewrite poly_pdiff_const, add0. reflexivity.
+  - intros j Hj. rewrite IHn. apply (pdiff_shift y0); auto.
+Qed.
+End Shift.
+
 (** * The step solution *)
 Section Solver.
 Context `{CR : ConstructiveReals}.
@@ -78,24 +152,25 @@ Proof. apply inv_approx_pos, four_rate_bound_ge1. Qed.
 Definition sol_deriv j n : E := (Nat.iter n (lie_deriv shifted_rhs) (poly_comp1 j)).[0].
 Definition sol_coeff j n : E := ((![n]) *: sol_deriv j n)%V.
 
-Lemma rhs_bound_lt : CRlt CR rhs_bound (inject_Q (Qmake 32 27) * rhs_bound).
-Proof.
-  pose proof rho_le_rhs_bound as M1.
-  apply (CRlt_le_trans _ (rhs_bound + inject_Q (Qmake 5 27 * rho))).
-  - apply (CRle_lt_trans _ (rhs_bound + inject_Q 0)); [rewrite Q0, add0; apply le_refl|].
-    apply CRplus_lt_compat_l, CR_of_Q_lt. apply Qmult_lt_0_compat; [reflexivity|apply rho_pos].
-  - assert (Ec : inject_Q (Qmake 32 27) == (1 + inject_Q (Qmake 5 27) : R)).
-    { rewrite <- Q1, <- archimedean.Qplus. apply injectQ_proper. reflexivity. }
-    rewrite Ec, archimedean.Qmult. setoid_replace ((1 + inject_Q (Qmake 5 27)) * rhs_bound) with (rhs_bound + inject_Q (Qmake 5 27) * rhs_bound) by ring.
-    apply le_le_plus_le; [apply le_refl|]. apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|exact M1].
-Qed.
+Lemma rho_part_pos : (0 < Qmake 5 27 * rho)%Q.
+Proof. apply Qmult_lt_0_compat; [reflexivity|apply rho_pos]. Qed.
 
-Definition rhs_boundQ : Q := projT1 (CR_Q_dense CR _ _ rhs_bound_lt).
+(* the comparison is built from the axioms of the reals only, so that this rational computes *)
+Definition rhs_boundQ : Q :=
+  projT1 (CR_Q_dense CR _ _ (CRplus_lt_compat_l CR rhs_bound _ _ (CR_of_Q_lt CR _ _ rho_part_pos))).
 Definition coeff_rateQ : Q := (Qmake 27 8 * rhs_boundQ / rho)%Q.
 Definition coeff_rate := inject_Q coeff_rateQ.
 
 Lemma rhs_boundQ_spec : rhs_bound <= inject_Q rhs_boundQ /\ inject_Q rhs_boundQ <= inject_Q (Qmake 32 27) * rhs_bound.
-Proof. unfold rhs_boundQ; destruct (CR_Q_dense CR _ _ rhs_bound_lt) as [q [H1 H2]]; split; apply CRlt_asym; assumption. Qed.
+Proof.
+  unfold rhs_boundQ. destruct (CR_Q_dense CR _ _ _) as [q [H1 H2]]. cbn [projT1]. split.
+  - rewrite <- (add0 rhs_bound), <- Q0. apply CRlt_asym. exact H1.
+  - apply (le_trans _ (rhs_bound + inject_Q (Qmake 5 27 * rho))); [apply CRlt_asym; exact H2|].
+    assert (Ec : inject_Q (Qmake 32 27) == (1 + inject_Q (Qmake 5 27) : R)).
+    { rewrite <- Q1, <- archimedean.Qplus. apply injectQ_proper. reflexivity. }
+    rewrite Ec, archimedean.Qmult. setoid_replace ((1 + inject_Q (Qmake 5 27)) * rhs_bound) with (rhs_bound + inject_Q (Qmake 5 27) * rhs_bound) by ring.
+    apply le_le_plus_le; [apply le_refl|]. apply mul_le_compat_pos; [apply inject_Q_nonneg; discriminate|apply rho_le_rhs_bound].
+Qed.
 
 Lemma rho_le_rhs_boundQ : (rho <= rhs_boundQ)%Q.
 Proof. apply (Qle_of (R := CR)). apply (le_trans _ _ _ rho_le_rhs_bound), rhs_boundQ_spec. Qed.
@@ -149,7 +224,57 @@ Proof.
   apply (le_trans _ rhs_bound); [apply max_le_right|apply rhs_boundQ_spec].
 Qed.
 
-Definition sol (t : R) : E^(S d) := solution_tuple rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 t.
+(* the derivatives at 0 of the solution, computed with the polynomials p at y0 *)
+Definition taylor_deriv i n : E := (Nat.iter n (lie_deriv p) (poly_comp1 i)).[y0].
+Definition sol_series_coeffs i n : E := match n with O => 0 | S _ => taylor_deriv i n end.
+
+Lemma taylor_deriv_shift i k : (i < S d)%nat -> taylor_deriv i (S k) == sol_deriv i (S k).
+Proof.
+  intros Hi.
+  unfold sol_deriv, shifted_rhs, shift_mpoly. destruct (seq_to_tuple _ _) as [tau Htau].
+  assert (Htau' : forall j, (j < S d)%nat -> tau\_j == poly_comp1 j + const_to_mpoly (S d) y0\_j)
+    by (intros; rewrite Htau; auto; reflexivity).
+  assert (Ey : eval_tuple_rec tau 0 == y0).
+  { apply (tuple_nth_ext' _ _ 0 0); intros j Hj.
+    rewrite eval_tuple_rec_nth, Htau' by auto.
+    rewrite mpoly_add_spec, poly_comp1_eval, const_to_mpoly_eval, vec0_nth. ring. }
+  unfold taylor_deriv. rewrite (iter_shift y0 tau Htau' p i k Hi), mpoly_composition_spec, Ey. reflexivity.
+Qed.
+
+Lemma taylor_map_sol_deriv j n : (j < S d)%nat ->
+  taylor_map (lie_deriv rhs_series) hurwitz_const (hurwitz_var j) n == sol_deriv j n.
+Proof.
+  intros Hj. pose proof (eval_at_hom (K := E) (0 : E^(S d))) as Hev. unfold taylor_map, hurwitz_const.
+  assert (Ei : Nat.iter n (lie_deriv rhs_series) (hurwitz_var j) == Nat.iter n (lie_deriv rhs_series) (T (poly_comp1 j)))
+    by (apply (iter_proper (lie_deriv rhs_series) (D_derivation := lie_deriv_derivation rhs_series)); symmetry; apply derivatives_var, Hj).
+  rewrite (Ei idx0). unfold rhs_series. rewrite <- (derivatives_iter (eval_at 0) (S d) shifted_rhs (poly_comp1 j) n idx0).
+  rewrite (derivatives_idx0 (eval_at 0) (ev_hom := Hev) (S d)). reflexivity.
+Qed.
+
+Lemma sol_deriv_zero j : (j < S d)%nat -> sol_deriv j 0 == 0.
+Proof. intros Hj. unfold sol_deriv. simpl Nat.iter. rewrite poly_comp1_eval, vec0_nth. reflexivity. Qed.
+
+Lemma sol_series_coeffs_spec j n : (j < S d)%nat ->
+  taylor_map (lie_deriv rhs_series) hurwitz_const (hurwitz_var j) n == sol_series_coeffs j n.
+Proof.
+  intros Hj. rewrite taylor_map_sol_deriv by exact Hj. destruct n as [|n]; [apply sol_deriv_zero, Hj|].
+  symmetry. apply taylor_deriv_shift, Hj.
+Qed.
+
+Local Abbreviation Yg := (ygerm rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1).
+Definition sol_component_germ j (Hj : (j < S d)%nat) : germ (J := nat) (E := E) :=
+  {| germ_coeffs := sol_series_coeffs j; germ_radius := germ_radius (Yg j Hj); germ_bound := germ_bound (Yg j Hj);
+     germ_radius_pos := germ_radius_pos (Yg j Hj);
+     germ_l1 := l1_bounded_ext _ _ _ _ (fun n => sol_series_coeffs_spec j n Hj) (germ_l1 (Yg j Hj)) |}.
+
+Definition sol_component j (t : R) : E :=
+  match lt_dec j (S d) with
+  | left Hj => germ_eval (sol_component_germ j Hj) (time_point (K := R) (sym_proj (inject_Q (tmax rho rhs_boundQ)) t))
+                 (sym_proj_half_radius rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 j Hj t)
+  | right _ => 0%V
+  end.
+
+Definition sol (t : R) : E^(S d) := proj1_sig (seq_to_tuple (def := 0%V) (fun j => sol_component j t) (S d)).
 
 Local Abbreviation Tm := (inject_Q (tmax rho rhs_boundQ) : R).
 
@@ -183,18 +308,8 @@ Proof.
   apply (le_trans _ (- max_step)); [apply le_opp, max_step_le_tmax|exact A].
 Qed.
 
-Lemma taylor_map_sol_deriv j n : (j < S d)%nat ->
-  taylor_map (lie_deriv rhs_series) hurwitz_const (hurwitz_var j) n == sol_deriv j n.
-Proof.
-  intros Hj. pose proof (eval_at_hom (K := E) (0 : E^(S d))) as Hev. unfold taylor_map, hurwitz_const.
-  assert (Ei : Nat.iter n (lie_deriv rhs_series) (hurwitz_var j) == Nat.iter n (lie_deriv rhs_series) (T (poly_comp1 j)))
-    by (apply (iter_proper (lie_deriv rhs_series) (D_derivation := lie_deriv_derivation rhs_series)); symmetry; apply derivatives_var, Hj).
-  rewrite (Ei idx0). unfold rhs_series. rewrite <- (derivatives_iter (eval_at 0) (S d) shifted_rhs (poly_comp1 j) n idx0).
-  rewrite (derivatives_idx0 (eval_at 0) (ev_hom := Hev) (S d)). reflexivity.
-Qed.
-
-Lemma sol_nth j t : (j < S d)%nat -> tuple_nth j (sol t) 0%V = solution_component rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 j t.
-Proof. intros Hj. exact (solution_tuple_nth rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 j t Hj). Qed.
+Lemma sol_nth j t : (j < S d)%nat -> tuple_nth j (sol t) 0%V = sol_component j t.
+Proof. intros Hj. unfold sol. destruct (seq_to_tuple _ _) as [u Hu]. apply Hu, Hj. Qed.
 
 Lemma tterm_sol_deriv j t n : tterm (K_act := scalar_module) (sol_deriv j) t n == (npow t n *: sol_coeff j n)%V.
 Proof. rewrite tterm_real. unfold sol_coeff. apply vscale_mul. Qed.
@@ -202,7 +317,7 @@ Proof. rewrite tterm_real. unfold sol_coeff. apply vscale_mul. Qed.
 Lemma sol_proper t1 t2 : t1 == t2 -> sol t1 == sol t2.
 Proof.
   intros Et. apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj. rewrite !sol_nth by exact Hj.
-  unfold solution_component. destruct (lt_dec j (S d)) as [Hj'|]; [|reflexivity].
+  unfold sol_component. destruct (lt_dec j (S d)) as [Hj'|]; [|reflexivity].
   apply germ_eval_time_proper, sym_proj_proper, Et.
 Qed.
 
@@ -267,7 +382,11 @@ End Ball.
 
 Lemma sol_germ t : `|t| <= inject_Q (tmax rho rhs_boundQ) -> forall j (Hj : (j < S d)%nat) Hx,
   tuple_nth j (sol t) 0%V == germ_eval (ygerm rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 j Hj) (time_point t) Hx.
-Proof. exact (solution_tuple_germ rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 t). Qed.
+Proof.
+  intros Ht j Hj Hx. rewrite sol_nth by exact Hj. unfold sol_component. destruct (lt_dec j (S d)) as [Hj'|C]; [|contradiction].
+  apply germ_eval_ext; [intros n; symmetry; apply sol_series_coeffs_spec, Hj|].
+  intros [|k] Hk; [|cbn in Hk; lia]. apply sym_proj_tmax, abs_interval, Ht.
+Qed.
 
 Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (sol_deriv j) t)) (tuple_nth j (sol t) 0%V).
@@ -276,9 +395,6 @@ Proof. intros Hj [T0 T1]. apply (ball_solution_series (Time := R) sol sol_germ j
 Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- max_step) max_step t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (sol_deriv j) t)) (tuple_nth j (sol t) 0%V).
 Proof. intros Hj It. apply sol_series, max_step_interval, It; exact Hj. Qed.
-
-Lemma sol_deriv_zero j : (j < S d)%nat -> sol_deriv j 0 == 0.
-Proof. intros Hj. unfold sol_deriv. simpl Nat.iter. rewrite poly_comp1_eval, vec0_nth. reflexivity. Qed.
 
 Lemma sol_zero : sol 0 == 0.
 Proof.
@@ -354,79 +470,6 @@ Proof. pose proof (rhs_bound_poly_M_with d p y0 rho) as X. exact X. Qed.
 End RealNormBridge.
 
 (** * The Taylor polynomial from derivative polynomials computed in advance *)
-Import ListNotations.
-Open Scope algebra_scope.
-
-Section Shift.
-Context `{A_semiRing : SemiRing}.
-Add Ring SRing: (ComSemiRingTheory (A := A)).
-
-Lemma mpoly_composition_sum {m n} (f : nat -> @mpoly A m) (g : (@mpoly A (S n))^m) i :
-  mpoly_composition (sum f i) g == sum (fun j => mpoly_composition (f j) g) i.
-Proof.
-  induction i; [apply composition_zero; reflexivity|].
-  rewrite !sum_S, poly_composition_plus_comp, IHi; reflexivity.
-Qed.
-
-Lemma sum_delta {d} (X : nat -> @mpoly A (S d)) (j m : nat) : (j < m)%nat -> (m <= S d)%nat ->
-  sum (fun k => D[j] (poly_comp1 (m := S d) k) * X k) m == X j.
-Proof.
-  intros Hjm Hm.
-  induction m; [lia|].
-  rewrite sum_S.
-  assert (Z : forall l, (l <= S d)%nat -> (forall k, (k < l)%nat -> j <> k) ->
-                   sum (fun k => D[j] (poly_comp1 (m := S d) k) * X k) l == 0).
-  { intros l Hl Hne. induction l; [reflexivity|].
-    rewrite sum_S, poly_comp_diff0 by (apply Hne; lia).
-    rewrite IHl by (try lia; intros; apply Hne; lia).
-    rewrite mulC, mul0, add0. reflexivity. }
-  destruct (PeanoNat.Nat.eq_dec j m).
-  - subst. rewrite poly_comp_diff1 by lia.
-    rewrite Z by (try lia; intros; lia).
-    rewrite addC, add0, mulC, mul1. reflexivity.
-  - rewrite IHm by lia. rewrite poly_comp_diff0 by auto.
-    rewrite mulC, mul0, add0. reflexivity.
-Qed.
-
-Lemma pdiff_shift {d} (y0 : A^(S d)) (tau : (@mpoly A (S d))^(S d))
-  (Htau : forall i, (i < S d)%nat -> tau\_i == poly_comp1 i + const_to_mpoly (S d) y0\_i)
-  (g : @mpoly A (S d)) j : (j < S d)%nat -> D[j] (mpoly_composition g tau) == mpoly_composition (D[j] g) tau.
-Proof.
-  intros Hj.
-  setoid_rewrite mpoly_pdiff_chain.
-  transitivity (sum (fun k => D[j] (poly_comp1 (m := S d) k) * mpoly_composition (poly_pdiff k g) tau) (S d)).
-  - apply sum_ext; intros k Hk.
-    apply mult_poly_proper; [|reflexivity].
-    rewrite Htau by lia.
-    rewrite poly_pdiff_plus, poly_pdiff_const, add0. reflexivity.
-  - rewrite (sum_delta (fun k => mpoly_composition (poly_pdiff k g) tau)) by lia. reflexivity.
-Qed.
-
-Lemma iter_shift {d} (y0 : A^(S d)) (tau : (@mpoly A (S d))^(S d))
-  (Htau : forall i, (i < S d)%nat -> tau\_i == poly_comp1 i + const_to_mpoly (S d) y0\_i)
-  (f : (@mpoly A (S d))^(S d)) i n : (i < S d)%nat ->
-  Nat.iter (S n) (lie_deriv (tuple_map (fun q => mpoly_composition q tau) f)) (poly_comp1 i)
-  == mpoly_composition (Nat.iter (S n) (lie_deriv f) (poly_comp1 i)) tau.
-Proof.
-  intros Hi.
-  set (f' := tuple_map (fun q => mpoly_composition q tau) f).
-  assert (step : forall n, (forall j, (j < S d)%nat -> D[j] (Nat.iter n (lie_deriv f') (poly_comp1 i)) == mpoly_composition (D[j] (Nat.iter n (lie_deriv f) (poly_comp1 i))) tau) ->
-                      Nat.iter (S n) (lie_deriv f') (poly_comp1 i) == mpoly_composition (Nat.iter (S n) (lie_deriv f) (poly_comp1 i)) tau).
-  { intros m IH. simpl Nat.iter. unfold lie_deriv at 1 2.
-    change (sum (fun j => f'\_j * D[j] (Nat.iter m (lie_deriv f') (poly_comp1 i))) (S d) == mpoly_composition (sum (fun j => f\_j * D[j] (Nat.iter m (lie_deriv f) (poly_comp1 i))) (S d)) tau).
-    rewrite mpoly_composition_sum.
-    apply sum_ext; intros j Hj.
-    rewrite poly_composition_mult_comp, <-IH by lia.
-    unfold f'. rewrite (tuple_map_nth _ _ _ _ 0) by lia. reflexivity. }
-  induction n; apply step.
-  - intros j Hj. simpl Nat.iter.
-    rewrite <-pdiff_shift by eauto.
-    rewrite poly_comp1_composition, Htau by lia.
-    setoid_rewrite poly_pdiff_plus. rewrite poly_pdiff_const, add0. reflexivity.
-  - intros j Hj. rewrite IHn. apply (pdiff_shift y0); auto.
-Qed.
-End Shift.
-
 Section TaylorError.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -439,28 +482,14 @@ Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (y : E^(S d)) (i : nat) (rho : 
 Context `{rho_pos : !QPos rho}.
 Hypothesis Hi : (i < S d)%nat.
 
-Definition taylor_deriv n : E := (Nat.iter n (lie_deriv p) (poly_comp1 i)).[y].
-
-Lemma taylor_deriv_zero : taylor_deriv 0 == y\_i.
+Lemma taylor_deriv_zero : (taylor_deriv d p y i) 0 == y\_i.
 Proof. unfold taylor_deriv. cbn [Nat.iter]. apply poly_comp1_eval. Qed.
-
-Lemma taylor_deriv_shift k : taylor_deriv (S k) == sol_deriv d p y i (S k).
-Proof.
-  unfold sol_deriv, shifted_rhs, shift_mpoly. destruct (seq_to_tuple _ _) as [tau Htau].
-  assert (Htau' : forall j, (j < S d)%nat -> tau\_j == poly_comp1 j + const_to_mpoly (S d) y\_j)
-    by (intros; rewrite Htau; auto; reflexivity).
-  assert (Ey : eval_tuple_rec tau 0 == y).
-  { apply (tuple_nth_ext' _ _ 0 0); intros j Hj.
-    rewrite eval_tuple_rec_nth, Htau' by auto.
-    rewrite mpoly_add_spec, poly_comp1_eval, const_to_mpoly_eval, vec0_nth. ring. }
-  unfold taylor_deriv. rewrite (iter_shift y tau Htau' p i k Hi), mpoly_composition_spec, Ey. reflexivity.
-Qed.
 
 Section Ball.
 Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
-Local Abbreviation tsum t N := (vsum (tterm taylor_deriv t) N).
+Local Abbreviation tsum t N := (vsum (tterm (taylor_deriv d p y i) t) N).
 Local Abbreviation ssum t N := (vsum (tterm (sol_deriv d p y i) t) N).
 
 Lemma taylor_shift (t : Time) n : (tsum t (S n) == y\_i + ssum t (S n))%V.
@@ -468,7 +497,7 @@ Proof.
   rewrite !vsum_S_fun. unfold tterm at 1 3. cbn [act_pow]. change (![0]) with (1 : R). rewrite !vscale1.
   rewrite taylor_deriv_zero, (sol_deriv_zero d p y i Hi), (alg_zero (E := E)), vadd0_l.
   apply vadd_proper; [reflexivity|]. apply vsum_ext. intros k _. unfold tterm.
-  apply vscale_proper; [reflexivity|]. apply act_pow_setoid, taylor_deriv_shift.
+  apply vscale_proper; [reflexivity|]. apply act_pow_setoid, taylor_deriv_shift, Hi.
 Qed.
 
 Lemma eval_poly_act_vsum (q : @poly E) (x : Time) :

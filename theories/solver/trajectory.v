@@ -26,20 +26,6 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing: (ComRingTheory (A := R)).
 Local Open Scope algebra_scope.
 
-Lemma is_derivative_shift {V} `{NormedSpace (CR := CR) V} (g g' : R -> V) a r : is_derivative g g' (- r) r ->
-  is_derivative (fun s => g (s - a)) (fun s => g' (s - a)) (a - r) (a + r).
-Proof.
-  intros D eps He. destruct (D eps He) as [del [Hd ms]]. real_bound ms. exists del. split; [exact Hd|].
-  apply deriv_bound_intro. intros x y [X0 X1] [Y0 Y1] Hxy.
-  assert (I : forall z, a - r <= z -> z <= a + r -> in_interval (- r) r (z - a)).
-  { intros z Z0 Z1. split.
-    - setoid_replace (- r) with (a - r - a) by ring. apply le_plus_compat. auto.
-    - setoid_replace r with (a + r - a) by ring. apply le_plus_compat. auto. }
-  assert (E : y - a - (x - a) == y - x) by ring.
-  pose proof (ms (x - a) (y - a) (I x X0 X1) (I y Y0 Y1) ltac:(rewrite E; auto)) as B.
-  rewrite E in B. exact B.
-Qed.
-
 Lemma opp_le0 r : 0 <= r -> - r <= 0.
 Proof.
   intros Hr. setoid_replace (- r) with (0 - r) by ring. setoid_replace (0 : R) with (r - r) at 2 by ring.

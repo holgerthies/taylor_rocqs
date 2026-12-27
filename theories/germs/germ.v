@@ -156,6 +156,16 @@ Proof.
   apply le_le_plus_le; [apply E; left; reflexivity|apply IH; intros y Hy; apply E; right; exact Hy].
 Qed.
 
+Lemma lsum_add {X} (h h' : X -> R) l : lsum (fun x => h x + h' x) l == lsum h l + lsum h' l.
+Proof. induction l as [|y l IH]; cbn [lsum fold_right]; [ring|]. fold (lsum (fun x => h x + h' x) l) (lsum h l) (lsum h' l). rewrite IH. ring. Qed.
+
+Lemma lsum_const {X} (l : list X) (x : R) : lsum (fun _ => x) l == inject_Q (qnat (length l)) * x.
+Proof.
+  induction l as [|y l IH]; cbn [lsum fold_right length].
+  - setoid_replace (inject_Q (qnat 0)) with (0 : R) by (rewrite <- Q0; apply injectQ_proper; reflexivity). ring.
+  - fold (lsum (fun _ : X => x) l). rewrite IH, (injectQ_proper _ _ (qnat_S _)), archimedean.Qplus, Q1. ring.
+Qed.
+
 Lemma lsum_inject_Q {X} (c : X -> Q) l :
   lsum (fun x => inject_Q (c x)) l == inject_Q (fold_right (fun x s => c x + s)%Q 0%Q l).
 Proof. induction l as [|x l IH]; simpl; [rewrite Q0; reflexivity|rewrite IH, archimedean.Qplus; reflexivity]. Qed.
@@ -683,7 +693,20 @@ Proof.
     apply IH; [exact Hs|intros i Hi; apply Hf; lia].
 Qed.
 
-Definition inv_idx_fact (a : J) : R := inject_Q (/ inject_Z (Z.of_nat (idx_fact a))).
+(* 1 / a!, with the factorial computed in binary *)
+Fixpoint factZ (n : nat) : Z := match n with O => 1%Z | S k => (Z.of_nat n * factZ k)%Z end.
+Fixpoint mi_factZ d : multi_index d -> Z :=
+  match d with O => fun _ => 1%Z | S d' => fun a => (factZ (fst a) * mi_factZ d' (snd a))%Z end.
+Definition inv_idx_fact (a : J) : R := inject_Q (/ inject_Z (mi_factZ idx_dim (to_mi a))).
+
+Lemma inv_idx_fact_eq a : inv_idx_fact a = inject_Q (/ inject_Z (Z.of_nat (idx_fact a))).
+Proof.
+  assert (F : forall n, factZ n = Z.of_nat (fact n)).
+  { induction n as [|n IH]; [reflexivity|]. change (factZ (S n)) with (Z.of_nat (S n) * factZ n)%Z. rewrite IH, <- Nat2Z.inj_mul. reflexivity. }
+  assert (G : forall d (b : multi_index d), mi_factZ d b = Z.of_nat (mi_fact d b)).
+  { induction d as [|d IH]; intros b; [reflexivity|]. cbn [mi_factZ mi_fact]. rewrite F, IH, <- Nat2Z.inj_mul. reflexivity. }
+  unfold inv_idx_fact, idx_fact. rewrite G. reflexivity.
+Qed.
 
 Definition germ_term (c : J -> E) (x : point) (a : J) : E :=
   (inv_idx_fact a *: act_mono idx_dim (fun i => tuple_nth i x 0) (to_mi a) (c a))%V.
@@ -710,13 +733,13 @@ Lemma germ_term_bound c rho x a N : (0 <= rho)%Q -> coords_le x (inject_Q (rho /
 Proof.
   intros Hr Hx Ha; unfold germ_term; rewrite norm_scale.
   assert (Hf : 0 <= inv_idx_fact a)
-    by (unfold inv_idx_fact; rewrite <- Q0; apply Qle, Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia).
+    by (rewrite inv_idx_fact_eq, <- Q0; apply Qle, Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia).
   assert (Hrho : 0 <= (inject_Q rho : R)) by (rewrite <- Q0; apply Qle, Hr).
   assert (Hhalf : inject_Q (rho / 2) == inv2 * (inject_Q rho : R)).
   { pose proof (npow_inv2 (R := CR) 1) as I; cbn [npow two_pow] in I; rewrite mul1 in I.
     rewrite I, <- archimedean.Qmult; apply injectQ_proper; unfold Qdiv; apply Qmult_comm. }
   assert (W : inject_Q (hurwitz_weight rho a) == npow (inject_Q rho) (degree a) * inv_idx_fact a).
-  { unfold hurwitz_weight, inv_idx_fact, Qdiv; rewrite archimedean.Qmult, npow_inject_Qpower; reflexivity. }
+  { unfold hurwitz_weight, Qdiv; rewrite inv_idx_fact_eq, archimedean.Qmult, npow_inject_Qpower; reflexivity. }
   assert (B : `|act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (c a)|
               <= npow inv2 (degree a) * npow (inject_Q rho) (degree a) * `|c a|).
   { rewrite <- npow_mult. apply act_mono_bound; [apply mul_pos_pos; [apply inv2_pos|exact Hrho]|].
@@ -907,13 +930,13 @@ Proof.
   - rewrite vsub_vadd. apply (le_trans _ _ _ (mul_le_compat_pos Hs (norm_triangle _ _))). rewrite !distrL.
     apply le_le_plus_le; [|exact IH]. clear IH. unfold germ_term. rewrite <- vscale_vsub, norm_scale.
     assert (Hf : 0 <= inv_idx_fact a)
-      by (unfold inv_idx_fact; rewrite <- Q0; apply Qle, Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia).
+      by (rewrite inv_idx_fact_eq, <- Q0; apply Qle, Qinv_le_0_compat; unfold QArith_base.Qle; simpl; lia).
     assert (Hrho : 0 <= (inject_Q rho : R)) by (rewrite <- Q0; apply Qle, Hr).
     assert (Hhalf : s == inv2 * (inject_Q rho : R)).
     { unfold s. pose proof (npow_inv2 (R := CR) 1) as I; cbn [npow two_pow] in I; rewrite mul1 in I.
       rewrite I, <- archimedean.Qmult; apply injectQ_proper; unfold Qdiv; apply Qmult_comm. }
     assert (W : inject_Q (hurwitz_weight rho a) == npow (inject_Q rho) (degree a) * inv_idx_fact a).
-    { unfold hurwitz_weight, inv_idx_fact, Qdiv; rewrite archimedean.Qmult, npow_inject_Qpower; reflexivity. }
+    { unfold hurwitz_weight, Qdiv; rewrite inv_idx_fact_eq, archimedean.Qmult, npow_inject_Qpower; reflexivity. }
     pose proof (act_mono_lip idx_dim (fun i => tuple_nth i x 0%V) (fun i => tuple_nth i x' 0%V) (to_mi a) (c a) s e Hs E0) as B.
     assert (B' := B ltac:(intros i Hi; repeat split; [apply Hx, Hi|apply Hx', Hi|specialize (He i Hi); rewrite vsub_nth in He by exact Hi; exact He])).
     clear B. change (mi_degree idx_dim (to_mi a)) with (degree a) in B'.
@@ -1080,7 +1103,7 @@ Proof.
     apply vadd_proper; [|reflexivity]. unfold split_term, germ_term; simpl.
     specialize (Fa b c k (or_introl eq_refl)). rewrite <- (Aa b c k (or_introl eq_refl)) at 2. rewrite to_mi_add.
     rewrite act_mono_scale, act_mono_mul, alg_scale_mul, mul_vscale_r, <- !vscale_mul.
-    apply vscale_proper; [|reflexivity]. unfold inv_idx_fact. rewrite <- !archimedean.Qmult. apply injectQ_proper.
+    apply vscale_proper; [|reflexivity]. rewrite !inv_idx_fact_eq, <- !archimedean.Qmult. apply injectQ_proper.
     pose proof (idx_fact_pos b); pose proof (idx_fact_pos c). rewrite <- Fa, !Nat2Z.inj_mul, !inject_Z_mult.
     assert (k <> 0%nat) by (intros ->; pose proof (idx_fact_pos a); lia).
     match goal with |- ?u == ?v => change (Qeq u v) end. field. repeat split; unfold Qeq; simpl; lia.
@@ -1164,7 +1187,7 @@ Local Open Scope algebra_scope.
 
 Lemma inv_idx_fact_nat n : inv_idx_fact n == (inject_Q (1 # Pos.of_nat (fact n)) : R).
 Proof.
-  unfold inv_idx_fact; rewrite nat_fact; apply injectQ_proper.
+  rewrite inv_idx_fact_eq, nat_fact; apply injectQ_proper.
   rewrite <- (Nat2Pos.id (fact n)) at 1 by apply fact_neq_0; rewrite positive_nat_Z.
   reflexivity.
 Qed.

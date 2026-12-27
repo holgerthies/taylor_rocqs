@@ -845,6 +845,23 @@ Proof.
   induction n as [|n IHn]; simpl; [reflexivity|]. apply ring_eq_mult_eq; [apply Hfg; lia|exact IHn].
 Qed.
 
+Lemma npow_add_splits (x y : A) n : npow (x + y) n == wsum (nat_splits n) (fun b c => npow x b * npow y c).
+Proof.
+  induction n as [|n IH]; [cbn; ring|].
+  rewrite nat_splits_succ. cbn [npow]. rewrite IH, wsum_mul_l. apply wsum_ext. intros b c. cbn [npow]. ring.
+Qed.
+
+Lemma monomial_value_add e (f g : nat -> A) a :
+  monomial_value e (fun i => f i + g i) a == wsum (mi_splits e a) (fun b c => monomial_value e f b * monomial_value e g c).
+Proof.
+  revert f g a; induction e as [|e IH]; intros f g a; [cbn; ring|].
+  rewrite mi_wsum_S. cbn [monomial_value fst snd]. rewrite IH, npow_add_splits, wsum_mul_r.
+  apply wsum_ext. intros b c. rewrite wsum_mul_l. apply wsum_ext. intros b' c'. ring.
+Qed.
+
+Lemma monomial_value_const e (r : A) a : monomial_value e (fun _ => r) a == npow r (mi_degree e a).
+Proof. induction e as [|e IH]; [reflexivity|]. destruct a as [n b]. cbn [monomial_value mi_degree fst snd]. rewrite IH, npow_plus. reflexivity. Qed.
+
 Lemma eval_cons_sum e (p : @mpoly A (S e)) hd (tl : A^e) B : (length p <= B)%nat ->
   p.[tuple_cons hd tl] == lsum (fun i => (nth i p (0 : @mpoly A e)).[tl] * npow hd i) (seq 0 B).
 Proof.
@@ -934,7 +951,7 @@ Proof.
   rewrite act_mono_value, Hc, derivatives_coeff.
   rewrite (monomial_value_ext (S d) _ (fun i => tuple_nth i x 0) a) by (intros i Hi; apply (tuple_nth_ext2 x x); [reflexivity|exact Hi]).
   assert (F : inv_idx_fact (J := multi_index (S d)) a * ntimes (idx_fact a) 1 == (1 : R)).
-  { rewrite <- ntimes_embed. unfold inv_idx_fact; rewrite embNatQ, <- archimedean.Qmult, <- Q1; apply injectQ_proper.
+  { rewrite <- ntimes_embed. rewrite inv_idx_fact_eq, embNatQ, <- archimedean.Qmult, <- Q1; apply injectQ_proper.
     rewrite Qmult_comm; apply Qmult_inv_r. pose proof (idx_fact_pos a) as P.
     intros Ez; unfold QArith_base.Qeq in Ez; cbn [Qnum Qden inject_Z] in Ez; lia. }
   rewrite <- ntimes_mult, ntimes_vscale, <- vscale_mul, F, vscale1. apply mulC.

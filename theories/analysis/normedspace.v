@@ -28,7 +28,7 @@
          multiplication, an algebra acting on itself by multiplication, and A acting on
          E^d componentwise
 *)
-From Stdlib Require Import QArith Arith Psatz List.
+From Stdlib Require Import QArith Arith Psatz List Permutation.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveMinMax Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean.
@@ -190,6 +190,20 @@ Qed.
 
 Lemma vsum_list_ext {I} (h h' : I -> E) l : (forall x, h x == h' x) -> vsum_list h l == vsum_list h' l.
 Proof. intros Eh; induction l as [|x l IH]; simpl; [reflexivity|]. rewrite (Eh x), IH. reflexivity. Qed.
+
+Lemma vsum_list_ext_in {X} (G G' : X -> E) l : (forall x, In x l -> G x == G' x) -> vsum_list G l == vsum_list G' l.
+Proof.
+  induction l as [|y l IH]; intros Eg; cbn [vsum_list fold_right]; [reflexivity|].
+  apply vadd_proper; [apply Eg; left; reflexivity|apply IH; intros; apply Eg; right; assumption].
+Qed.
+
+Lemma vsum_list_perm {X} (G : X -> E) l l' : Permutation l l' -> vsum_list G l == vsum_list G l'.
+Proof.
+  induction 1 as [|x l l' _ IH|x y l|l1 l2 l3 _ IH1 _ IH2]; cbn [vsum_list fold_right]; [reflexivity| | |].
+  - apply vadd_proper; [reflexivity|exact IH].
+  - rewrite <- !vaddA. apply vadd_proper; [apply vaddC|reflexivity].
+  - rewrite IH1. exact IH2.
+Qed.
 
 Lemma norm_vsum_list {I} (f : I -> E) l :
   `|vsum_list f l| <= fold_right (fun i s => `|f i| + s) 0 l.
@@ -646,6 +660,9 @@ Proof. rewrite !vopp_scale. apply act_vscale_r. Qed.
 
 Lemma act_vsub_l a b (x : E) : ((a - b) · x == a · x - b · x)%V.
 Proof. unfold vsub. rewrite act_vadd_l, act_vopp_l. reflexivity. Qed.
+
+Lemma act_zero (e : E) : act (0 : A) e == 0%V.
+Proof. rewrite alg_zero, <- (vscale_zero (0%V : A)), act_vscale_l. apply vscale_zero. Qed.
 
 Lemma act_vsub_r a (x y : E) : (a · (x - y) == a · x - a · y)%V.
 Proof. unfold vsub. rewrite act_vadd_r, act_vopp_r. reflexivity. Qed.

@@ -15,7 +15,7 @@ From Stdlib Require Import QArith Qminmax List Arith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean powers polynomial polyivp transfer normedspace derivative.
-Require Import powerseries odesolution multiindex germ germcomp germode polystep trajectory ball breal ballstep ballsolver ballreal.
+Require Import powerseries odesolution multiindex germ polygerm germcomp germode polystep trajectory ball breal ballstep ballsolver ballreal.
 
 Section Correct.
 Context `{CR : ConstructiveReals}.
@@ -34,47 +34,9 @@ Variables (d : nat) (p : (@mpoly E (S d))^(S d)).
 Theorem solution_analytic a b (Y : R -> E^(S d)) i : ode_solution (poly_field p) a b Y -> (i <= d)%nat ->
   analytic_on (J := nat) (K := R) (fun t => in_interval a b (t\_0)) (fun t => (Y (t\_0))\_i).
 Proof.
-  intros DY Hi c Ic. set (s := c\_0) in *. set (ys := Y s). set (rho := qpow 2 0).
-  assert (Hi' : (i < S d)%nat) by lia.
-  set (M := rhs_boundQ d p ys rho). set (M0 := rhs_boundQ_pos d p ys rho : (0 < M)%Q).
-  set (g1 := germ_const (E := E) (rad_t rho M) (rad_t_pos rho M (qpos (q := rho)) M0) (ys\_i)).
-  set (g2 := ygerm (rhs_series d p ys) rho M (qpos (q := rho)) M0 (rhs_series_l1 d p ys rho) i Hi').
-  exists (germ_add g1 g2). intros x Hx Ix. set (h := x\_0 - s).
-  (* the local solution at ys solves the equation on [s - tmax, s + tmax] *)
-  set (Tm := inject_Q (tmax rho M) : R).
-  assert (DZ : ode_solution (poly_field p) (s - Tm) (s + Tm) (step_solution d p rho s ys)).
-  { assert (D : ode_solution (poly_field p) (- Tm) Tm (local_solution d p ys rho)).
-    { refine (is_derivative_on_mono _ _ _ _ _ (local_solution_ode_ball (Time := R) d p ys rho (sol d p ys rho) (sol_germ d p ys rho))).
-      intros t [T0 T1]. apply abs_between; assumption. }
-    exact (is_derivative_shift _ _ s _ D). }
-  assert (Hh : `|h| <= Tm).
-  { specialize (Hx 0%nat ltac:(cbn; lia)). rewrite vsub_nth in Hx by (cbn; lia). apply (le_trans _ _ _ Hx), archimedean.Qle.
-    cbn [germ_add germ_radius g1 g2 germ_const ygerm]. unfold tmax, Qdiv. apply Qmult_le_compat_r; [apply Q.le_min_l|discriminate]. }
-  assert (E0 : Y s == step_solution d p rho s ys s) by (symmetry; apply step_solution_start).
-  assert (T0 : 0 <= Tm) by (apply (le_trans _ _ _ (norm_nonneg h) Hh)).
-  destruct (abs_interval h Tm Hh) as [Hl Hu].
-  assert (Lo : s - Tm <= x\_0).
-  { apply sub_le. setoid_replace (x\_0 - (s - Tm)) with (h - - Tm) by (unfold h; ring). apply sub_nonneg, Hl. }
-  assert (Up : x\_0 <= s + Tm).
-  { apply sub_le. setoid_replace (s + Tm - x\_0) with (Tm - h) by (unfold h; ring). apply sub_nonneg, Hu. }
-  assert (Ls : s - Tm <= s) by (apply sub_le; setoid_replace (s - (s - Tm)) with Tm by ring; exact T0).
-  assert (Us : s <= s + Tm) by (apply sub_le; setoid_replace (s + Tm - s) with Tm by ring; exact T0).
-  assert (Key : Y (x\_0) == step_solution d p rho s ys (x\_0)).
-  { apply vsub_eq. apply (le_cases s (x\_0)); intros S0.
-    - rewrite (solution_unique d p s (x\_0) Y _ s (solution_restrict _ _ _ _ _ _ (proj1 Ic) (proj2 Ix) DY)
-        (solution_restrict _ _ _ _ _ _ Ls Up DZ) (conj (le_refl _) S0) E0 (x\_0) (conj S0 (le_refl _))).
-      rewrite vsub_diag, norm_vzero. apply le_refl.
-    - rewrite (solution_unique d p (x\_0) s Y _ s (solution_restrict _ _ _ _ _ _ (proj1 Ix) (proj2 Ic) DY)
-        (solution_restrict _ _ _ _ _ _ Lo Us DZ) (conj S0 (le_refl _)) E0 (x\_0) (conj (le_refl _) S0)).
-      rewrite vsub_diag, norm_vzero. apply le_refl. }
-  pose proof (in_half_radius_time (K := R) g1 h Hh) as H1. pose proof (in_half_radius_time (K := R) g2 h Hh) as H2.
-  rewrite (germ_eval_ext _ (germ_add g1 g2) _ (time_point h) Hx (coords_le_min _ _ _ H1 H2)); [|reflexivity|].
-  - rewrite (germ_eval_add g1 g2 _ H1 H2). unfold g1 at 1. rewrite germ_const_eval.
-    assert (Sb : tuple_nth i (sol d p ys rho h) 0%V == germ_eval g2 (time_point h) H2) by exact (sol_germ d p ys rho h Hh i Hi' H2).
-    rewrite <- Sb.
-    rewrite Key. unfold step_solution. rewrite local_solution_nth, alg_add by exact Hi'. fold h.
-    apply vadd_proper; [reflexivity|]. apply tuple_nth_ext2; [reflexivity|exact Hi'].
-  - intros k Hk. cbn in Hk. assert (k = 0%nat) as -> by lia. rewrite vsub_nth by (cbn; lia). reflexivity.
+  intros DY Hi. apply (ode_solution_analytic (poly_field p) a b Y DY); [|lia]. intros s _ j Hj.
+  destruct (poly_analytic d (p\_j) (fun _ => True) (Y s) I) as [g Eg]. exists g. intros x Hx.
+  rewrite poly_field_nth by exact Hj. apply Eg. exact I.
 Qed.
 End Run.
 

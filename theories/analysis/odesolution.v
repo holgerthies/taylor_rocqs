@@ -572,6 +572,20 @@ Qed.
 
 End Cover.
 
+Lemma is_derivative_shift (g g' : R -> E) a r : is_derivative g g' (- r) r ->
+  is_derivative (fun s => g (s - a)) (fun s => g' (s - a)) (a - r) (a + r).
+Proof.
+  intros D eps He. destruct (D eps He) as [del [Hd ms]]. real_bound ms. exists del. split; [exact Hd|].
+  apply deriv_bound_intro. intros x y [X0 X1] [Y0 Y1] Hxy.
+  assert (I : forall z, a - r <= z -> z <= a + r -> in_interval (- r) r (z - a)).
+  { intros z Z0 Z1. split.
+    - setoid_replace (- r) with (a - r - a) by ring. apply le_plus_compat. auto.
+    - setoid_replace r with (a + r - a) by ring. apply le_plus_compat. auto. }
+  assert (Ed : y - a - (x - a) == y - x) by ring.
+  pose proof (ms (x - a) (y - a) (I x X0 X1) (I y Y0 Y1) ltac:(rewrite Ed; auto)) as B.
+  rewrite Ed in B. exact B.
+Qed.
+
 Lemma differentiable_bounded (w w' : R -> E) a b : is_derivative w w' a b ->
   exists B : Q, (0 <= B)%Q /\ forall t, in_interval a b t -> `|w t| <= inject_Q B.
 Proof.

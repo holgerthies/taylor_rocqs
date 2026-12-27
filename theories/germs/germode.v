@@ -14,15 +14,20 @@
    Main results:
      ode_local_solution : the solution satisfies y_i'(t) = F_i(y(t)) for |t| <= tmax,
          for time in a normed algebra acting on E
-     ode_unique : if F is given near a solution y by germs with common rho and M, every
-         solution that agrees with y at one point of [a, b] agrees with y on [a, b]
-     solution_unique : the same for polynomial vector fields, without conditions
+     ode_local_solution_unique : every solution through y0 at time s agrees with the local
+         solution y0 + u(t - s) on its whole domain |t - s| <= tmax
+     ode_unique_steps : solutions that agree at t_0 agree on [t_0, t_n], if each step is within
+         the domain of the local solution at t_k
+     solution_unique : for polynomial vector fields, two solutions that agree at one point agree
+         on [a, b]
+     ode_solution_analytic : if F is given by germs around every y(s), the solution y is analytic
+     ode_steps_analytic : under the assumptions of ode_unique_steps, the solution is analytic
 *)
 From Stdlib Require Import ZArith QArith Qminmax Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
-From Stdlib Require Import Reals.Abstract.ConstructiveReals.
+From Stdlib Require Import Reals.Abstract.ConstructiveReals Reals.Abstract.ConstructiveMinMax.
 Require Import tuple algebra archimedean multiindex hurwitz formalsolution hurwitzcomp.
-Require Import powers polynomial polyivp normedspace derivative powerseries odesolution germ polygerm germcomp.
+Require Import powers polynomial polyivp normedspace derivative powerseries odesolution germ polygerm germcomp germanalytic.
 
 Local Open Scope algebra_scope.
 
@@ -69,8 +74,11 @@ Qed.
 Lemma bound_y_nonneg : (0 <= bound_y)%Q.
 Proof. rewrite bound_y_eq. apply Qle_shift_div_l; lra. Qed.
 
+Lemma tmax_pos : (0 < tmax)%Q.
+Proof. unfold tmax. pose proof rad_t_pos. apply Qlt_shift_div_l; lra. Qed.
+
 Lemma tmax_nonneg : (0 <= tmax)%Q.
-Proof. unfold tmax. pose proof rad_t_pos. apply Qle_shift_div_l; lra. Qed.
+Proof. apply Qlt_le_weak, tmax_pos. Qed.
 
 Lemma y_zero i : (i < d)%nat -> tau (hurwitz_var i) 0%nat == 0.
 Proof. intros Hi. exact (proj2 (power_series_solution_component F i Hi)). Qed.
@@ -173,6 +181,22 @@ Qed.
 End Correctness.
 
 (** * Uniqueness *)
+(* finitely many properties that hold for small r and large M hold for a common r and M *)
+Lemma common_bounds (P : nat -> Q -> Q -> Type) d :
+  (forall i r r' M M', (0 < r')%Q -> (r' <= r)%Q -> (M <= M')%Q -> P i r M -> P i r' M') ->
+  (forall i, (i < d)%nat -> { r : Q & { M : Q & ((0 < r)%Q * P i r M)%type } }) ->
+  { r : Q & { M : Q & ((0 < r)%Q * (0 < M)%Q * (forall i, (i < d)%nat -> P i r M))%type } }.
+Proof.
+  intros Mono. induction d as [|d IH]; intros H.
+  - exists 1%Q, 1%Q. split; [split; reflexivity|]. intros i Hi. exfalso. lia.
+  - destruct (IH (fun i Hi => H i (Nat.lt_lt_succ_r _ _ Hi))) as [r [M [[r0 M0] B]]]. destruct (H d (Nat.lt_succ_diag_r d)) as [r1 [M1 [r1p B1]]].
+    pose proof (Q.min_glb_lt _ _ _ r0 r1p) as m0. exists (Qmin r r1), (Qmax M M1). split; [split; [exact m0|]|].
+    + apply (Qlt_le_trans _ _ _ M0), Q.le_max_l.
+    + intros i Hi. destruct (Nat.eq_dec i d) as [->|Ne].
+      * apply (Mono d r1 _ M1 _ m0); [apply Q.le_min_r|apply Q.le_max_r|exact B1].
+      * apply (Mono i r _ M _ m0); [apply Q.le_min_l|apply Q.le_max_l|apply B; lia].
+Qed.
+
 Section Uniqueness.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).
@@ -180,39 +204,167 @@ Local Notation R := (CRcarrier CR).
 Add Ring KRing4: (ComRingTheory (A := R)).
 Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 
-Theorem ode_unique {d} (F : E^d -> E^d) a b (rho M : Q) y z s : (0 < rho)%Q ->
-  (forall t, in_interval a b t -> exists c : E^d, `|y t - c| <= inject_Q (rho / 4) /\
-     forall i, (i < d)%nat -> exists g : germ (J := multi_index d) (E := E),
-       germ_radius g = rho /\ germ_bound g = M /\ forall v Hv, (F v)\_i == germ_eval g (v - c)%V Hv) ->
-  ode_solution F a b y -> ode_solution F a b z ->
+Lemma norm_half_radius {d} (g : germ (J := multi_index d) (E := E)) (v : E^d) : `|v| <= inject_Q (germ_radius g / 2) -> in_half_radius (K := E) g v.
+Proof. intros Hv k Hk. exact (le_trans _ _ _ (norm_le_max_norm (CR := CR) v k Hk) Hv). Qed.
+
+(* uniqueness on [a, b] if one of the solutions stays strictly inside a ball where F is given by germs *)
+Lemma ode_unique_ball {d} (F : E^d -> E^d) (c : E^d) (rho M q : Q) a b y z s : (q < rho / 2)%Q ->
+  (forall i, (i < d)%nat -> exists g : germ (J := multi_index d) (E := E), germ_radius g = rho /\ germ_bound g = M /\
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - c)%V Hx) ->
+  ode_solution F a b y -> ode_solution F a b z -> (forall t, in_interval a b t -> `|y t - c| <= inject_Q q) ->
   in_interval a b s -> y s == z s -> forall t, in_interval a b t -> y t == z t.
 Proof.
-  intros Hr HF Dy Dz Is Es t It. apply vsub_eq.
-  assert (Q4 : (0 < rho / 4)%Q) by (apply Qlt_shift_div_l; lra).
-  assert (L0 : (0 <= Qmax 0 M / rho)%Q) by (apply Qle_shift_div_l; [exact Hr|rewrite Qmult_0_l; apply Q.le_max_l]).
-  rewrite (gronwall_zero _ _ a b (Qmax 0 M / rho) (rho / 4) s (deriv_vsub _ _ _ _ _ Dy Dz) L0 Q4); auto;
+  intros Hq HF Dy Dz HD Is Es t It. apply vsub_eq.
+  rewrite (gronwall_zero _ _ a b (Qmax 0 (M / rho)) (rho / 2 - q) s (deriv_vsub _ _ _ _ _ Dy Dz) (Q.le_max_l _ _) ltac:(lra)); auto;
     [rewrite norm_vzero; apply le_refl| |cbv beta; rewrite Es; apply vsub_diag].
-  clear t It. intros t It Hu. cbv beta in *. destruct (HF t It) as [c [Hc G]].
-  assert (Hy : `|y t - c| <= inject_Q (rho / 2)).
-  { apply (le_trans _ _ _ Hc), archimedean.Qle.
-    assert (Eq : (rho / 2 == rho / 4 + rho / 4)%Q) by field. rewrite Eq. lra. }
-  assert (Hz : `|z t - c| <= inject_Q (rho / 2)).
+  clear t It. intros t It Hu. cbv beta in *.
+  assert (Yt : `|y t - c| <= inject_Q (rho / 2)) by (apply (le_trans _ _ _ (HD t It)), archimedean.Qle; lra).
+  assert (Zt : `|z t - c| <= inject_Q (rho / 2)).
   { apply (le_trans _ _ _ (norm_vsub_triangle _ (y t) _)). rewrite norm_vsub_sym.
-    apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ Hu Hc)). rewrite <- archimedean.Qplus. apply archimedean.Qle.
-    assert (Eq : (rho / 4 + rho / 4 == rho / 2)%Q) by field. rewrite Eq. apply Qle_refl. }
-  apply max_norm_lub; [apply mul_pos_pos; [apply inject_Q_nonneg, L0|apply norm_nonneg]|]. intros i Hi.
-  destruct (G i Hi) as [g [Er [EM Eg]]].
-  assert (Dom : forall v : E^d, `|v - c| <= inject_Q (rho / 2) -> in_half_radius (K := E) g (v - c)%V).
-  { intros v Hv k Hk. rewrite Er. apply (le_trans _ _ _ (norm_le_max_norm (CR := CR) (v - c)%V k Hk) Hv). }
+    apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ Hu (HD t It))). rewrite <- archimedean.Qplus. apply archimedean.Qle. lra. }
+  apply max_norm_lub; [apply mul_pos_pos; [apply inject_Q_nonneg, Q.le_max_l|apply norm_nonneg]|]. intros i Hi.
+  destruct (HF i Hi) as [g [Er [EM Eg]]]. rewrite <- Er in Yt, Zt.
   rewrite vsub_nth, !(tuple_nth_default (F _) i vzero 0 Hi) by exact Hi.
-  rewrite (Eg (y t) (Dom _ Hy)), (Eg (z t) (Dom _ Hz)).
+  rewrite (Eg _ (norm_half_radius g _ Yt)), (Eg _ (norm_half_radius g _ Zt)).
   apply (le_trans _ (inject_Q (germ_bound g / germ_radius g) * `|y t - z t|)).
   - apply germ_eval_lipschitz; [apply norm_nonneg|]. intros k Hk.
     apply (le_trans _ (`|tuple_nth k (y t - z t)%V vzero|)); [|apply (norm_le_max_norm (CR := CR)), Hk].
     rewrite !vsub_nth by exact Hk. set (u := tuple_nth k (y t) vzero). set (w := tuple_nth k (z t) vzero).
     unfold vsub at 2 3. rewrite vsub_vadd, vsub_diag, vadd0. apply le_refl.
-  - rewrite Er, EM, !(mulC _ (`|y t - z t|)). apply mul_le_compat_pos; [apply norm_nonneg|]. apply archimedean.Qle.
-    unfold Qdiv. apply Qmult_le_compat_r; [apply Q.le_max_r|apply Qinv_le_0_compat, Qlt_le_weak, Hr].
+  - rewrite Er, EM, !(mulC _ (`|y t - z t|)). apply mul_le_compat_pos; [apply norm_nonneg|]. apply archimedean.Qle, Q.le_max_r.
+Qed.
+
+(* germs with a common radius and bound as a tuple of series *)
+Lemma germs_tuple {d} (F : E^d -> E^d) (y0 : E^d) (rho M : Q) (Hr : (0 < rho)%Q) :
+  (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }) ->
+  { f : (H[multi_index d, E])^d & { Hf : forall i, (i < d)%nat -> l1_bounded (f\_i) rho M |
+     forall i (Hi : (i < d)%nat) (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) (F_germ f rho M Hr Hf i Hi) (x - y0)%V Hx } }.
+Proof.
+  intros G.
+  destruct (seq_to_tuple (def := 0) (fun j => match lt_dec j d with left Hj => germ_coeffs (proj1_sig (G j Hj)) | right _ => 0 end) d) as [f Ef].
+  assert (Ef' : forall j (Hj : (j < d)%nat), f\_j = germ_coeffs (proj1_sig (G j Hj))).
+  { intros j Hj. rewrite (Ef j Hj). destruct (lt_dec j d) as [Hj'|]; [|contradiction]. rewrite (Peano_dec.le_unique _ _ Hj' Hj). reflexivity. }
+  assert (Hf : forall j, (j < d)%nat -> l1_bounded (f\_j) rho M).
+  { intros j Hj. rewrite (Ef' j Hj). destruct (G j Hj) as [g [Er [EM Eg]]]. cbn [proj1_sig]. rewrite <- Er, <- EM. apply germ_bounded. }
+  exists f, Hf.
+  intros j Hj x Hx. pose proof (Ef' j Hj) as Efj. destruct (G j Hj) as [g [Er [EM Eg]]]. cbn [proj1_sig] in Efj.
+    assert (Hx' : in_half_radius (K := E) g (x - y0)%V) by (intros k Hk; rewrite Er; exact (Hx k Hk)).
+    rewrite (Eg x Hx'). apply germ_eval_ext; [intros a'; rewrite <- Efj; reflexivity|reflexivity].
+Qed.
+
+(* germs of the components of F around y0 can be given the same radius and bound *)
+Lemma common_germs {d} (F : E^d -> E^d) (y0 : E^d) :
+  (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) |
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }) ->
+  { rho : Q & { M : Q & ((0 < rho)%Q * (0 < M)%Q * (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }))%type } }.
+Proof.
+  intros HF. apply (common_bounds (fun j rho M => { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
+    forall (x : E^d) Hx, (F x)\_j == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }) d).
+  { intros j r r' m m' r0 Rr Mm [g [Er [EM Eg]]].
+    assert (B : l1_bounded (germ_coeffs g) r' m').
+    { apply (l1_bounded_bound_le _ _ m _ Mm), (l1_bounded_radius_le _ r); [apply Qlt_le_weak, r0|exact Rr|]. rewrite <- Er, <- EM. apply germ_bounded. }
+    exists {| germ_coeffs := germ_coeffs g; germ_radius := r'; germ_bound := m'; germ_radius_pos := r0; germ_l1 := B |}.
+    split; [reflexivity|split; [reflexivity|]]. intros x Hx.
+    assert (Hx' : in_half_radius (K := E) g (x - y0)%V).
+    { intros k Hk. apply (le_trans _ _ _ (Hx k Hk)), archimedean.Qle. cbn [germ_radius]. rewrite Er. unfold Qdiv. apply Qmult_le_compat_r; [exact Rr|discriminate]. }
+    rewrite (Eg x Hx'). apply germ_eval_ext; reflexivity. }
+  { intros j Hj. destruct (HF j Hj) as [g Eg]. exists (germ_radius g), (germ_bound g). split; [apply germ_radius_pos|]. exists g. auto. }
+Qed.
+
+Lemma germ_eval_time_zero (g : germ (J := nat) (E := E)) Hx : germ_coeffs g 0%nat == 0 -> germ_eval g (time_point (0 : R)) Hx == 0%V.
+Proof.
+  intros G0. symmetry. apply (germ_eval_unique _ _ _ _ 0). intros N.
+  rewrite germ_partial_tterm, (vsum_ext _ (fun _ => 0%V)), vsum_vzero, vsub_diag, norm_vzero.
+  - rewrite Q0. setoid_replace (npow inv2 N * 0) with (0 : R) by ring. apply le_refl.
+  - intros [|n] _; unfold tterm; cbn [act_pow].
+    + rewrite G0, alg_zero. apply vscale_vzero.
+    + rewrite act_zero. apply vscale_vzero.
+Qed.
+
+Lemma solution_tuple_bound {d} (f : (H[multi_index d, E])^d) (rho M : Q) (Hrho : (0 < rho)%Q) (HM : (0 < M)%Q)
+  (Hf : forall i, (i < d)%nat -> l1_bounded (f\_i) rho M) (v : R) : `|v| <= inject_Q (tmax rho M) ->
+  `|solution_tuple f rho M Hrho HM Hf v| <= inject_Q (bound_y rho M).
+Proof.
+  intros Hv. apply max_norm_lub; [apply inject_Q_nonneg, bound_y_nonneg; assumption|]. intros j Hj.
+  exact (Y_bound f rho M Hrho HM Hf _ (solution_tuple_germ f rho M Hrho HM Hf) j Hj v Hv).
+Qed.
+
+(** The local solution y0 + u(t - s) is the only solution through y0 at time s, on its whole domain *)
+Theorem ode_local_solution_unique {d} (f : (H[multi_index d, E])^d) (rho M : Q) (Hrho : (0 < rho)%Q) (HM : (0 < M)%Q)
+  (Hf : forall i, (i < d)%nat -> l1_bounded (f\_i) rho M) (F : E^d -> E^d) (y0 : E^d) a b (y : R -> E^d) s :
+  (forall i (Hi : (i < d)%nat) (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) (F_germ f rho M Hrho Hf i Hi) (x - y0)%V Hx) ->
+  ode_solution F a b y -> in_interval a b s -> y s == y0 ->
+  forall t, in_interval a b t -> `|t - s| <= inject_Q (tmax rho M) -> y t == (y0 + solution_tuple f rho M Hrho HM Hf (t - s))%V.
+Proof.
+  intros HF Dy Is Ey t It Ht. set (u := solution_tuple f rho M Hrho HM Hf). set (Tm := inject_Q (tmax rho M) : R) in *.
+  pose proof (solution_tuple_germ f rho M Hrho HM Hf) as Hu. fold u in Hu.
+  pose proof (solution_tuple_bound f rho M Hrho HM Hf) as Bu. fold u Tm in Bu.
+  assert (Bh : (bound_y rho M < rho / 2)%Q).
+  { rewrite (bound_y_eq rho M HM). apply Qlt_shift_div_l; [reflexivity|]. assert (Eq : (8 * rho / 27 * 2 == rho * Qmake 16 27)%Q) by field. rewrite Eq. lra. }
+  assert (Dz : ode_solution F (s - Tm) (s + Tm) (fun t => (y0 + u (t - s))%V)).
+  { assert (D : ode_solution F (- Tm) Tm (fun t => (y0 + u t)%V)).
+    { apply is_derivative_on_vadd_const. apply (snd (is_derivative_components _ _ _ _)). intros j Hj.
+      refine (is_derivative_on_mono _ _ _ _ _ (ode_local_solution f rho M Hrho HM Hf u Hu j Hj (fun t => tuple_nth j (F (y0 + u t)%V) 0%V) _)).
+      - intros v [T0 T1]. apply abs_between; assumption.
+      - intros v Hx Hv. rewrite (tuple_nth_default (F _) j vzero 0 Hj).
+        assert (Ed : (y0 + u v - y0 == u v)%V) by apply vsub_vadd_l.
+        assert (Hv' : in_half_radius (K := E) (F_germ f rho M Hrho Hf j Hj) (y0 + u v - y0)%V).
+        { apply norm_half_radius. rewrite Ed. apply (le_trans _ _ _ (Bu v Hv)), archimedean.Qle, Qlt_le_weak, Bh. }
+        rewrite (HF j Hj _ Hv'). apply germ_eval_ext; [reflexivity|].
+        intros k Hk. apply (tuple_nth_proper k _ _ Ed). reflexivity. }
+    exact (is_derivative_shift _ _ s _ D). }
+  assert (T0 : 0 <= Tm) by apply inject_Q_nonneg, (tmax_nonneg rho M Hrho HM).
+  assert (Dom : forall v, `|v - s| <= Tm -> s - Tm <= v /\ v <= s + Tm).
+  { intros v Hv. destruct (abs_interval _ _ Hv) as [Hl Hr]. split; apply sub_le.
+    - setoid_replace (v - (s - Tm)) with (v - s - - Tm) by ring. apply sub_nonneg, Hl.
+    - setoid_replace (s + Tm - v) with (Tm - (v - s)) by ring. apply sub_nonneg, Hr. }
+  assert (N0 : `|0 : R| <= Tm) by (assert (N : `|0 : R| == 0) by exact (proj2 (abs_zero 0) (reflexivity _)); rewrite N; exact T0).
+  assert (Ss : s - s == 0) by ring. assert (Hs : `|s - s| <= Tm) by (setoid_replace (s - s) with (0 : R) by ring; exact N0).
+  assert (Z0 : (y0 + u (s - s))%V == y s).
+  { rewrite Ey. transitivity (y0 + 0)%V; [|apply vadd0]. apply vadd_proper; [reflexivity|]. apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj.
+    rewrite (Hu (s - s) Hs j Hj (time_half_radius f rho M Hrho HM Hf j Hj _ Hs)).
+    rewrite (germ_eval_time_proper (K := R) (ygerm f rho M Hrho HM Hf j Hj) (s - s) 0 _ (time_half_radius f rho M Hrho HM Hf j Hj 0 N0) Ss).
+    rewrite vzero_nth by exact Hj. apply germ_eval_time_zero. exact (y_zero f j Hj). }
+  symmetry. apply (ode_unique_ball F y0 rho M (bound_y rho M) (CRmax a (s - Tm)) (CRmin b (s + Tm)) (fun t => (y0 + u (t - s))%V) y s Bh).
+  - intros j Hj. exists (F_germ f rho M Hrho Hf j Hj). split; [reflexivity|split; [reflexivity|exact (HF j Hj)]].
+  - exact (solution_restrict _ _ _ _ _ _ (CRmax_r _ _) (CRmin_r _ _) Dz).
+  - exact (solution_restrict _ _ _ _ _ _ (CRmax_l _ _) (CRmin_l _ _) Dy).
+  - intros v [V0 V1]. rewrite vsub_vadd_l. apply Bu, abs_between; apply sub_le.
+    + setoid_replace (v - s - - Tm) with (v - (s - Tm)) by ring. apply sub_nonneg, (le_trans _ _ _ (CRmax_r _ _) V0).
+    + setoid_replace (Tm - (v - s)) with (s + Tm - v) by ring. apply sub_nonneg, (le_trans _ _ _ V1 (CRmin_r _ _)).
+  - split; [apply CRmax_lub; [apply Is|apply Dom, Hs]|apply CRmin_glb; [apply Is|apply Dom, Hs]].
+  - exact Z0.
+  - split; [apply CRmax_lub; [apply It|apply Dom, Ht]|apply CRmin_glb; [apply It|apply Dom, Ht]].
+Qed.
+
+(** Uniqueness extends to finitely many steps, each on the domain of the local solution *)
+Theorem ode_unique_steps {d} (F : E^d -> E^d) (t : nat -> R) n (y z : R -> E^d) :
+  (forall k, (k < n)%nat -> t k <= t (S k)) ->
+  (forall k, (k < n)%nat -> { rho : Q & { M : Q & ((0 < rho)%Q * (0 < M)%Q * (t (S k) - t k <= inject_Q (tmax rho M)) *
+     (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y (t k))%V Hx }))%type } }) ->
+  ode_solution F (t 0%nat) (t n) y -> ode_solution F (t 0%nat) (t n) z -> y (t 0%nat) == z (t 0%nat) ->
+  forall s, in_interval (t 0%nat) (t n) s -> y s == z s.
+Proof.
+  intros Mono G. induction n as [|n IH]; intros Dy Dz E0 s Is.
+  - assert (Es : s == t 0%nat) by (apply le_anti_sym; apply Is). assert (I0 : in_interval (t 0%nat) (t 0%nat) (t 0%nat)) by (split; apply le_refl).
+    rewrite (deriv_proper _ _ _ _ Dy s _ Is I0 Es), (deriv_proper _ _ _ _ Dz s _ Is I0 Es). exact E0.
+  - assert (T0 : forall m, (m <= n)%nat -> t 0%nat <= t m).
+    { induction m as [|m IHm]; intros Hm; [apply le_refl|]. apply (le_trans _ (t m)); [apply IHm; lia|apply Mono; lia]. }
+    specialize (T0 n (le_n n)). pose proof (Mono n (Nat.lt_succ_diag_r n)) as Tn.
+    pose proof (IH (fun k Hk => Mono k (Nat.lt_lt_succ_r _ _ Hk)) (fun k Hk => G k (Nat.lt_lt_succ_r _ _ Hk))
+      (solution_restrict _ _ _ _ _ _ (le_refl _) Tn Dy) (solution_restrict _ _ _ _ _ _ (le_refl _) Tn Dz) E0) as U.
+    apply vsub_eq. apply (le_cases s (t n)); intros S0.
+    + rewrite (U s (conj (proj1 Is) S0)), vsub_diag, norm_vzero. apply le_refl.
+    + destruct (G n (Nat.lt_succ_diag_r n)) as [rho [M [[[Hr HM] Ht] Gn]]]. destruct (germs_tuple F (y (t n)) rho M Hr Gn) as [f [Hf HF]].
+      assert (In : in_interval (t 0%nat) (t (S n)) (t n)) by (split; assumption).
+      assert (Hs : `|s - t n| <= inject_Q (tmax rho M)).
+      { change (abs (s - t n) <= inject_Q (tmax rho M)). rewrite (abs_pos _ (sub_nonneg _ _ S0)). apply (le_trans _ (t (S n) - t n)); [apply le_plus_compat, Is|exact Ht]. }
+      rewrite (ode_local_solution_unique f rho M Hr HM Hf F _ _ _ y (t n) HF Dy In (reflexivity _) s Is Hs).
+      rewrite (ode_local_solution_unique f rho M Hr HM Hf F _ _ _ z (t n) HF Dz In (symmetry (U (t n) (conj T0 (le_refl _)))) s Is Hs).
+      rewrite vsub_diag, norm_vzero. apply le_refl.
 Qed.
 
 (** A polynomial is a germ at 0 for every radius, so rho can be chosen from a bound on y *)
@@ -221,21 +373,114 @@ Theorem solution_unique d (p : (@mpoly E (S d))^(S d)) a b y z s :
   in_interval a b s -> y s == z s -> forall t, in_interval a b t -> y t == z t.
 Proof.
   intros Dy Dz. destruct (differentiable_bounded _ _ _ _ Dy) as [B [B0 HB]].
-  set (rho := (4 * (B + 1))%Q). assert (Hr : (0 < rho)%Q) by (unfold rho; lra).
+  set (rho := (2 * (B + 1))%Q). assert (Hr : (0 < rho)%Q) by (unfold rho; lra).
   set (M := qupper (mpoly_vec_norm (inject_Q rho) p)).
-  set (P := tuple_map (derivatives (eval_at (0 : E^(S d))) (S d)) p).
   assert (Rn : 0 <= (inject_Q rho : R)) by (apply inject_Q_nonneg; lra).
-  assert (HP : forall i, (i < S d)%nat -> l1_bounded (P\_i) rho M).
-  { intros i Hi L HL. unfold P. rewrite (tuple_map_nth _ p i 0 0 Hi).
-    apply (le_trans _ _ _ (derivatives_l1 d (inject_Q rho) rho (p\_i) L Rn (npow_inject_Qpower rho) HL)).
-    apply (le_trans _ _ _ (mpoly_vec_norm_nth _ p i Hi)). apply qupper_spec. }
-  apply (ode_unique (poly_field p) a b rho M y z s Hr); auto. intros t It. exists 0%V. split.
-  - rewrite vsub_vzero. apply (le_trans _ _ _ (HB t It)), archimedean.Qle.
-    apply Qle_shift_div_l; [reflexivity|]. unfold rho. lra.
-  - intros i Hi. exists (F_germ P rho M Hr HP i Hi). split; [reflexivity|split; [reflexivity|]].
-    intros v Hv. rewrite poly_field_nth by exact Hi.
-    rewrite (poly_germ_eval d (F_germ P rho M Hr HP i Hi) (p\_i)).
-    + apply (pmeval_proper2 _ _ _ (reflexivity _)). symmetry. apply vsub_vzero.
-    + intros a'. cbn [F_germ germ_coeffs]. unfold P. rewrite (tuple_map_nth _ p i 0 0 Hi). reflexivity.
+  apply (ode_unique_ball (poly_field p) 0%V rho M B); auto.
+  - assert (Eq : (rho / 2 == B + 1)%Q) by (unfold rho; field). rewrite Eq. lra.
+  - intros i Hi. assert (HT : l1_bounded (derivatives (eval_at (0 : E^(S d))) (S d) (p\_i)) rho M).
+    { intros L HL. apply (le_trans _ _ _ (derivatives_l1 d (inject_Q rho) rho (p\_i) L Rn (npow_inject_Qpower rho) HL)).
+      apply (le_trans _ _ _ (mpoly_vec_norm_nth _ p i Hi)), qupper_spec. }
+    set (g := {| germ_coeffs := _; germ_radius := rho; germ_bound := M; germ_radius_pos := Hr; germ_l1 := HT |}).
+    exists g. split; [reflexivity|split; [reflexivity|]]. intros x Hx. rewrite poly_field_nth by exact Hi.
+    rewrite (poly_germ_eval d g (p\_i)) by reflexivity. apply (pmeval_proper2 _ _ _ (reflexivity _)). symmetry. apply vsub_vzero.
+  - intros t It. rewrite vsub_vzero. exact (HB t It).
 Qed.
 End Uniqueness.
+
+(** * Analyticity of solutions *)
+Section SolutionAnalytic.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Add Ring KRing5: (ComRingTheory (A := R)).
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+
+Theorem ode_solution_analytic {d} (F : E^d -> E^d) a b (y : R -> E^d) :
+  ode_solution F a b y ->
+  (forall s, in_interval a b s -> forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) |
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y s)%V Hx }) ->
+  forall i, (i < d)%nat ->
+  analytic_on (J := nat) (K := R) (fun t => in_interval a b (t\_0)) (fun t => (y (t\_0))\_i).
+Proof.
+  intros Dy HF i Hi c Ic. set (s := c\_0) in *.
+  set (y0 := y s). destruct (common_germs F y0 (HF s Ic)) as [rho [M [[Hr M0] G]]].
+  destruct (germs_tuple F y0 rho M Hr G) as [f [Hf HF']].
+  set (u := solution_tuple f rho M Hr M0 Hf).
+  set (g1 := germ_const (E := E) (rad_t rho M) (rad_t_pos rho M Hr M0) (y0\_i)). set (g2 := ygerm f rho M Hr M0 Hf i Hi).
+  exists (germ_add g1 g2). intros x Hx Ix. set (h := x\_0 - s).
+  assert (Hh : `|h| <= inject_Q (tmax rho M)).
+  { specialize (Hx 0%nat ltac:(cbn; lia)). rewrite vsub_nth in Hx by (cbn; lia). apply (le_trans _ _ _ Hx), archimedean.Qle.
+    cbn [germ_add germ_radius g1 g2 germ_const ygerm]. unfold tmax, Qdiv. apply Qmult_le_compat_r; [apply Q.le_min_l|discriminate]. }
+  pose proof (ode_local_solution_unique f rho M Hr M0 Hf F y0 a b y s HF' Dy Ic (reflexivity _) (x\_0) Ix Hh) as Key. fold u h in Key.
+  pose proof (in_half_radius_time (K := R) g1 h Hh) as G1. pose proof (in_half_radius_time (K := R) g2 h Hh) as G2.
+  rewrite (germ_eval_ext _ (germ_add g1 g2) _ (time_point h) Hx (coords_le_min _ _ _ G1 G2)); [|reflexivity|].
+  - rewrite (germ_eval_add g1 g2 _ G1 G2). unfold g1 at 1. rewrite germ_const_eval.
+    assert (U2 : tuple_nth i (u h) 0%V == germ_eval g2 (time_point h) G2) by exact (solution_tuple_germ f rho M Hr M0 Hf h Hh i Hi G2). rewrite <- U2.
+    transitivity (tuple_nth i (y0 + u h)%V 0%V).
+    + transitivity (tuple_nth i (y (x\_0)) 0%V); [rewrite (tuple_nth_default (y (x\_0)) i 0 0%V Hi); reflexivity|]. apply (tuple_nth_proper i _ _ Key). reflexivity.
+    + rewrite vadd_nth, (tuple_nth_default y0 i 0%V 0 Hi) by exact Hi. reflexivity.
+  - intros k Hk. cbn in Hk. assert (k = 0%nat) as -> by lia. rewrite vsub_nth by (cbn; lia). reflexivity.
+Qed.
+
+(* where y agrees with the local solution at time c, F is also given by germs around y(s) *)
+Lemma germs_along_solution {d} (F : E^d -> E^d) (rho M : Q) a b (y : R -> E^d) c s : (0 < rho)%Q -> (0 < M)%Q ->
+  (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y c)%V Hx }) ->
+  ode_solution F a b y -> in_interval a b c -> in_interval a b s -> `|s - c| <= inject_Q (tmax rho M) ->
+  forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) |
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y s)%V Hx }.
+Proof.
+  intros Hr HM G Dy Ic Is Hsc i Hi. destruct (germs_tuple F (y c) rho M Hr G) as [f [Hf HF]].
+  pose proof (ode_local_solution_unique f rho M Hr HM Hf F _ _ _ y c HF Dy Ic (reflexivity _) s Is Hsc) as Ys.
+  set (v := (y s - y c)%V).
+  assert (Hc : `|v| <= inject_Q (bound_y rho M)) by (unfold v; rewrite Ys, vsub_vadd_l; apply solution_tuple_bound, Hsc).
+  rewrite (bound_y_eq rho M HM) in Hc.
+  assert (Hc' : in_half_radius (K := E) (F_germ f rho M Hr Hf i Hi) v).
+  { apply norm_half_radius, (le_trans _ _ _ Hc), archimedean.Qle. cbn [F_germ germ_radius]. exact (bound_half rho Hr). }
+  exists (germ_expansion (K := E) (F_germ f rho M Hr Hf i Hi) v Hc'). intros x Hx.
+  assert (Hx' : in_half_radius (K := E) (F_germ f rho M Hr Hf i Hi) (x - y c)%V).
+  { intros j Hj. rewrite (vsub_nth _ _ _ Hj).
+    rewrite (vsub_split _ (tuple_nth j (y s) vzero)).
+    apply (le_trans _ _ _ (norm_triangle _ _)).
+    pose proof (Hx j Hj) as H1. rewrite (vsub_nth _ _ _ Hj) in H1.
+    pose proof (le_trans _ _ _ (norm_le_max_norm (CR := CR) v j Hj) Hc) as H2. unfold v in H2. rewrite (vsub_nth _ _ _ Hj) in H2.
+    apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ H1 H2)). rewrite <- archimedean.Qplus. apply archimedean.Qle.
+    change (rho / 4 / 2 + 8 * rho / 27 <= rho / 2)%Q.
+    assert (E1 : (rho / 4 / 2 + 8 * rho / 27 == rho * Qmake 91 216)%Q) by field. assert (E2 : (rho / 2 == rho * Qmake 1 2)%Q) by field.
+    rewrite E1, E2. apply Qmult_le_l; [exact Hr|unfold QArith_base.Qle; simpl; lia]. }
+  rewrite (HF i Hi x Hx'). apply germ_eval_expansion. intros j Hj. unfold v. rewrite !(vsub_nth _ _ _ Hj), alg_add. apply vsub_split.
+Qed.
+
+(** If F is given by germs around each y(t_k) and each step is within the domain of the local solution,
+    the solution is analytic on [t_0, t_n] *)
+Theorem ode_steps_analytic {d} (F : E^d -> E^d) (t : nat -> R) n (y : R -> E^d) : (0 < n)%nat ->
+  (forall k, (k < n)%nat -> t k <= t (S k)) ->
+  (forall k, (k < n)%nat -> { rho : Q & { M : Q & ((0 < rho)%Q * (0 < M)%Q * (t (S k) - t k <= inject_Q (tmax rho M)) *
+     (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
+     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y (t k))%V Hx }))%type } }) ->
+  ode_solution F (t 0%nat) (t n) y -> forall i, (i < d)%nat ->
+  analytic_on (J := nat) (K := R) (fun s => in_interval (t 0%nat) (t n) (s\_0)) (fun s => (y (s\_0))\_i).
+Proof.
+  intros N Mono G Dy. apply (ode_solution_analytic F _ _ y Dy). destruct n as [|n]; [lia|]. clear N.
+  induction n as [|n IH]; intros s Is.
+  - destruct (G 0%nat (Nat.lt_0_succ _)) as [rho [M [[[Hr HM] Ht] G0]]].
+    apply (germs_along_solution F rho M _ _ y (t 0%nat) s Hr HM G0 Dy); [split; [apply le_refl|apply Mono; lia]|exact Is|].
+    change (abs (s - t 0%nat) <= inject_Q (tmax rho M)). rewrite (abs_pos _ (sub_nonneg _ _ (proj1 Is))).
+    apply (le_trans _ (t 1%nat - t 0%nat)); [apply le_plus_compat, Is|exact Ht].
+  - assert (T0 : forall m, (m <= S n)%nat -> t 0%nat <= t m).
+    { induction m as [|m IHm]; intros Hm; [apply le_refl|]. apply (le_trans _ (t m)); [apply IHm; lia|apply Mono; lia]. }
+    pose proof (Mono (S n) (Nat.lt_succ_diag_r _)) as Tn.
+    destruct (G (S n) (Nat.lt_succ_diag_r _)) as [rho [M [[[Hr HM] Ht] Gn]]]. set (T := inject_Q (tmax rho M) : R) in *.
+    assert (Lt : CRlt CR (t (S n) - T) (t (S n))).
+    { apply (CRle_lt_trans _ (t (S n) - T + 0)); [setoid_replace (t (S n) - T + 0) with (t (S n) - T) by ring; apply le_refl|].
+      apply (CRlt_le_trans _ (t (S n) - T + T)); [apply CRplus_lt_compat_l; apply (CR_of_Q_lt CR 0), tmax_pos; assumption|].
+      setoid_replace (t (S n) - T + T) with (t (S n)) by ring. apply le_refl. }
+    destruct (snd (CRltLinear CR) _ s _ Lt) as [L|L].
+    + apply (germs_along_solution F rho M _ _ y (t (S n)) s Hr HM Gn Dy); [split; [apply T0; lia|exact Tn]|exact Is|].
+      apply abs_between; [|apply (le_trans _ (t (S (S n)) - t (S n))); [apply le_plus_compat, Is|exact Ht]].
+      fold T. apply sub_le. setoid_replace (s - t (S n) - - T) with (s - (t (S n) - T)) by ring. apply sub_nonneg. exact (CRlt_asym _ _ L).
+    + apply (IH (fun k Hk => Mono k (Nat.lt_lt_succ_r _ _ Hk)) (fun k Hk => G k (Nat.lt_lt_succ_r _ _ Hk))
+        (solution_restrict _ _ _ _ _ _ (le_refl _) Tn Dy)). split; [apply Is|exact (CRlt_asym _ _ L)].
+Qed.
+End SolutionAnalytic.

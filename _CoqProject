@@ -3,6 +3,7 @@
 theories/basics/tuple.v
 theories/basics/algebra.v
 theories/basics/archimedean.v
+theories/basics/cauchyreals.v
 theories/basics/combinatorics.v
 theories/basics/powers.v
 theories/formal/multiindex.v
@@ -20,6 +21,7 @@ theories/analysis/odesolution.v
 theories/germs/germ.v
 theories/germs/polygerm.v
 theories/germs/germcomp.v
+theories/germs/germanalytic.v
 theories/germs/germode.v
 theories/solver/polystep.v
 theories/solver/trajectory.v

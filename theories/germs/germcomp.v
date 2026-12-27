@@ -337,7 +337,7 @@ Qed.
 
 Lemma inv_idx_fact0 : inv_idx_fact (J := multi_index d) idx0 == (1 : R).
 Proof.
-  unfold inv_idx_fact, idx_fact. cbn [to_mi multi_index_IndexSet idx0 of_mi]. unfold idx0.
+  rewrite inv_idx_fact_eq. unfold idx_fact. cbn [to_mi multi_index_IndexSet idx0 of_mi]. unfold idx0.
   cbn [of_mi multi_index_IndexSet idx_dim]. rewrite mi_fact0. apply Q1.
 Qed.
 
@@ -359,7 +359,7 @@ Lemma inv_idx_fact_add_unit (b : multi_index d) i : (i < d)%nat ->
   inv_idx_fact (J := multi_index d) (mi_add d b (mi_unit d i))
   == inv_idx_fact b * inject_Q (/ inject_Z (Z.of_nat (S (idx_coord (J := multi_index d) i b)))).
 Proof.
-  intros Hi. unfold inv_idx_fact, idx_fact, idx_coord. cbn [to_mi multi_index_IndexSet].
+  intros Hi. rewrite !inv_idx_fact_eq. unfold idx_fact, idx_coord. cbn [to_mi multi_index_IndexSet].
   rewrite mi_fact_add_unit by exact Hi. rewrite <- archimedean.Qmult. apply injectQ_proper.
   rewrite Nat2Z.inj_mul, inject_Z_mult, Qinv_mult_distr. reflexivity.
 Qed.

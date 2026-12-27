@@ -51,6 +51,26 @@ End COps.
   bt_zero := fun _ => cb_zero; bt_one := cb_one; bt_add := fun _ => cb_add; bt_mul := cb_mul;
   bt_act := cb_act; bt_norm := fun _ => cb_norm; bt_widen := fun _ => cb_widen |}.
 
+Section CSound.
+Context `{CR : ConstructiveReals}.
+Local Notation R := (CRcarrier CR).
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Local Open Scope algebra_scope.
+Add Ring RRing : (ComRingTheory (A := R)).
+Add Ring CxRing : (ComRingTheory (A := cx)).
+#[local] Obligation Tactic := idtac.
+
+Section Containment.
+Variable w : Z.
+Local Abbreviation P := (Z.to_pos (Z.shiftl 1%Z w)).
+
+Definition ccenter (b : cball) : cx := Cx (inject_Q (cr b # P)) (inject_Q (ci b # P)).
+Definition inbC (x : cx) (b : cball) := (0 <= ce b)%Z /\ `|(x - ccenter b)%alg| <= inject_Q (ce b # P).
+End Containment.
+
+(* the proof obligations are proved below, after the lemmas on the operations *)
+#[global] Program Instance complex_ball_sound : BallSound (E := cx) (Bt := cball) := {| inbE := inbC |}.
+
 Section CRounding.
 Variable w : Z.
 Hypothesis w0 : (0 <= w)%Z.
@@ -80,22 +100,13 @@ Proof.
 Qed.
 End CRounding.
 
-Section CSound.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Local Open Scope algebra_scope.
-Add Ring RRing : (ComRingTheory (A := R)).
-Add Ring CxRing : (ComRingTheory (A := cx)).
+Section Lemmas.
 Variable w : Z.
 Hypothesis w0 : (0 <= w)%Z.
-Let P := Z.to_pos (Z.shiftl 1%Z w).
+Local Abbreviation P := (Z.to_pos (Z.shiftl 1%Z w)).
 
 Lemma cnorm_add (x y : cx) : `|(x + y)%alg| <= `|x| + `|y|.
 Proof. exact (norm_triangle x y). Qed.
-
-Definition ccenter (b : cball) : cx := Cx (inject_Q (cr b # P)) (inject_Q (ci b # P)).
-Definition inbC (x : cx) (b : cball) := (0 <= ce b)%Z /\ `|(x - ccenter b)%alg| <= inject_Q (ce b # P).
 
 Lemma Qmake_nonneg a : (0 <= a)%Z -> 0 <= (inject_Q (a # P) : R).
 Proof. intros Ha. apply inject_Q_nonneg. unfold QArith_base.Qle. simpl. lia. Qed.
@@ -103,7 +114,7 @@ Proof. intros Ha. apply inject_Q_nonneg. unfold QArith_base.Qle. simpl. lia. Qed
 Lemma inject_Q_add_P a b : inject_Q (a # P) + inject_Q (b # P) == (inject_Q ((a + b)%Z # P) : R).
 Proof. rewrite <- Qplus. apply injectQ_proper. symmetry. apply (Qmake_add w). Qed.
 
-Lemma norm_center b : `|ccenter b| == inject_Q (cn b # P).
+Lemma norm_center b : `|ccenter w b| == inject_Q (cn b # P).
 Proof.
   change (abs (inject_Q (cr b # P)) + abs (inject_Q (ci b # P)) == inject_Q (cn b # P)).
   rewrite !abs_inject_Q, <- Qplus. apply injectQ_proper. unfold cn.
@@ -111,12 +122,12 @@ Proof.
   unfold Qeq. simpl. rewrite ?Pos2Z.inj_mul. ring.
 Qed.
 
-Lemma inbC_proper x x' b : x == x' -> inbC x b -> inbC x' b.
+Lemma inbC_proper x x' b : x == x' -> inbC w x b -> inbC w x' b.
 Proof. intros E [H N]. split; auto. rewrite <- E. exact N. Qed.
 
-Lemma inbC_zero : inbC 0 cb_zero.
+Lemma inbC_zero : inbC w 0 cb_zero.
 Proof.
-  split; [simpl; lia|]. assert (Z : 0 - ccenter cb_zero == 0).
+  split; [simpl; lia|]. assert (Z : 0 - ccenter w cb_zero == 0).
   { split; cbn [re im minus add opp zero one cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_zero cr ci];
       rewrite (injectQ_proper (0%Z # P) 0%Q) by reflexivity; rewrite Q0; ring. }
   rewrite Z. cbn [norm cx_normed_space cnorm re im zero cx_rawRing].
@@ -124,10 +135,10 @@ Proof.
   apply (le_proper _ _ N _ _ (reflexivity _)). apply Qle. unfold QArith_base.Qle. simpl. lia.
 Qed.
 
-Lemma inbC_one : inbC 1 (cb_one w).
+Lemma inbC_one : inbC w 1 (cb_one w).
 Proof.
-  split; [simpl; lia|]. assert (Z : 1 - ccenter (cb_one w) == 0).
-  { pose proof (Pq w w0) as Hp. fold P in Hp.
+  split; [simpl; lia|]. assert (Z : 1 - ccenter w (cb_one w) == 0).
+  { pose proof (Pq w w0) as Hp.
     split; cbn [re im minus add opp zero one cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_one cr ci].
     - rewrite (injectQ_proper (Z.shiftl 1 w # P) 1%Q) by (change (Qeq (Z.shiftl 1%Z w # P) 1%Q); unfold Qeq; cbn [Qnum Qden]; rewrite Hp; lia). rewrite Q1; ring.
     - rewrite (injectQ_proper (0%Z # P) 0%Q) by reflexivity; rewrite Q0; ring. }
@@ -136,26 +147,26 @@ Proof.
   apply (le_proper _ _ N _ _ (reflexivity _)). apply Qle. unfold QArith_base.Qle. simpl. lia.
 Qed.
 
-Lemma ccenter_add a b : ccenter (cb_add a b) == ccenter a + ccenter b.
+Lemma ccenter_add a b : ccenter w (cb_add a b) == ccenter w a + ccenter w b.
 Proof.
   split; cbn [re im add cx_rawRing ccenter cb_add cr ci]; symmetry; apply inject_Q_add_P.
 Qed.
 
-Lemma inbC_add x y a b : inbC x a -> inbC y b -> inbC (x + y) (cb_add a b).
+Lemma inbC_add x y a b : inbC w x a -> inbC w y b -> inbC w (x + y) (cb_add a b).
 Proof.
   intros [Ea Na] [Eb Nb]. split; [simpl; lia|].
-  assert (Ex : x + y - ccenter (cb_add a b) == (x - ccenter a) + (y - ccenter b)) by (rewrite ccenter_add; ring).
-  rewrite Ex. apply (le_trans _ _ _ (cnorm_add (x - ccenter a) (y - ccenter b))).
+  assert (Ex : x + y - ccenter w (cb_add a b) == (x - ccenter w a) + (y - ccenter w b)) by (rewrite ccenter_add; ring).
+  rewrite Ex. apply (le_trans _ _ _ (cnorm_add (x - ccenter w a) (y - ccenter w b))).
   rewrite <- (inject_Q_add_P (ce a) (ce b)). apply le_le_plus_le; auto.
 Qed.
 
-Lemma inbC_mul x y a b : inbC x a -> inbC y b -> inbC (x * y) (cb_mul w a b).
+Lemma inbC_mul x y a b : inbC w x a -> inbC w y b -> inbC w (x * y) (cb_mul w a b).
 Proof.
   intros [Ea Na] [Eb Nb]. split.
   { cbn [ce cb_mul]. pose proof (shr_up_spec w w0 (cn a * ce b + cn b * ce a + ce a * ce b)).
     destruct (P_spec w w0) as [_ Hp]. assert (0 <= cn a)%Z by (unfold cn; lia). assert (0 <= cn b)%Z by (unfold cn; lia). nia. }
-  set (ca := ccenter a) in *. set (cb := ccenter b) in *.
-  set (u := x - ca) in *. set (v := y - cb) in *. set (cm := ccenter (cb_mul w a b)).
+  set (ca := ccenter w a) in *. set (cb := ccenter w b) in *.
+  set (u := x - ca) in *. set (v := y - cb) in *. set (cm := ccenter w (cb_mul w a b)).
   assert (Ex : x * y - cm == (u * v + ca * v + cb * u) + (ca * cb - cm)) by (unfold u, v; ring).
   rewrite Ex. apply (le_trans _ _ _ (cnorm_add (u * v + ca * v + cb * u) (ca * cb - cm))).
   assert (Hu : `|(u * v + ca * v + cb * u)%alg| <= inject_Q (ce a # P) * inject_Q (ce b # P) +
@@ -181,9 +192,9 @@ Proof.
       cbn [re im minus add mul opp cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_mul cr ci] in *. unfold ca, cb, cm. cbn [ccenter cb_mul cr ci re im]. unfold Xi. ring. }
   rewrite Hr. eapply le_trans; [apply le_le_plus_le; [exact Hu|apply le_refl]|].
   rewrite <- !Qmult, <- !Qplus. apply Qle.
-  pose proof (shr_round_abs w w0 Xr) as R1. pose proof (shr_round_abs w w0 Xi) as R2. fold P in R1, R2.
+  pose proof (shr_round_abs w w0 Xr) as R1. pose proof (shr_round_abs w w0 Xi) as R2.
   set (Y := (cn a * ce b + cn b * ce a + ce a * ce b)%Z).
-  pose proof (shr_up_round w w0 Y) as U. fold P in U.
+  pose proof (shr_up_round w w0 Y) as U.
   assert (EY : Qeq ((ce a # P) * (ce b # P) + (cn a # P) * (ce b # P) + (cn b # P) * (ce a # P))%Q (Y # (P * P))%Q)
     by (unfold Qeq, Y; simpl; rewrite ?Pos2Z.inj_mul; ring).
   assert (E2 : Qeq ((shr_up w Y + 2)%Z # P)%Q ((shr_up w Y # P) + (1 # P) + (1 # P))%Q)
@@ -191,7 +202,7 @@ Proof.
   cbn [ce cb_mul]. fold Y. rewrite E2. rewrite EY. lra.
 Qed.
 
-Lemma inbC_real c cb : inb w c cb -> inbC (Cx c 0) (cb_real cb).
+Lemma inbC_real c cb : inb w c cb -> inbC w (Cx c 0) (cb_real cb).
 Proof.
   intros [E N]. split; [exact E|]. cbn [norm cx_normed_space cnorm re im minus add opp cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_real cr ci ce].
   assert (Z0 : abs (0 + - inject_Q (0%Z # P)) == (0 : R)).
@@ -202,26 +213,26 @@ Proof.
   exact N.
 Qed.
 
-Lemma inbC_act c x cb b : inb w c cb -> inbC x b -> inbC (c *: x)%V (cb_act w cb b).
+Lemma inbC_act c x cb b : inb w c cb -> inbC w x b -> inbC w (c *: x)%V (cb_act w cb b).
 Proof.
   intros Hc Hx. apply (inbC_proper (Cx c 0 * x)).
   - split; cbn [re im mul add zero cx_rawRing vscale cx_vector_space cx_scale]; ring.
   - apply inbC_mul; auto. apply inbC_real, Hc.
 Qed.
 
-Lemma inbC_norm x b : inbC x b -> upb w `|x| (cb_norm b).
+Lemma inbC_norm x b : inbC w x b -> upb w `|x| (cb_norm b).
 Proof.
   intros [E N]. unfold upb. cbn [m e cb_norm].
-  assert (Ex : x == (x - ccenter b) + ccenter b) by ring.
+  assert (Ex : x == (x - ccenter w b) + ccenter w b) by ring.
   rewrite Ex. apply (le_trans _ _ _ (cnorm_add _ _)). rewrite norm_center.
   rewrite (injectQ_proper _ _ (Qmake_add w _ _)), Qplus. rewrite addC.
   apply le_le_plus_le; [apply le_refl|]. exact N.
 Qed.
 
-Lemma inbC_widen x x' b r : inbC x b -> `|x' - x| <= inject_Q (r # P) -> (0 <= r)%Z -> inbC x' (cb_widen b r).
+Lemma inbC_widen x x' b r : inbC w x b -> `|x' - x| <= inject_Q (r # P) -> (0 <= r)%Z -> inbC w x' (cb_widen b r).
 Proof.
   intros [E N] D Hr. split; [simpl; lia|].
-  change (ccenter (cb_widen b r)) with (ccenter b). assert (Ex : x' - ccenter b == (x' - x) + (x - ccenter b)) by ring.
+  change (ccenter w (cb_widen b r)) with (ccenter w b). assert (Ex : x' - ccenter w b == (x' - x) + (x - ccenter w b)) by ring.
   rewrite Ex. apply (le_trans _ _ _ (cnorm_add _ _)). cbn [ce cb_widen].
   rewrite (injectQ_proper ((ce b + r)%Z # P) ((ce b # P) + (r # P))%Q (Qmake_add w (ce b) r)), Qplus, addC.
   apply le_le_plus_le; [exact N|exact D].
@@ -230,40 +241,32 @@ Qed.
 Lemma cnorm_sym (x y : cx) : `|(x - y)%alg| == `|(y - x)%alg|.
 Proof. exact (norm_vsub_sym x y). Qed.
 
-Lemma inbC_size x b : inbC x b -> (0 <= ce b)%Z /\ inject_Q (cn b # P) <= `|x| + inject_Q (ce b # P).
+Lemma inbC_size x b : inbC w x b -> (0 <= ce b)%Z /\ inject_Q (cn b # P) <= `|x| + inject_Q (ce b # P).
 Proof.
   intros [E N]. split; [exact E|]. rewrite <- norm_center.
-  assert (Ex : ccenter b == x + (ccenter b - x)) by ring.
+  assert (Ex : ccenter w b == x + (ccenter w b - x)) by ring.
   rewrite Ex. apply (le_trans _ _ _ (cnorm_add _ _)). apply le_le_plus_le; [apply le_refl|].
   rewrite cnorm_sym. exact N.
 Qed.
 
-Lemma inbC_parts x a b : inb w (re x) a -> inb w (im x) b -> inbC x (CB (m a) (m b) (e a + e b)).
+Lemma inbC_parts x a b : inb w (re x) a -> inb w (im x) b -> inbC w x (CB (m a) (m b) (e a + e b)).
 Proof.
   intros [Ea Na] [Eb Nb]. split; [simpl; lia|].
   cbn [norm cx_normed_space cnorm re im minus add opp cx_rawRing cx_rawRingWithOpp cx_opp ccenter cr ci ce].
   rewrite (injectQ_proper ((e a + e b)%Z # P) ((e a # P) + (e b # P))%Q (Qmake_add w (e a) (e b))), Qplus.
   apply le_le_plus_le; [exact Na|exact Nb].
 Qed.
+End Lemmas.
+
+Next Obligation. intros w x x' b. apply inbC_proper. Qed.
+Next Obligation. intros w W. apply inbC_zero; auto. Qed.
+Next Obligation. intros w W. apply inbC_one; auto. Qed.
+Next Obligation. intros w x y a b W. apply inbC_add; auto. Qed.
+Next Obligation. intros w x y a b W. apply inbC_mul; auto. Qed.
+Next Obligation. intros w c x cb b W. apply inbC_act; auto. Qed.
+Next Obligation. intros w x b W. apply inbC_norm; auto. Qed.
+Next Obligation. intros w x x' b r W. apply inbC_widen; auto. Qed.
 End CSound.
-
-Section CBallSound.
-Context `{CR : ConstructiveReals}.
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-
-#[global] Instance complex_ball_sound : BallSound (E := cx) (Bt := cball).
-Proof.
-  refine {| inbE := inbC |}.
-  - intros w x x' b. apply inbC_proper.
-  - intros w W. apply inbC_zero; auto.
-  - intros w W. apply inbC_one; auto.
-  - intros w x y a b W. apply inbC_add; auto.
-  - intros w x y a b W. apply inbC_mul; auto.
-  - intros w c x cb b W. apply inbC_act; auto.
-  - intros w x b W. apply inbC_norm; auto.
-  - intros w x x' b r W. apply inbC_widen; auto.
-Defined.
-End CBallSound.
 
 (** * The complex instance of the solver *)
 
