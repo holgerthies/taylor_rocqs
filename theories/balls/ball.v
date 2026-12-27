@@ -11,7 +11,7 @@
          operations, the action of a real ball, a real ball bounding the norm, and
          enlarging the radius
      BallSound == the relation inbE w x b, that x : E lies in b, is preserved by the
-         operations
+         operations; bt_diam w b is a bound for the diameter of b
 
    Instances:
      real_ball_ops, real_ball_sound == the fixed-point balls for the real numbers
@@ -180,6 +180,7 @@ Context {Bt : Type} `{BO : BallOps Bt}.
 
 Class BallSound := {
   inbE : Z -> E -> Bt -> Prop;
+  bt_diam : Z -> Bt -> Q;
   inbE_proper w x x' b : x == x' -> inbE w x b -> inbE w x' b;
   inbE_zero w : (0 <= w)%Z -> inbE w 0 (bt_zero w);
   inbE_one w : (0 <= w)%Z -> inbE w 1 (bt_one w);
@@ -188,7 +189,8 @@ Class BallSound := {
   inbE_act w c x cb b : (0 <= w)%Z -> inb w c cb -> inbE w x b -> inbE w (c *: x)%V (bt_act w cb b);
   inbE_norm w x b : (0 <= w)%Z -> inbE w x b -> upb w `|x| (bt_norm w b);
   inbE_widen w x x' b r : (0 <= w)%Z -> inbE w x b ->
-    `|x' - x| <= inject_Q (Qmake r (Z.to_pos (Z.shiftl 1 w))) -> (0 <= r)%Z -> inbE w x' (bt_widen w b r)
+    `|x' - x| <= inject_Q (Qmake r (Z.to_pos (Z.shiftl 1 w))) -> (0 <= r)%Z -> inbE w x' (bt_widen w b r);
+  inbE_diam w x y b : (0 <= w)%Z -> inbE w x b -> inbE w y b -> `|x - y| <= inject_Q (bt_diam w b)
 }.
 End Sound.
 
@@ -220,7 +222,9 @@ Add Ring RBRing: (ComRingTheory (A := R)).
 
 (* a real ball is a pair (m, e) and contains the x with |x - m 2^-w| <= e 2^-w, see ball and
    inb above; the proof obligations are proved after the lemmas below *)
-#[global] Program Instance real_ball_sound : BallSound (E := R) (Bt := ball) := {| inbE := inb |}.
+#[global] Program Instance real_ball_sound : BallSound (E := R) (Bt := ball) := {|
+  inbE := inb;
+  bt_diam := fun w b => (2 * e b)%Z # Z.to_pos (Z.shiftl 1 w) |}.
 
 Section MoreOps.
 Open Scope Z_scope.
@@ -328,4 +332,12 @@ Next Obligation. intros w x y a b W. apply inb_mul, W. Qed.
 Next Obligation. intros w c x cb b W. apply inb_mul, W. Qed.
 Next Obligation. intros w x b _. apply upb_abs. Qed.
 Next Obligation. intros w x x' b r _. apply inb_close. Qed.
+Next Obligation.
+  intros w x y b _ [_ Nx] [_ Ny]. unfold near in *. set (c := inject_Q (m b # _)) in *.
+  change (abs (x - y) <= inject_Q ((2 * e b)%Z # Z.to_pos (Z.shiftl 1 w))).
+  setoid_replace (x - y) with ((x - c) + (c - y)) by ring.
+  apply (le_trans _ _ _ (abs_triangle _ _)). rewrite (abs_minus_sym c y).
+  apply (le_trans _ _ _ (le_le_plus_le _ _ _ _ Nx Ny)). rewrite <- Qplus. apply Qle. apply QArith_base.Qle_lteq. right.
+  unfold Qeq, QArith_base.Qplus. cbn [Qnum Qden]. rewrite Pos2Z.inj_mul. ring.
+Qed.
 End RealBalls.
