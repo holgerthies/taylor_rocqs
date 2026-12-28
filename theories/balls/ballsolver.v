@@ -175,8 +175,9 @@ Proof.
   - intros i Hi a b. unfold ball_rhs. rewrite (tuple_map_nth _ _ _ _ (0 : @mpoly C (S d))); auto.
     apply (mrel_map value_rel); [|apply P; auto]. intros c x E'. apply (inbE_proper w (vscale (inject_Q (1 # 1)) x)); [|apply Rb, E'].
     transitivity (vscale 1 x); [apply vscale_proper; [exact Q1|reflexivity]|apply vscale1].
-  - intros i Hi. unfold ball_Fis, taylor_lists. rewrite (tuple_map_nth _ _ _ _ ([] : list (@mpoly C (S d)))); auto.
+  - intros i Hi. cbv zeta. unfold ball_Fis, taylor_lists. rewrite (tuple_map_nth _ _ _ _ ([] : list (@mpoly C (S d)))); auto.
     destruct (seq_to_tuple _ _) as [t T]; cbn [proj1_sig]. rewrite (tuple_nth_indep _ _ _ 0), T; auto.
+    rewrite scale_list_length, taylor_list_length, Nat.sub_diag. cbn [skipn].
     unfold scaled_list. apply (scale_list_rel (fun x c => value_rel c x)).
     { intros k x c E'. cbv zeta. refine (inbE_proper w _ _ _ _ (Rb (fact_pos k) c x E')).
       apply vscale_proper; [symmetry; apply inv_factorial_pos|reflexivity]. }
@@ -417,7 +418,7 @@ Lemma encl_D w (w0 : (0 <= w)%Z) :
   encl (CR := CR) d (pE (E := E) d ivp.(ivp_rhs)) Nmax w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)).
 Proof. rewrite Fis_at_ok. apply enclosure_data; auto. Qed.
 
-Lemma y0_inb w (w0 : (0 <= w)%Z) : trel (inbE w) (start D) (ball_y0 D w).
+Lemma y0_inb w (w0 : (0 <= w)%Z) : start D ∈[w] ball_y0 D w.
 Proof.
   intros i Hi a b. unfold ball_y0.
   rewrite (tuple_map_nth _ _ _ _ a) by auto. apply bt_of_inb, w0.

@@ -2,6 +2,8 @@
    Steps and runs of the solver on balls
 
    Definitions:
+     y ∈[w] a == every component of the tuple y lies in the corresponding ball of a, at
+         precision w
      weight_exp w y == k such that 2^k is about the largest norm of the y_i, and at
          least 1; the weight of the step from y is 2^k
      radius w k p y == an upper bound of the rate 4 M / 2^k (rate_bound in polystep.v)
@@ -9,13 +11,14 @@
      step p Fis N s y == the step of size 2^-s and order N from the balls y, if the step
          size is valid; Fis are the derivative polynomials, divided by k!
      run p Fis l y == the steps with the orders and exponents (N, s) in l
-     encl w pb Fb == the balls enclose the right-hand side and its derivative
-         polynomials at precision w
+     encl d p N w pb Fb == the balls enclose the right-hand side p and its derivative
+         polynomials up to order N at precision w
      run_weight p Fis l y k == j such that 2^j is the weight of step k of the run
      step_sizes l k == the size 2^-s of step k, for the exponents s in l
 
    Main results:
-     step_sound : a successful step encloses the solution at time 2^-s
+     step_sound : if a step of size h = 2^-s succeeds, then the local solution exists up
+         to time h and its value there is in the resulting balls
      run_exact : a successful run gives a valid exact run (trajectory.v)
      run_sound : and every successful run with the same steps, at any precision and with
          any orders, encloses its points
@@ -26,6 +29,8 @@ From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean combinatorics powers formalsolution polynomial polyivp transfer.
 Require Import normedspace polystep trajectory ball.
 Import ListNotations.
+
+Notation "y ∈[ w ] a" := (trel (inbE w) y a) (at level 70).
 
 Section Step.
 Context {Bt : Type} `{BO : BallOps Bt}.
@@ -185,8 +190,23 @@ Proof.
   rewrite Hp, !Z.shiftl_1_l, Z.pow_add_r by lia. ring.
 Qed.
 
+(* the lists start with the highest order, so their last N + 1 elements are those up to order N *)
+Definition encl d (p : (@mpoly E (S d))^(S d)) N w (pb : (@mpoly Bt (S d))^(S d)) (Fb : (list (@mpoly Bt (S d)))^(S d)) :=
+  trel (mrel (inbE w) (S d)) p pb /\
+  forall i, (i < S d)%nat -> let l := tuple_nth i Fb [] in
+    Forall2 (mrel (inbE w) (S d)) (scaled_list p i N) (skipn (length l - S N) l).
+
+Lemma encl_le d (p : (@mpoly E (S d))^(S d)) N Nmax v pb Fb : (N <= Nmax)%nat -> encl d p Nmax v pb Fb -> encl d p N v pb Fb.
+Proof.
+  intros HN [Hp HF]. split; [exact Hp|]. intros i Hi l. specialize (HF i Hi). cbv zeta in HF. fold l in HF.
+  pose proof (Forall2_length HF) as El. unfold scaled_list in El. rewrite scale_list_length, taylor_list_length, length_skipn in El.
+  apply (Forall2_skipn _ _ _ (Nmax - N)) in HF. rewrite skipn_skipn in HF.
+  unfold scaled_list in HF. rewrite scale_list_skipn, (taylor_list_skipn (poly_lie_deriv p) (poly_comp1 i) Nmax N HN) in HF.
+  replace (length l - S N)%nat with (Nmax - N + (length l - S Nmax))%nat by lia. exact HF.
+Qed.
+
 Lemma poly_M_upb d k (p : (@mpoly E (S d))^(S d)) pb y yb :
-  trel (mrel I (S d)) p pb -> trel I y yb ->
+  trel (mrel I (S d)) p pb -> y ∈[w] yb ->
   upb w (poly_M_with norm (inject_Q (qpow 2 k)) p y) (poly_M_with (bt_norm w) (bpow2 w k) pb yb).
 Proof.
   intros Hp Hy. pose proof (bpow2_spec k) as Er.
@@ -202,16 +222,15 @@ Proof.
     + apply (shift_mpoly_rel I I0 I1 Iadd Imul); auto.
 Qed.
 
-Lemma step_sound d (p : (@mpoly E (S d))^(S d)) pb Fb Nmax N s (y : E^(S d)) yb yb' :
-  trel (mrel I (S d)) p pb ->
-  (forall i, (i < S d)%nat -> Forall2 (mrel I (S d)) (scaled_list p i Nmax) (tuple_nth i Fb [])) ->
-  (N <= Nmax)%nat -> trel I y yb -> step w pb Fb N s yb = Some yb' ->
+(* if the step of size h = 2^-s from the balls yb succeeds with result yb', then for every
+   y in yb, the solution starting at y exists up to time h, and its value there is in yb' *)
+Lemma step_sound d (p : (@mpoly E (S d))^(S d)) N pb Fb s (y : E^(S d)) yb yb' :
+  encl d p N w pb Fb -> y ∈[w] yb -> step w pb Fb N s yb = Some yb' ->
   let h := (inject_Q (Qmake 1 (Z.to_pos (Z.shiftl 1 s))) : A) in
-  let k := weight_exp w yb in
-  abs h <= max_step d p y (qpow 2 k) /\
-  forall i, (i < S d)%nat -> I ((sol d p y (qpow 2 k) h) \_ i + y\_i) (tuple_nth i yb' (bt_zero w)).
+  let rho := qpow 2 (weight_exp w yb) in
+  h <= max_step d p y rho /\ local_solution d p y rho h ∈[w] yb'.
 Proof.
-  intros Hp HF HN Hy Hs h k. unfold step, step_at, trunc_error in Hs. fold k in Hs.
+  intros [Hp HF] Hy Hs h rho. subst rho. set (k := weight_exp w yb). unfold step, step_at, trunc_error in Hs. fold k in Hs.
   set (q := (radius w k pb yb * Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q) in Hs.
   destruct (Qle_bool q (Qmake 1 4) && Z.leb 0 s && Z.leb s w)%bool eqn:C; [|discriminate].
   apply andb_prop in C as [C Cw]. apply andb_prop in C as [Cq Cs].
@@ -252,11 +271,11 @@ Proof.
       apply mul_le_compat_pos; [apply inject_Q_nonneg; unfold QArith_base.Qle; simpl; lia|]. apply (le_trans _ _ _ Hq Hq4).
     - rewrite <- Qmult. setoid_replace (inject_Q (4 * Qmake 1 4) : A) with (1 : A) by (rewrite <- Q1; apply injectQ_proper; reflexivity).
       rewrite mulC, mul1. apply le_refl. }
-  split; auto. intros i Hi.
+  split; [exact (le_trans _ _ _ (le_abs _) Hh)|]. intros i Hi a b.
+  rewrite (tuple_nth_indep _ i a 0), (tuple_nth_indep _ i b (bt_zero w)) by auto.
+  refine (inbE_proper w ((sol d p y (qpow 2 k) h) \_ i + y\_i) _ _ _ _);
+    [rewrite local_solution_nth by exact Hi; apply addC|].
   rewrite Ht by auto. set (L := tuple_nth i Fb []) in *.
-  assert (LL : length L = S Nmax)
-    by (pose proof (Forall2_length (HF i Hi)) as El; unfold scaled_list in El; rewrite scale_list_length, taylor_list_length in El; unfold L; lia).
-  rewrite LL. replace (S Nmax - S N)%nat with (Nmax - N)%nat by lia.
   set (hb := {| m := Z.shiftl 1 (w - s); e := 0 |}).
   assert (Ih : inb w h hb).
   { split; [simpl; lia|]. apply near_inject_Q. unfold hb. cbn [m e].
@@ -267,15 +286,14 @@ Proof.
       rewrite !Z2Pos.id by lia. rewrite <- Z.pow_add_r by lia. replace (w - s + s)%Z with w by lia. ring. }
     rewrite Eq. unfold Qminus. rewrite Qplus_opp_r. unfold QArith_base.Qle. simpl. lia. }
   set (TV := taylor_value_with vscale (fun k c => vscale ![k] c) (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y h).
-  assert (E1 : I TV (taylor_value_with (bt_act w) (fun _ c => c) (skipn (Nmax - N) L) yb hb)).
+  assert (E1 : I TV (taylor_value_with (bt_act w) (fun _ c => c) (skipn (length L - S N) L) yb hb)).
   { refine (inbE_proper w _ _ _ (scaled_value p i N y h) _). unfold taylor_value_with. apply (eval_poly_act_rel I (inb w) vscale (bt_act w)).
     - exact I0.
     - exact Iadd.
     - intros c c' x x' Sc Rx. apply inbE_act; auto.
-    - unfold scaled_list. rewrite <- (taylor_list_skipn (poly_lie_deriv p) (poly_comp1 i) Nmax N HN), <- scale_list_skipn.
-      apply (taylor_coeffs_with_rel I I0 I1 Iadd Imul).
+    - apply (taylor_coeffs_with_rel I I0 I1 Iadd Imul).
       + intros k' x x' Rx. exact Rx.
-      + apply Forall2_skipn, HF; auto.
+      + exact (HF i Hi).
       + exact Hy.
     - exact Ih. }
   set (err := (qpow 2 k * (2 * qpow q (S N)))%Q).
@@ -313,32 +331,20 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 #[local] Existing Instance bt_setoid.
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (Nmax : nat).
 
-Definition encl w (pb : (@mpoly Bt (S d))^(S d)) (Fb : (list (@mpoly Bt (S d)))^(S d)) :=
-  trel (mrel (inbE w) (S d)) p pb /\
-  forall i, (i < S d)%nat -> Forall2 (mrel (inbE w) (S d)) (scaled_list p i Nmax) (tuple_nth i Fb []).
-
-Lemma local_solution_encl w y rho `{!QPos rho} t (yb : Bt^(S d)) :
-  (forall i, (i < S d)%nat -> inbE w ((sol d p y rho t) \_ i + y\_i) (tuple_nth i yb (bt_zero w))) ->
-  trel (inbE w) (local_solution d p y rho t) yb.
-Proof.
-  intros F i Hi a b. rewrite (tuple_nth_indep _ i a 0), (tuple_nth_indep yb i b (bt_zero w)) by auto.
-  refine (inbE_proper w _ _ _ _ (F i Hi)). rewrite local_solution_nth by exact Hi. apply addC.
-Qed.
-
 Variables (wc : Z) (Hwc : (0 <= wc)%Z) (pc : (@mpoly Bt (S d))^(S d)) (Fc : (list (@mpoly Bt (S d)))^(S d)).
-Hypothesis Hc : encl wc pc Fc.
+Hypothesis Hc : encl d p Nmax wc pc Fc.
 
 Definition orders_ok (l : list (nat * Z)) := Forall (fun x => (fst x <= Nmax)%nat) l.
 
 Variables (l : list (nat * Z)) (Hl : orders_ok l) (y0 : E^(S d)) (yb : Bt^(S d)).
-Hypotheses (Hy : trel (inbE wc) y0 yb) (Hrun : run wc pc Fc l yb <> None).
+Hypotheses (Hy : y0 ∈[wc] yb) (Hrun : run wc pc Fc l yb <> None).
 
 (* the steps of the run on balls at precision wc *)
 Local Notation yr := (exact_run p y0 (fun k => qpow 2 (run_weight wc pc Fc l yb k)) (step_sizes (map snd l))).
 
 Lemma run_exact n : (n <= length l)%nat ->
   run_valid p y0 (fun k => qpow 2 (run_weight wc pc Fc l yb k)) (step_sizes (map snd l)) n /\
-  exists b, run wc pc Fc (firstn n l) yb = Some b /\ trel (inbE wc) (yr n) b.
+  exists b, run wc pc Fc (firstn n l) yb = Some b /\ yr n ∈[wc] b.
 Proof.
   induction n as [|n IH]; intros L; [split; [intros k K; lia|exists yb; split; [reflexivity|exact Hy]]|].
   destruct (IH ltac:(lia)) as [V [b [rate_bound Ib]]].
@@ -351,15 +357,15 @@ Proof.
   assert (Es : nth n (map snd l) 0%Z = snd (nth n l (O, 0%Z))) by exact (map_nth snd l (O, 0%Z) n).
   destruct (nth n l (O, 0%Z)) as [N s]. cbn [run fst snd] in *.
   destruct (step wc pc Fc N s b) as [b'|] eqn:E1; [|contradiction].
-  destruct (step_sound wc Hwc d p pc Fc Nmax N s (yr n) b b' (proj1 Hc) (proj2 Hc) HN Ib E1) as [Hh Ib'].
+  destruct (step_sound wc Hwc d p N pc Fc s (yr n) b b' (encl_le d p N Nmax wc pc Fc HN Hc) Ib E1) as [Hh Ib'].
   rewrite <- W, <- Es in Hh, Ib'. split.
   - intros k K. destruct (Nat.eq_dec k n) as [->|Ne]; [|apply V; lia].
-    split; [unfold Qlt; simpl; lia|exact (le_trans _ _ _ (le_abs _) Hh)].
-  - exists b'. split; [reflexivity|]. exact (local_solution_encl wc _ _ _ _ Ib').
+    split; [unfold Qlt; simpl; lia|exact Hh].
+  - exists b'. split; [reflexivity|]. exact Ib'.
 Qed.
 
-Theorem run_sound w (Hw : (0 <= w)%Z) pb Fb (He : encl w pb Fb) yw (Hyw : trel (inbE w) y0 yw) n : (n <= length l)%nat ->
-  forall l' r, orders_ok l' -> map snd l' = firstn n (map snd l) -> run w pb Fb l' yw = Some r -> trel (inbE w) (yr n) r.
+Theorem run_sound w (Hw : (0 <= w)%Z) pb Fb (He : encl d p Nmax w pb Fb) yw (Hyw : y0 ∈[w] yw) n : (n <= length l)%nat ->
+  forall l' r, orders_ok l' -> map snd l' = firstn n (map snd l) -> run w pb Fb l' yw = Some r -> yr n ∈[w] r.
 Proof.
   induction n as [|n IH]; intros L l' r O Es Hr.
   - destruct l'; [|discriminate]. injection Hr as <-. exact Hyw.
@@ -370,13 +376,14 @@ Proof.
     rewrite run_app in Hr. destruct (run w pb Fb l' yw) as [b|] eqn:rate_bound; [|discriminate].
     specialize (IH ltac:(lia) l' b O Es rate_bound). cbn [run] in Hr.
     destruct (step w pb Fb N s b) as [b'|] eqn:E1; [|discriminate]. injection Hr as <-.
-    destruct (step_sound w Hw d p pb Fb Nmax N s (yr n) b b' (proj1 He) (proj2 He) HN' IH E1) as [G1 Ib].
+    destruct (step_sound w Hw d p N pb Fb s (yr n) b b' (encl_le d p N Nmax w pb Fb HN' He) IH E1) as [G1 Ib].
     destruct (proj1 (run_exact (S n) L) n (le_n _)) as [Hp G2].
     rewrite Es' in G1, Ib.
-    assert (G2' : abs (inject_Q (step_sizes (map snd l) n)) <= max_step d p (yr n) (qpow 2 (run_weight wc pc Fc l yb n)))
-      by (rewrite abs_pos by (apply inject_Q_nonneg, Qlt_le_weak, Hp); exact G2).
-    apply local_solution_encl. intros i Hi. refine (inbE_proper w _ _ _ _ (Ib i Hi)).
-    apply ring_eq_plus_eq; [|reflexivity].
-    apply (tuple_nth_proper i _ _ (sol_radius_indep d p (yr n) _ _ _ G1 G2') 0 0 (reflexivity _)).
+    assert (abs_le : forall z, inject_Q (step_sizes (map snd l) n) <= z -> abs (inject_Q (step_sizes (map snd l) n) : A) <= z)
+      by (intros z X; rewrite abs_pos by (apply inject_Q_nonneg, Qlt_le_weak, Hp); exact X).
+    intros i Hi a c. refine (inbE_proper w _ _ _ _ (Ib i Hi a c)).
+    rewrite (tuple_nth_indep _ i a 0), (tuple_nth_indep (yr (S n)) i a 0) by exact Hi.
+    cbn [exact_run]. rewrite !local_solution_nth by exact Hi. apply ring_eq_plus_eq; [reflexivity|].
+    apply (tuple_nth_proper i _ _ (sol_radius_indep d p (yr n) _ _ _ (abs_le _ G1) (abs_le _ G2)) 0 0 (reflexivity _)).
 Qed.
 End Run.

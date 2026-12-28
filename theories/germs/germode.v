@@ -208,7 +208,7 @@ Lemma norm_half_radius {d} (g : germ (J := multi_index d) (E := E)) (v : E^d) : 
 Proof. intros Hv k Hk. exact (le_trans _ _ _ (norm_le_max_norm (CR := CR) v k Hk) Hv). Qed.
 
 (* uniqueness on [a, b] if one of the solutions stays strictly inside a ball where F is given by germs *)
-Lemma ode_unique_ball {d} (F : E^d -> E^d) (c : E^d) (rho M q : Q) a b y z s : (q < rho / 2)%Q ->
+Lemma ode_unique_near {d} (F : E^d -> E^d) (c : E^d) (rho M q : Q) a b y z s : (q < rho / 2)%Q ->
   (forall i, (i < d)%nat -> exists g : germ (J := multi_index d) (E := E), germ_radius g = rho /\ germ_bound g = M /\
      forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - c)%V Hx) ->
   ode_solution F a b y -> ode_solution F a b z -> (forall t, in_interval a b t -> `|y t - c| <= inject_Q q) ->
@@ -327,7 +327,7 @@ Proof.
     rewrite (Hu (s - s) Hs j Hj (time_half_radius f rho M Hrho HM Hf j Hj _ Hs)).
     rewrite (germ_eval_time_proper (K := R) (ygerm f rho M Hrho HM Hf j Hj) (s - s) 0 _ (time_half_radius f rho M Hrho HM Hf j Hj 0 N0) Ss).
     rewrite vzero_nth by exact Hj. apply germ_eval_time_zero. exact (y_zero f j Hj). }
-  symmetry. apply (ode_unique_ball F y0 rho M (bound_y rho M) (CRmax a (s - Tm)) (CRmin b (s + Tm)) (fun t => (y0 + u (t - s))%V) y s Bh).
+  symmetry. apply (ode_unique_near F y0 rho M (bound_y rho M) (CRmax a (s - Tm)) (CRmin b (s + Tm)) (fun t => (y0 + u (t - s))%V) y s Bh).
   - intros j Hj. exists (F_germ f rho M Hrho Hf j Hj). split; [reflexivity|split; [reflexivity|exact (HF j Hj)]].
   - exact (solution_restrict _ _ _ _ _ _ (CRmax_r _ _) (CRmin_r _ _) Dz).
   - exact (solution_restrict _ _ _ _ _ _ (CRmax_l _ _) (CRmin_l _ _) Dy).
@@ -376,7 +376,7 @@ Proof.
   set (rho := (2 * (B + 1))%Q). assert (Hr : (0 < rho)%Q) by (unfold rho; lra).
   set (M := qupper (mpoly_vec_norm (inject_Q rho) p)).
   assert (Rn : 0 <= (inject_Q rho : R)) by (apply inject_Q_nonneg; lra).
-  apply (ode_unique_ball (poly_field p) 0%V rho M B); auto.
+  apply (ode_unique_near (poly_field p) 0%V rho M B); auto.
   - assert (Eq : (rho / 2 == B + 1)%Q) by (unfold rho; field). rewrite Eq. lra.
   - intros i Hi. assert (HT : l1_bounded (derivatives (eval_at (0 : E^(S d))) (S d) (p\_i)) rho M).
     { intros L HL. apply (le_trans _ _ _ (derivatives_l1 d (inject_Q rho) rho (p\_i) L Rn (npow_inject_Qpower rho) HL)).

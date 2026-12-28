@@ -13,8 +13,9 @@
 
    Main results:
      rhs_bound_poly_M : over the reals M is the bound poly_M computed by the solver
-     local_solution_ode_ball, local_solution_ode : local_solution solves y' = p(y), for
-         time in a normed algebra and for real time on [-max_step, max_step]
+     local_solution_correct : the local solution solves y' = p(y) for |t| <= tmax, for time
+         in a normed algebra
+     local_solution_correct_real : and for real time on [-max_step, max_step]
      taylor_error : the Taylor polynomial of order N is within 2 rho q^(N+1) of the
          solution at t, for q >= |t| rate_bound and q <= 1/2
      taylor_increment : and within 2 rho |t| rate_bound of y0
@@ -341,7 +342,7 @@ Variable Y : Time -> E^(S d).
 Hypothesis HY : forall t, `|t| <= inject_Q (tmax rho rhs_boundQ) -> forall j (Hj : (j < S d)%nat) Hx,
   tuple_nth j (Y t) vzero == germ_eval (ygerm rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 j Hj) (time_point t) Hx.
 
-Lemma ball_solution_series j t : (j < S d)%nat -> `|t| <= inject_Q (tmax rho rhs_boundQ) ->
+Lemma local_solution_series j t : (j < S d)%nat -> `|t| <= inject_Q (tmax rho rhs_boundQ) ->
   vconverges_to (vsum (tterm (sol_deriv j) t)) (tuple_nth j (Y t) 0%V).
 Proof.
   intros Hj Ht eps He.
@@ -352,10 +353,10 @@ Proof.
   intros n _. apply tterm_proper. intros m. apply taylor_map_sol_deriv, Hj.
 Qed.
 
-Lemma ball_solution_tail t (th : R) N j : (j < S d)%nat -> `|t| <= inject_Q (tmax rho rhs_boundQ) -> 0 <= th -> (1 + 1) * th <= 1 ->
+Lemma local_solution_tail t (th : R) N j : (j < S d)%nat -> `|t| <= inject_Q (tmax rho rhs_boundQ) -> 0 <= th -> (1 + 1) * th <= 1 ->
   `|t| * coeff_rate <= th -> `|tuple_nth j (Y t) 0 - vsum (tterm (sol_deriv j) t) N| <= (1 + 1) * inject_Q rho * npow th N.
 Proof.
-  intros Hj Ht T0 T1 Tt. apply (series_geometric_tail _ _ (inject_Q rho) th N T0 T1); [|apply ball_solution_series; assumption].
+  intros Hj Ht T0 T1 Tt. apply (series_geometric_tail _ _ (inject_Q rho) th N T0 T1); [|apply local_solution_series; assumption].
   intros n. apply (le_trans _ _ _ (tterm_norm _ _ _)).
   apply (le_trans _ (npow (`|t|) n * (inject_Q rho * npow coeff_rate n))).
   { setoid_replace (npow (`|t|) n * ![n] * `|sol_deriv j n|) with (npow (`|t|) n * (![n] * `|sol_deriv j n|)) by ring.
@@ -367,7 +368,7 @@ Proof.
   apply npow_monotone; [apply mul_pos_pos; [apply norm_nonneg|apply coeff_rate_nonneg]|exact Tt].
 Qed.
 
-Theorem local_solution_ode_ball : ode_solution_on (fun t => `|t| <= inject_Q (tmax rho rhs_boundQ)) (poly_field p) (fun t => y0 + Y t).
+Theorem local_solution_correct : ode_solution_on (fun t => `|t| <= inject_Q (tmax rho rhs_boundQ)) (poly_field p) (fun t => y0 + Y t).
 Proof.
   apply (snd (ode_solution_on_components p _ _)). intros i Hi.
   pose proof (ode_local_solution rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 Y HY i ltac:(lia)
@@ -390,7 +391,7 @@ Qed.
 
 Lemma sol_series j t : (j < S d)%nat -> in_interval (- Tm) Tm t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (sol_deriv j) t)) (tuple_nth j (sol t) 0%V).
-Proof. intros Hj [T0 T1]. apply (ball_solution_series (Time := R) sol sol_germ j t Hj). apply abs_between; assumption. Qed.
+Proof. intros Hj [T0 T1]. apply (local_solution_series (Time := R) sol sol_germ j t Hj). apply abs_between; assumption. Qed.
 
 Lemma sol_converges_nth j t : (j < S d)%nat -> in_interval (- max_step) max_step t ->
   vconverges_to (vsum (tterm (K_act := scalar_module) (sol_deriv j) t)) (tuple_nth j (sol t) 0%V).
@@ -412,11 +413,11 @@ Qed.
 Theorem local_solution_components i (Hi : (i < S d)%nat) :
   is_derivative (fun t => (local_solution t) \_ i) (fun t => (p\_i).[local_solution t]) (- max_step) max_step.
 Proof.
-  pose proof (fst (ode_solution_on_components p _ _) (local_solution_ode_ball (Time := R) sol sol_germ) i ltac:(lia)) as D.
+  pose proof (fst (ode_solution_on_components p _ _) (local_solution_correct (Time := R) sol sol_germ) i ltac:(lia)) as D.
   refine (is_derivative_on_mono _ _ _ _ _ D). intros t It.
   apply (le_trans _ max_step); [|exact max_step_le_tmax]. destruct It as [T0 T1]. apply abs_between; assumption.
 Defined.
-Theorem local_solution_ode : ode_solution (poly_field p) (- max_step) max_step local_solution.
+Theorem local_solution_correct_real : ode_solution (poly_field p) (- max_step) max_step local_solution.
 Proof.
   apply (snd (ode_solution_components p _ _ _)). intros i Hi.
   refine (is_derivative_ext _ _ _ _ _ _ _ _ (local_solution_components i ltac:(lia))); intros t _; reflexivity.
@@ -530,7 +531,7 @@ Lemma taylor_error (sc : nat -> E -> E) (Hsc : forall k c, (sc k c == ![k] *: c)
     <= (1 + 1) * inject_Q rho * npow q (S N).
 Proof.
   intros Hq Hq2. rewrite (taylor_value_with_terms sc Hsc), taylor_shift, vsub_vadd, vsub_diag, vadd0_l.
-  apply (ball_solution_tail d p y rho Y HY); auto.
+  apply (local_solution_tail d p y rho Y HY); auto.
   - apply (le_trans _ (`|t| * rate_bound d p y rho)); [apply mul_pos_pos; [apply norm_nonneg|apply (le_trans _ _ _ (coeff_rate_nonneg d p y rho) (coeff_rate_le d p y rho))]|exact Hq].
   - apply (le_trans _ (`|t| * rate_bound d p y rho)); [|exact Hq]. apply mul_le_compat_pos; [apply norm_nonneg|apply coeff_rate_le].
 Qed.

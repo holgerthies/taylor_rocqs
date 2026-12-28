@@ -143,8 +143,8 @@ Variables (D : E -> Prop) (D_proper : Proper (equiv ==> iff) D) (y : E -> E^(S d
 Hypothesis (Dy : ode_solution_on D (poly_field p) y).
 
 Lemma segment_correct w N s o t0 a r : (0 <= w)%Z -> (0 <= s)%Z ->
-  (forall r : R, in_interval 0 1 r -> D (line t0 (c_val o) r)) -> trel (inbE w) (y t0) a ->
-  segment_run w N s (scale_rhs o rhs) a = Some r -> trel (inbE w) (y (t0 + c_val o)%V) r.
+  (forall r : R, in_interval 0 1 r -> D (line t0 (c_val o) r)) -> y t0 ∈[w] a ->
+  segment_run w N s (scale_rhs o rhs) a = Some r -> y (t0 + c_val o)%V ∈[w] r.
 Proof.
   intros W S0 I Ha Hr. set (ss := repeat s (2 ^ Z.to_nat s)).
   assert (T1 : (inject_Q (time ss) : R) == 1) by (rewrite <- Q1; apply injectQ_proper, time_repeat, S0).
@@ -181,8 +181,8 @@ Proof.
 Qed.
 
 Theorem path_correct w N s os : (0 <= w)%Z -> (0 <= s)%Z -> forall t0 a r,
-  on_path D t0 os -> trel (inbE w) (y t0) a -> path_run w N s rhs os a = Some r ->
-  trel (inbE w) (y (path_end t0 os)) r.
+  on_path D t0 os -> y t0 ∈[w] a -> path_run w N s rhs os a = Some r ->
+  y (path_end t0 os) ∈[w] r.
 Proof.
   intros W S0. induction os as [|o os IH]; intros t0 a r P Ha Hr; cbn [path_run path_end] in *.
   - injection Hr as <-. exact Ha.

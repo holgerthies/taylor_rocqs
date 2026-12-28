@@ -13,7 +13,7 @@ From Stdlib Require Import ZArith QArith List Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean polynomial polyivp normedspace complex derivative odesolution transfer.
-Require Import ball ballsolver complexball complextime testsystems.
+Require Import ball ballsolver complexball ballstep complextime testsystems.
 Import ListNotations.
 
 Definition cubic_start : tuple 1 cball := t(c_ball 40 (mkGQ 1 0) 1).
@@ -37,7 +37,7 @@ Variables (D : C -> Prop) (D_proper : Proper (equiv ==> iff) D) (y : C -> tuple 
 Hypothesis (Dy : ode_solution_on D (poly_field (pE (E := C) 0 (ivp_rhs cubic_ivp))) y).
 Hypothesis (y0 : y 0 == t(1)).
 
-Lemma cubic_start_in : trel (inbE (CR := CR) 40) (y 0) cubic_start.
+Lemma cubic_start_in : y 0 ∈[40] cubic_start.
 Proof.
   intros i Hi a b. assert (i = 0)%nat as -> by lia.
   apply (inbE_proper 40 (vscale (inject_Q (1 # 1)) (c_val (mkGQ 1 0)))); [|apply c_ball_inb; discriminate].

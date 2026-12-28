@@ -44,7 +44,7 @@ Qed.
 
 Lemma step_solution_ode rho `{!QPos rho} t0 y0 :
   ode_solution (poly_field p) (t0 - max_step d p y0 rho) (t0 + max_step d p y0 rho) (step_solution rho t0 y0).
-Proof. exact (is_derivative_shift _ _ t0 _ (local_solution_ode d p y0 rho)). Qed.
+Proof. exact (is_derivative_shift _ _ t0 _ (local_solution_correct_real d p y0 rho)). Qed.
 
 Lemma step_solution_deriv rho `{!QPos rho} t0 y0 i : (i <= d)%nat ->
   is_derivative (fun s => (step_solution rho t0 y0 s)\_i) (fun s => (p\_i).[step_solution rho t0 y0 s])

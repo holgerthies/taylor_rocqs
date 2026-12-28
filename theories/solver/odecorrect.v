@@ -77,7 +77,7 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 Variables (d : nat) (p : (@mpoly E (S d))^(S d)) (Nmax : nat).
 Variables (wc : Z) (Hwc : (0 <= wc)%Z) (pc : (@mpoly Bt (S d))^(S d)) (Fc : (list (@mpoly Bt (S d)))^(S d)).
 Variables (Hc : encl d p Nmax wc pc Fc) (l : list (nat * Z)) (Hl : orders_ok Nmax l).
-Variables (y0 : E^(S d)) (yb : Bt^(S d)) (Hy : trel (inbE wc) y0 yb) (Hrun : run wc pc Fc l yb <> None).
+Variables (y0 : E^(S d)) (yb : Bt^(S d)) (Hy : y0 ∈[wc] yb) (Hrun : run wc pc Fc l yb <> None).
 Local Notation ss := (map snd l).
 
 (* the exact run with the steps of the run on balls at precision wc *)
@@ -96,8 +96,8 @@ Theorem ball_run_correct : (0 < length l)%nat ->
     ivp_solution (poly_field p) (inject_Q 0) y0 (inject_Q (time ss)) y *
     (forall n, (n <= length l)%nat -> y (inject_Q (time (firstn n ss))) == yr n) *
     (forall n w pb Fb l' yw r, (0 <= w)%Z -> encl d p Nmax w pb Fb -> (n <= length l)%nat ->
-       orders_ok Nmax l' -> map snd l' = firstn n ss -> trel (inbE w) y0 yw -> run w pb Fb l' yw = Some r ->
-       trel (inbE w) (y (inject_Q (time (firstn n ss)))) r) *
+       orders_ok Nmax l' -> map snd l' = firstn n ss -> y0 ∈[w] yw -> run w pb Fb l' yw = Some r ->
+       y (inject_Q (time (firstn n ss))) ∈[w] r) *
     (forall i, (i <= d)%nat -> analytic_on (J := nat) (fun t => in_interval (inject_Q 0) (inject_Q (time ss)) (t\_0)) (fun t => (y (t\_0))\_i)) *
     (forall z, ivp_solution (poly_field p) (inject_Q 0) y0 (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
@@ -146,7 +146,7 @@ Lemma is_run_correct w N l : (0 <= w)%Z -> (N <= Nmax)%nat -> (exists j, is_run 
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
     (forall i, (i <= length l)%nat ->
-       trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
+       y (inject_Q (time (map fst (firstn i l)))) ∈[w] last_ball (ball_y0 D w) (firstn i l)) }.
 Proof.
   intros W L R N0.
   assert (Ri : forall i, run w (ball_rhs w d ivp.(ivp_rhs)) (ball_Fis w d (Fis_at D Nmax)) (const_order N (map fst (firstn i l))) (ball_y0 D w)
@@ -167,7 +167,7 @@ Theorem approx_run_correct T w N j k : (0 <= w)%Z -> (N <= Nmax)%nat ->
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
     (forall i, (i <= length l)%nat ->
-       trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
+       y (inject_Q (time (map fst (firstn i l)))) ∈[w] last_ball (ball_y0 D w) (firstn i l)) }.
 Proof.
   intros W L. apply (is_run_correct w N); auto. exists j.
   apply approx_run_is_run; [exact L|intros i; rewrite firstn_nil; reflexivity|reflexivity].
@@ -177,7 +177,7 @@ Theorem solve_correct T k wmax : let (w, l) := solve (Bt := Bt) D T k wmax in (0
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
     (forall i, (i <= length l)%nat ->
-       trel (inbE (CR := CR) w) (y (inject_Q (time (map fst (firstn i l))))) (last_ball (ball_y0 D w) (firstn i l))) }.
+       y (inject_Q (time (map fst (firstn i l)))) ∈[w] last_ball (ball_y0 D w) (firstn i l)) }.
 Proof.
   pose proof (solve_run (Bt := Bt) D T k wmax) as R. destruct solve as [w l]. destruct R as [W R].
   exact (is_run_correct w (order Nmax w) l W (order_le _ _) R).
