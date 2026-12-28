@@ -54,7 +54,7 @@ nra.cachedump
 /extraction/solver.ml
 /extraction/solver.mli
 /extraction/main
-/extraction/exact
-/extraction/exact.ml
-/extraction/exact.mli
-/extraction/bench_*.txt
+# the exact runs of the benchmarks
+/benchmarks/exact
+/benchmarks/exact.ml
+/benchmarks/exact.mli

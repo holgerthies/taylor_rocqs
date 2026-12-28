@@ -15,8 +15,8 @@
 From Stdlib Require Import QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import tuple algebra archimedean powers polynomial normedspace derivative.
-Require Import powerseries odesolution polystep.
+Require Import tuple algebra archimedean powers mpolynomial normedspace derivative.
+Require Import powerseries odesolution polyode polystep.
 
 (** * One step *)
 Section Trajectory.

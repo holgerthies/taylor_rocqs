@@ -24,7 +24,7 @@ From Stdlib Require Import Qpower Qround Arith Psatz List Ring ZArith QArith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean combinatorics powers multiindex hurwitz formalsolution hurwitzcomp.
-Require Import polynomial polyivp normedspace derivative powerseries odesolution germ polygerm germcomp.
+Require Import polynomial mpolynomial polydiff polyivp normedspace derivative powerseries odesolution polyode germ germeval solutionbounds polygerm germcomp.
 Require Import germode.
 
 (** * Shifting the initial value to 0 *)
@@ -461,7 +461,7 @@ Proof. unfold rhs_bound, poly_M_with. rewrite mpoly_vec_norm_with. reflexivity. 
 
 End NormBridge.
 
-(** * The Taylor polynomial from derivative polynomials computed in advance *)
+(** * The error of the Taylor polynomial *)
 Section TaylorError.
 Context `{CR : ConstructiveReals}.
 Local Notation R := (CRcarrier CR).

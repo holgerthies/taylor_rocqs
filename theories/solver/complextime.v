@@ -23,8 +23,8 @@
 From Stdlib Require Import ZArith QArith List Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import tuple algebra archimedean powers polynomial polyivp transfer normedspace derivative odesolution.
-Require Import ball ballstep ballsolver odecorrect.
+Require Import tuple algebra archimedean powers mpolynomial polyivp transfer normedspace derivative odesolution polyode.
+Require Import ball ballstep ballsolver correctness.
 Import ListNotations.
 
 Definition scale_rhs {C d} (o : C) (rhs : tuple d (PolyExpr C)) : tuple d (PolyExpr C) := tuple_map (PMul (PConst o)) rhs.
@@ -34,7 +34,7 @@ Context {C : Type} `{RawRingWithOpp (A := C)} {Bt : Type} `{CB : CoeffBall C Bt}
 #[local] Existing Instance bt_setoid.
 
 Definition segment_run {d} w N s (rhs : (PolyExpr C)^(S d)) (a : Bt^(S d)) : option (Bt^(S d)) :=
-  run w (ball_rhs w d rhs) (ball_Fis w d (taylor_lists (vecp (fun c : C => c) (S d) rhs) N))
+  run w (ball_rhs w d rhs) (ball_coeffs w d rhs)
     (const_order N (repeat s (2 ^ Z.to_nat s))) a.
 
 Fixpoint path_run {d} w N s (rhs : (PolyExpr C)^(S d)) (os : list C) (a : Bt^(S d)) : option (Bt^(S d)) :=
@@ -152,11 +152,11 @@ Proof.
   assert (I1 : in_interval (0 : R) 1 1) by (split; [apply I0|apply le_refl]).
   assert (L0 : line t0 (c_val o) (0 : R) == t0) by (unfold line; rewrite vscale_zero; apply vadd0).
   assert (L1 : line t0 (c_val o) (1 : R) == vadd t0 (c_val o)) by (unfold line; rewrite vscale1; reflexivity).
-  pose proof (enclosure_data (CR := CR) (E := E) w W d (scale_rhs o rhs) N) as En.
+  pose proof (enclosure_data (CR := CR) (E := E) w W d (scale_rhs o rhs)) as En.
   assert (Ln : (0 < length (const_order N ss))%nat).
   { unfold const_order, ss. rewrite length_map, repeat_length. pose proof (Nat.pow_nonzero 2 (Z.to_nat s)). lia. }
-  destruct (ball_run_correct (CR := CR) d (pE (E := E) d (scale_rhs o rhs)) N w _ _ (const_order N ss) (y t0) a W En
-    (const_order_ok _ _ _ (le_n N)) Ln Ha ltac:(unfold segment_run in Hr; fold ss in Hr; rewrite Hr; discriminate)) as [Y [[_ B] U]].
+  destruct (ball_run_correct (CR := CR) d (pE (E := E) d (scale_rhs o rhs)) w _ _ (const_order N ss) (y t0) a W En
+    Ln Ha ltac:(unfold segment_run in Hr; fold ss in Hr; rewrite Hr; discriminate)) as [Y [[_ B] U]].
   specialize (B _ r (le_n _)). rewrite firstn_all in B. specialize (B Hr). rewrite const_order_snd in *.
   rewrite firstn_all2 in B by (unfold const_order; rewrite length_map; apply le_n).
   assert (Z1 : y (vadd t0 (c_val o)) == Y (inject_Q (time ss))).

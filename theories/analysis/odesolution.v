@@ -6,7 +6,6 @@
      ivp_solution_on D F t0 y0 y == moreover y(t0) = y0
      ode_solution F a b y, ivp_solution F t0 y0 t1 y == the case of real time on [a, b]
          and [t0, t1]
-     poly_field p == the vector field on E^d given by the polynomials p
      glue y1 y2 a b c == y1 on [a, b] and y2 on [b, c]
 
    Main results:
@@ -24,7 +23,7 @@
 From Stdlib Require Import Classes.CRelationClasses QArith Qminmax ZArith Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import tuple algebra archimedean powers polynomial normedspace derivative powerseries.
+Require Import tuple algebra archimedean powers normedspace derivative powerseries.
 
 Section ODESolution.
 Context `{CR : ConstructiveReals}.
@@ -58,38 +57,6 @@ Proof.
   apply (is_derivative_restrict _ _ t0 t1); auto. apply le_refl.
 Qed.
 
-Definition poly_field {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) (x : A^d) : A^d := tuple_map (fun q => q.[x]) p.
-
-Lemma poly_field_nth {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) x i : (i < d)%nat ->
-  (poly_field p x)\_i = (p\_i).[x].
-Proof. intros Hi. exact (tuple_map_nth (fun q => q.[x]) p i 0 0 Hi). Qed.
-
-Lemma poly_field_proper {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) x y : x == y -> poly_field p x == poly_field p y.
-Proof.
-  intros Exy. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite !poly_field_nth by exact Hi.
-  apply (pmeval_proper2 (R := A) d (tuple_nth i p 0) (tuple_nth i p 0)); [reflexivity|exact Exy].
-Qed.
-
-Lemma ode_solution_on_components {K E} `{NormedAlgebra (CR := CR) K} `{NormedAlgebra (CR := CR) E} `{!NormedModule K E}
-  {d} (p : (@mpoly E (S d))^(S d)) (D : K -> Prop) y :
-  iffT (ode_solution_on D (poly_field p) y)
-    (forall i, (i <= d)%nat -> is_derivative_on D (fun t => (y t)\_i) (fun t => (p\_i).[y t])).
-Proof.
-  unfold ode_solution_on. split; intros Dy.
-  - intros i Hi. pose proof (fst (is_derivative_on_components D y (fun t => poly_field p (y t))) Dy i ltac:(lia)) as Di.
-    refine (is_derivative_on_ext D _ _ _ _ _ _ Di); intros t _.
-    + rewrite (tuple_nth_default (y t) i vzero 0) by lia. reflexivity.
-    + rewrite (tuple_nth_default (poly_field p (y t)) i vzero 0), poly_field_nth by lia. reflexivity.
-  - apply (snd (is_derivative_on_components D y (fun t => poly_field p (y t)))). intros i Hi.
-    refine (is_derivative_on_ext D _ _ _ _ _ _ (Dy i ltac:(lia))); intros t _.
-    + rewrite (tuple_nth_default (y t) i vzero 0) by lia. reflexivity.
-    + rewrite (tuple_nth_default (poly_field p (y t)) i vzero 0), poly_field_nth by lia. reflexivity.
-Defined.
-
-Lemma ode_solution_components {E} `{NormedAlgebra (CR := CR) E} {d} (p : (@mpoly E (S d))^(S d)) a b y :
-  iffT (ode_solution (poly_field p) a b y)
-    (forall i, (i <= d)%nat -> is_derivative (fun t => (y t)\_i) (fun t => (p\_i).[y t]) a b).
-Proof. exact (ode_solution_on_components (NormedModule0 := scalar_module) p (in_interval a b) y). Defined.
 End ODESolution.
 
 (** * Gluing solutions *)

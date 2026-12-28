@@ -27,7 +27,7 @@ From Stdlib Require Import ZArith QArith Qminmax Psatz List Arith.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals Reals.Abstract.ConstructiveMinMax.
 Require Import tuple algebra archimedean multiindex hurwitz formalsolution hurwitzcomp.
-Require Import powers polynomial polyivp normedspace derivative powerseries odesolution germ polygerm germcomp germanalytic.
+Require Import powers mpolynomial polyivp normedspace derivative powerseries odesolution polyode germ germeval solutionbounds polygerm germcomp analytic.
 
 Local Open Scope algebra_scope.
 

@@ -2,7 +2,7 @@
    Runs of the solver for complex problems
 *)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp complex ball breal ballsolver complexball testsystems.
+Require Import tuple polyivp complex ball ballreals ballsolver complexball testsystems coefficients complex_solver.
 Import ListNotations.
 Open Scope poly_scope.
 

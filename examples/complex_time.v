@@ -12,18 +12,18 @@
 From Stdlib Require Import ZArith QArith List Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import tuple algebra archimedean polynomial polyivp normedspace complex derivative odesolution transfer.
+Require Import tuple algebra archimedean polyivp normedspace complex derivative odesolution polyode transfer coefficients complex_solver.
 Require Import ball ballsolver complexball ballstep complextime testsystems.
 Import ListNotations.
 
-Definition cubic_start : tuple 1 cball := t(c_ball 40 (mkGQ 1 0) 1).
+Definition cubic_start : tuple 1 cball := t(c_ball 42 (mkGQ 1 0) 1).
 
 (* the ball at t = 1, after 256 steps on each of the two segments *)
-Lemma upper_run : path_run 40 12 8 (ivp_rhs cubic_ivp) upper_path cubic_start = Some t(CB 69 1099511627778 15768780).
-Proof. vm_cast_no_check (eq_refl (Some t(CB 69 1099511627778 15768780))). Time Qed.
+Lemma upper_run : path_run 42 13 8 (ivp_rhs cubic_ivp) upper_path cubic_start = Some t(CB 76 4398046511106 57025929).
+Proof. vm_cast_no_check (eq_refl (Some t(CB 76 4398046511106 57025929))). Time Qed.
 
-Lemma lower_run : path_run 40 12 8 (ivp_rhs cubic_ivp) lower_path cubic_start = Some t(CB (-1) (-1099511627699) 15768780).
-Proof. vm_cast_no_check (eq_refl (Some t(CB (-1) (-1099511627699) 15768780))). Time Qed.
+Lemma lower_run : path_run 42 13 8 (ivp_rhs cubic_ivp) lower_path cubic_start = Some t(CB 1 (-4398046511035) 57025929).
+Proof. vm_cast_no_check (eq_refl (Some t(CB 1 (-4398046511035) 57025929))). Time Qed.
 
 Section Cubic.
 Context `{CR : ConstructiveReals}.
@@ -37,30 +37,30 @@ Variables (D : C -> Prop) (D_proper : Proper (equiv ==> iff) D) (y : C -> tuple 
 Hypothesis (Dy : ode_solution_on D (poly_field (pE (E := C) 0 (ivp_rhs cubic_ivp))) y).
 Hypothesis (y0 : y 0 == t(1)).
 
-Lemma cubic_start_in : y 0 ∈[40] cubic_start.
+Lemma cubic_start_in : y 0 ∈[42] cubic_start.
 Proof.
   intros i Hi a b. assert (i = 0)%nat as -> by lia.
-  apply (inbE_proper 40 (vscale (inject_Q (1 # 1)) (c_val (mkGQ 1 0)))); [|apply c_ball_inb; discriminate].
+  apply (inbE_proper 42 (vscale (inject_Q (1 # 1)) (c_val (mkGQ 1 0)))); [|apply c_ball_inb; discriminate].
   rewrite (tuple_nth_proper 0 _ _ y0 a a (reflexivity a)). simpl. split; simpl; rewrite ?Q0, ?Q1; ring.
 Qed.
 
 Lemma cubic_end os b (z : GQ) :
-  on_path D 0 os -> path_end (0 : C) os == 1 -> D (path_end 0 os) -> path_run 40 12 8 (ivp_rhs cubic_ivp) os cubic_start = Some t(b) ->
-  (Qabs.Qabs ((cr b # 2 ^ 40) - gre z) + Qabs.Qabs ((ci b # 2 ^ 40) - gim z) + (ce b # 2 ^ 40) <= 1 # 2 ^ 16)%Q ->
+  on_path D 0 os -> path_end (0 : C) os == 1 -> D (path_end 0 os) -> path_run 42 13 8 (ivp_rhs cubic_ivp) os cubic_start = Some t(b) ->
+  (Qabs.Qabs ((cr b # 2 ^ 42) - gre z) + Qabs.Qabs ((ci b # 2 ^ 42) - gim z) + (ce b # 2 ^ 42) <= 1 # 2 ^ 16)%Q ->
   `|(y 1)\_0 - c_val z| <= inject_Q (1 # 2 ^ 16).
 Proof.
   intros P E De Hr Hb.
-  pose proof (path_correct 0 _ D D_proper y Dy 40 12 8 os ltac:(discriminate) ltac:(discriminate) 0 cubic_start _ P cubic_start_in Hr) as X.
-  destruct (X 0%nat ltac:(lia) 0 (bt_zero 40)) as [_ B].
-  change (tuple_nth 0 t(b) (bt_zero 40)) with b in B.
+  pose proof (path_correct 0 _ D D_proper y Dy 42 13 8 os ltac:(discriminate) ltac:(discriminate) 0 cubic_start _ P cubic_start_in Hr) as X.
+  destruct (X 0%nat ltac:(lia) 0 (bt_zero 42)) as [_ B].
+  change (tuple_nth 0 t(b) (bt_zero 42)) with b in B.
   assert (Ey : y (path_end 0 os) == y 1) by (apply (deriv_proper_on _ _ _ Dy); [exact De|apply (D_proper _ _ E), De|exact E]).
   rewrite <- (tuple_nth_proper 0 _ _ Ey 0 0 (reflexivity _)).
   set (y1 := tuple_nth 0 (y (path_end 0 os)) 0) in *.
-  refine (le_trans _ _ _ (norm_vsub_triangle (CR := CR) (E := C) y1 (ccenter 40 b) (c_val z)) _).
-  assert (Nc : `|vsub (ccenter 40 b) (c_val z)| ==
-    inject_Q (Qabs.Qabs ((cr b # 2 ^ 40) - gre z) + Qabs.Qabs ((ci b # 2 ^ 40) - gim z))%Q).
+  refine (le_trans _ _ _ (norm_vsub_triangle (CR := CR) (E := C) y1 (ccenter 42 b) (c_val z)) _).
+  assert (Nc : `|vsub (ccenter 42 b) (c_val z)| ==
+    inject_Q (Qabs.Qabs ((cr b # 2 ^ 42) - gre z) + Qabs.Qabs ((ci b # 2 ^ 42) - gim z))%Q).
   { rewrite archimedean.Qplus, <- !abs_inject_Q, !inject_Q_minus. reflexivity. }
-  rewrite Nc. apply (le_trans _ (inject_Q (ce b # 2 ^ 40) + inject_Q (Qabs.Qabs ((cr b # 2 ^ 40) - gre z) + Qabs.Qabs ((ci b # 2 ^ 40) - gim z))%Q)).
+  rewrite Nc. apply (le_trans _ (inject_Q (ce b # 2 ^ 42) + inject_Q (Qabs.Qabs ((cr b # 2 ^ 42) - gre z) + Qabs.Qabs ((ci b # 2 ^ 42) - gim z))%Q)).
   - apply le_le_plus_le; [exact B|apply le_refl].
   - rewrite <- archimedean.Qplus. apply archimedean.Qle. rewrite QArith_base.Qplus_comm. exact Hb.
 Qed.
@@ -70,13 +70,13 @@ Proof. induction os as [|o os IH]; intros t0 P; [exact P|apply IH, P]. Qed.
 
 Theorem cubic_upper : on_path D 0 upper_path -> `|(y 1)\_0 - c_val (mkGQ 0 1)| <= inject_Q (1 # 2 ^ 16).
 Proof.
-  intros P. apply (cubic_end upper_path (CB 69 1099511627778 15768780) (mkGQ 0 1) P); [|apply end_in_path, P|exact upper_run|vm_compute; discriminate].
+  intros P. apply (cubic_end upper_path (CB 76 4398046511106 57025929) (mkGQ 0 1) P); [|apply end_in_path, P|exact upper_run|vm_compute; discriminate].
   split; simpl; rewrite <- ?Q0, <- ?Q1, <- ?archimedean.Qplus; apply injectQ_proper; reflexivity.
 Qed.
 
 Theorem cubic_lower : on_path D 0 lower_path -> `|(y 1)\_0 - c_val (mkGQ 0 (-1))| <= inject_Q (1 # 2 ^ 16).
 Proof.
-  intros P. apply (cubic_end lower_path (CB (-1) (-1099511627699) 15768780) (mkGQ 0 (-1)) P); [|apply end_in_path, P|exact lower_run|vm_compute; discriminate].
+  intros P. apply (cubic_end lower_path (CB 1 (-4398046511035) 57025929) (mkGQ 0 (-1)) P); [|apply end_in_path, P|exact lower_run|vm_compute; discriminate].
   split; simpl; rewrite <- ?Q0, <- ?Q1, <- ?archimedean.Qplus; apply injectQ_proper; reflexivity.
 Qed.
 End Cubic.

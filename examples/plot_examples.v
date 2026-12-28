@@ -2,7 +2,7 @@
    building plot/, with
      OCAMLPATH=$PWD/plot/src rocq c -I plot/src -R theories TR -R plot TRPlot examples/plot_examples.v *)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp complex breal ballsolver ballreal complexball plotting testsystems.
+Require Import tuple polyivp complex ballreals ballsolver real_solver complexball plotting testsystems coefficients complex_solver.
 Import ListNotations.
 Open Scope poly_scope.
 

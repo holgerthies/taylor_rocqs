@@ -13,8 +13,8 @@
 From Stdlib Require Import ZArith QArith List Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import tuple algebra archimedean polynomial polyivp ball breal ballsolver ballreal testsystems.
-Require Import derivative odesolution odecorrect.
+Require Import tuple algebra archimedean polynomial mpolynomial polyivp coefficients ball ballreals ballsolver real_solver testsystems.
+Require Import derivative odesolution polyode correctness.
 Import ListNotations.
 
 Definition ric_data := prepare (E := BR) ric_ivp 20.

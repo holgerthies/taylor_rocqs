@@ -16,53 +16,51 @@ The version the paper reports on is tagged `v1.0-cpp`.
 
 ## Tested environment
 The development has been tested with **Rocq 9.2**.  
-The [**coq-interval**](https://coqinterval.gitlabpages.inria.fr/) library is required only for the interval backend in `legacy/`.
-All other files depend only on the Rocq standard library.
+It depends only on the Rocq standard library.
 
 ## Installing with opam
 ```bash
 opam pin add rocq-taylor-rocqs .
 ```
-This builds the library and installs it under the logical directory `TR`,
-together with the plotting plugin as the findlib package `plot_plugin`.
+This builds the library and installs it under the logical directory `TR`.
 
 ## Building the project
 From the repository root, generate a Makefile and build:
 ```bash
-rocq makefile -f _CoqProject -generate-meta-for-package plot_plugin -o Makefile
+rocq makefile -f _CoqProject -o Makefile
 make -j
 ```
-The `-generate-meta-for-package` flag is needed because `_CoqProject` also
-builds the plotting plugin; without it `Declare ML Module "plot_plugin.plugin"`
-cannot be resolved.
-
 `make install` installs the same files as the opam package.
 
-### Running examples and benchmarks
+### Running examples
 
-The following example files illustrate the solver and reproduce the benchmark runs.
-They can be compiled directly with `coqc` or opened interactively in your preferred Coq IDE.
-They are not part of `make`, because some of them run for a long time and
-`examples/plot.v` starts an external program.
+The files in `examples/` illustrate the solver.  They are not part of `make`, and can be
+compiled from the repository root or opened interactively, for example
 
-**Caution:** Some examples need long running-times. 
-You might wish to adjust the parameter settings in the files to reduce runtime if needed.
+````bash
+rocq c -R theories TR examples/real_examples.v
+````
 
-- **Exact reals (Cauchy reals):**
+`examples/plot_examples.v` also needs the plugin in `plot/`, see below.
 
-    ````bash
-    coqc -R theories TR examples/ballreal_examples.v
-    ````
+### Benchmarks
 
-- **Interval backend and demos (legacy, see below):** from `legacy/`, after `make` in the root and in `legacy/`,
+After building the library,
 
-    ````bash
-    coqc -I src -R ../theories TR -R theories TRLegacy examples/demo_small.v
-    coqc -I src -R ../theories TR -R theories TRLegacy examples/interval_examples.v
-    ````
+````bash
+python3 benchmarks/run.py
+````
 
-Benchmark logs corresponding to these runs are provided in the `benchmarks/`
-directory.
+runs the benchmarks with the extracted solver (see below) and prints the tables of the paper and some more.
+Every run is stopped after 20 seconds, so all tables together take a few minutes.  To run also
+inside Rocq and to finish the long runs, which takes about 40 minutes, use
+
+````bash
+python3 benchmarks/run.py --rocq --limit 600
+````
+
+A single table is printed by, for example, `python3 benchmarks/run.py blowup`, and `--help` lists
+the tables and options.  The folder `benchmarks/reference/` contains the results of a complete run.
 
 ### Drawing solutions
 
@@ -126,35 +124,22 @@ python3 plot/plot.py vdp.txt -o vdp.png
 ````
 
 `--phase` draws only the phase space, `--steps` the solution, the radii of the balls and the step sizes.  The systems are in `theories/examples/testsystems.v`.  Every step is a
-verified step of the solver (`iter_run` in `theories/balls/ballrun.v`); one also has to trust the
+verified step of the solver (`iter_run` in `theories/solver/streaming.v`); one also has to trust the
 extraction, `zarith` and `main.ml`, which adds up the times and writes the points.
 
-`extraction/bench.sh` runs the same problems in Rocq (`vm_compute`) and in OCaml, compares the
-results and prints the times.  It takes about a minute and a half.  `extraction/bench_long.sh` times
-longer runs in OCaml only.
-
-`make -C extraction exact && extraction/bench_exact.sh` times exact runs over the Cauchy reals
-and the ball reals against the ball solver.  It takes about a minute.
-
-The old plugin in `legacy/src/`, which drives the scripts in `legacy/plot/`, works only with
-the interval solver in `legacy/` (`plot_trajectory`).
-
 ## Repository contents
-- `_CoqProject` — lists the core library files (example files are not included here).
+- `_CoqProject` — lists the files of the library.
 - `rocq-taylor-rocqs.opam` — the opam package description.
 - `theories/` — the library; it is installed under the logical directory `TR`.
   - `basics/` — tuples, the algebra classes, constructive reals, rational and real powers.
-  - `formal/` — multi-indices, polynomials, Hurwitz series and their composition, the Lie derivative, formal solutions of IVPs, relations between instances of the algorithms.
-  - `analysis/` — normed spaces and algebras, complex numbers, derivatives, power series, ODE solutions: gluing and uniqueness.
-  - `germs/` — analytic germs, their evaluation, bounds on the formal solution and its analytic correctness.
-  - `solver/` — the step of the solver for polynomial IVPs, trajectories and their correctness.
-  - `balls/` — ball arithmetic, the reals as sequences of balls, the ball solver and its soundness.
-  - `examples/testsystems.v` — the initial value problems of the examples and benchmarks.
-- `examples/ballreal_examples.v` — additional runs and timing measures over exact reals.
-- `examples/complex_time.v` — a solution in complex time, along two paths around a singularity.
-- `plot/` — the tactic `plot` for drawing solutions (see above), with its plugin and Python script; `examples/plot_examples.v` uses it.
-- `extraction/` — the solver extracted to OCaml, with example systems and a benchmark against Rocq (see above).
-- `legacy/` — the coq-interval backend, which is not verified (it works over the axiomatic Stdlib reals), with its own `_CoqProject` built on top of `theories/`:
-  `theories/` (`interval.v`, `interval_string.v`, `iode.v`), `src/` (the plotting plugin), `plot/` (the Python scripts the plugin drives),
-  `examples/` (`demo_small.v`, `demo.v`, `interval_examples.v`, `plot.v`) and `benchmarks/bench_interval.out.txt`.
-- `benchmarks/` — raw outputs from executing the examples. The logs correspond to the runs reported in the paper.
+  - `polynomials/` — polynomials in one and in several variables, and their derivatives.
+  - `series/` — multi-indices, Hurwitz series and their composition, formal solutions of ODEs.
+  - `analysis/` — normed spaces and algebras, complex numbers, derivatives, power series, solutions of ODEs and gluing.
+  - `germs/` — analytic germs and their evaluation, bounds on the formal solution, polynomials as germs, analyticity and uniqueness of the solution.
+  - `balls/` — ball arithmetic for real and complex numbers with bounds for the rounding errors, and the reals as sequences of balls.
+  - `solver/` — the solver: polynomial IVPs and their coefficients, exact steps and trajectories, steps and runs on balls, correctness, error bounds, reaching a target time, complex time, and the interface for the extraction.
+  - `examples/` — the initial value problems of the examples and benchmarks, and lower bounds on blow-up times.
+- `examples/` — small examples: real and complex problems, a solution in complex time, integer sequences from formal solutions, and plots.
+- `benchmarks/` — the script `run.py`, the files used only for benchmarks and for the figures of the paper, and reference results.
+- `plot/` — the tactic `plot` for drawing solutions (see above), with its plugin and Python script.
+- `extraction/` — the solver extracted to OCaml.

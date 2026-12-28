@@ -1,0 +1,8 @@
+Times in seconds reported by Lin and Stadtherr (2007), compared to our solver
+Name                 T      VSPODE       VNODE   OCaml (s)
+----------------------------------------------------------
+DECAY                1       0.013       0.012     0.00060
+SQUARE               1       0.073       0.018      0.0038
+LOGISTIC            10       0.150       0.039         2.0
+LV                  10        0.59          --        0.11
+LORENZ2              2        2.66          --         1.1

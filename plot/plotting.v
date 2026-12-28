@@ -1,4 +1,4 @@
-(* Drawing solutions computed by the ball solver (balls/ballsolver.v).
+(* Drawing solutions computed by the ball solver (solver/ballsolver.v).
 
      plot (solution D T k wmax)               draws the solution in a window
      plot (solution D T k wmax) to "name"     writes the picture to name.png
@@ -18,7 +18,7 @@
    at most wmax.  Real and complex balls are supported; another ball type needs an
    instance of BallParts. *)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple algebra polynomial polyivp ball ballstep ballsolver ballreal ballrun.
+Require Import tuple algebra polyivp ball ballstep ballsolver real_solver streaming coefficients complex_solver.
 Require Import complex complexball complextime.
 Import ListNotations.
 (* the integers of the extracted code are those of zarith *)
@@ -62,7 +62,7 @@ Fixpoint segment_points Fo Do o (n : nat) (p : GQ * cball^(S d)) : list (GQ * cb
 Fixpoint path_points (os : list GQ) (p : GQ * cball^(S d)) : list (GQ * cball^(S d)) :=
   match os with [] => [] | o :: os' =>
     let rhs := scale_rhs o ivp.(ivp_rhs) in
-    let l := segment_points (ball_rhs w d rhs) (ball_Fis w d (taylor_lists (vecp (fun c => c) (S d) rhs) N))
+    let l := segment_points (ball_rhs w d rhs) (ball_coeffs w d rhs)
       o (2 ^ Z.to_nat s)%nat p in
     l ++ path_points os' (last l p) end.
 

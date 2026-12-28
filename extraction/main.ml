@@ -3,7 +3,8 @@
      main run SYSTEM ORDER PRECISION J TIME [EVERY]
        steps of size 2^-J h_max at a fixed order and precision until TIME and prints every EVERY-th point for plot/plot.py
      main bench SYSTEM ORDER TIME STEPS WMAX
-       times the run of choose_steps, as endpoint_row in Rocq
+       times the run of choose_steps, as endpoint_row in Rocq, and prints the number of
+         attempts, the final precision, the number of steps, the time reached and the final balls
 
    TIME is a rational such as 5/8. *)
 module Big = struct module Z = Z module Q = Q module List = List module String = String end
@@ -41,12 +42,17 @@ let run sys n w j tend every =
       | None -> print t y; report i t y; prerr_endline "no further step" in
   go 0 Z.zero s.init
 
+(* short runs are repeated for at least 0.2 seconds, and the average time is printed *)
 let bench sys n tend k wmax =
+  let qt = { qnum = Q.num tend; qden = Q.den tend } in
   let t0 = now () in
-  let (((w, k'), t), l) = (find sys).endpoint_of n { qnum = Q.num tend; qden = Q.den tend } k (z wmax) in
-  let t2 = now () in
-  Printf.printf "%s N=%d T=%s wmax=%d: run %.4fs\n  = (%s, %d, %s/%s, [%s])\n%!" sys n (Q.to_string tend) wmax
-    (t2 -. t0) (Z.to_string w) k' (Z.to_string t.qnum) (Z.to_string t.qden)
+  let rec repeat i =
+    let r = (find sys).endpoint_of n qt k (z wmax) in
+    let t = now () -. t0 in
+    if t < 0.2 then repeat (i + 1) else (r, i, t /. float i) in
+  let ((((a, w), k'), t), l), runs, sec = repeat 1 in
+  Printf.printf "%s N=%d T=%s wmax=%d: %.9fs, average of %d runs\n  = (%d, %s, %d, %s/%s, [%s])\n%!" sys n (Q.to_string tend) wmax
+    sec runs a (Z.to_string w) k' (Z.to_string t.qnum) (Z.to_string t.qden)
     (String.concat "; " (List.map (fun (c, r) -> Z.to_string c ^ ", " ^ Z.to_string r) l))
 
 let () =
