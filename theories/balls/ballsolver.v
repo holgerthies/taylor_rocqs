@@ -11,7 +11,7 @@
          so far, for orders up to Nmax
      prepare ivp Nmax == the data of the problem ivp
      with_start D y0 == the same problem with the initial value y0
-     order Nmax w == the order w / 3 of the Taylor polynomials, at most Nmax
+     order Nmax w == the order 2 w / 5 of the Taylor polynomials, at most Nmax
      step_size j r == the exponent s of the step size 2^-s = 2^-j h_max
      next_step == the next step and its exponent, if it succeeds
      approx_run D T w N j == the steps until T at the precision w, with order N and step
@@ -126,13 +126,13 @@ End Data.
 (** * The choices of the solver *)
 (* None of them matters for correctness; solver_reaches (reach.v) shows that the solver
    reaches T if the solution exists until then. *)
-Definition order Nmax w := Nat.min (Z.to_nat (- (- w / 3))) Nmax.
+Definition order Nmax w := Nat.min (Z.to_nat (- (- (2 * w) / 5))) Nmax.
 
 Lemma order_le Nmax w : (order Nmax w <= Nmax)%nat.
 Proof. unfold order. lia. Qed.
 
 Lemma order_pos Nmax w : (1 <= Nmax)%nat -> (0 < w)%Z -> (1 <= order Nmax w)%nat.
-Proof. intros HN W. unfold order. pose proof (Z.div_lt_upper_bound (- w) 3 0 ltac:(lia) ltac:(lia)). lia. Qed.
+Proof. intros HN W. unfold order. pose proof (Z.div_lt_upper_bound (- (2 * w)) 5 0 ltac:(lia) ltac:(lia)). lia. Qed.
 
 Definition step_size (j : Z) (r : Q) : Z := (Z.log2_up (Qceiling (4 * r)%Q) + j)%Z.
 
@@ -226,7 +226,7 @@ Lemma brun_run w N ss : (N <= Nmax)%nat ->
 Proof. intros L. unfold brun. rewrite !Fis_at_ok. apply run_lists, L. Qed.
 
 Definition narrow w (y : Bt^(S d)) : bool :=
-  forallb (fun i => Z.leb (e (bt_norm w (tuple_nth i y (bt_zero w)))) (Z.shiftl 1 w)) (seq 0 (S d)).
+  forallb (fun i => Qle_bool (bt_diam w (tuple_nth i y (bt_zero w))) 1) (seq 0 (S d)).
 
 Definition next_step (p : (@mpoly Bt (S d))^(S d)) F w N j (y : Bt^(S d)) : option (Z * Bt^(S d)) :=
   if narrow w y then

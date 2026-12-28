@@ -12,7 +12,7 @@
      sol, local_solution t == the solution without the initial value, and y0 + sol
 
    Main results:
-     rhs_bound_poly_M : over the reals M is the bound poly_M computed by the solver
+     rhs_bound_poly_M_with : M is the bound poly_M_with computed by the solver
      local_solution_correct : the local solution solves y' = p(y) for |t| <= tmax, for time
          in a normed algebra
      local_solution_correct_real : and for real time on [-max_step, max_step]
@@ -461,15 +461,6 @@ Proof. unfold rhs_bound, poly_M_with. rewrite mpoly_vec_norm_with. reflexivity. 
 
 End NormBridge.
 
-Section RealNormBridge.
-Context `{CR : ConstructiveReals}.
-Local Notation R := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-
-Lemma rhs_bound_poly_M d (p : (@mpoly R (S d))^(S d)) y0 rho `{!QPos rho} : rhs_bound d p y0 rho == poly_M (inject_Q rho) p y0.
-Proof. pose proof (rhs_bound_poly_M_with d p y0 rho) as X. exact X. Qed.
-End RealNormBridge.
-
 (** * The Taylor polynomial from derivative polynomials computed in advance *)
 Section TaylorError.
 Context `{CR : ConstructiveReals}.
@@ -569,21 +560,3 @@ Qed.
 End Ball.
 
 End TaylorError.
-
-Section TaylorValue.
-Context `{CR : ConstructiveReals}.
-Local Notation A := (CRcarrier CR).
-#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Add Ring KRingV: (ComRingTheory (A := A)).
-
-Variables (d : nat) (p : (@mpoly A (S d))^(S d)) (y : A^(S d)) (i : nat) (rho : Q).
-Context `{rho_pos : !QPos rho}.
-Hypothesis Hi : (i < S d)%nat.
-
-Lemma inv_fact_scale k (c : A) : inv_fact k * c == (![k] *: c)%V.
-Proof. rewrite inv_fact_inv_factorial. reflexivity. Qed.
-
-Lemma taylor_value_increment t N : (1 + 1) * (abs t * rate_bound d p y rho) <= 1 ->
-  abs (taylor_value (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t - y\_i) <= (1 + 1) * inject_Q rho * (abs t * rate_bound d p y rho).
-Proof. exact (taylor_increment d p y i rho Hi (Time := A) _ inv_fact_scale t N). Qed.
-End TaylorValue.

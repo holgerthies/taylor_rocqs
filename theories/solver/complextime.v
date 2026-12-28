@@ -155,13 +155,10 @@ Proof.
   pose proof (enclosure_data (CR := CR) (E := E) w W d (scale_rhs o rhs) N) as En.
   assert (Ln : (0 < length (const_order N ss))%nat).
   { unfold const_order, ss. rewrite length_map, repeat_length. pose proof (Nat.pow_nonzero 2 (Z.to_nat s)). lia. }
-  destruct (ball_run_correct (CR := CR) d (pE (E := E) d (scale_rhs o rhs)) N w W _ _ En (const_order N ss)
-    (const_order_ok _ _ _ (le_n N)) (y t0) a Ha ltac:(unfold segment_run in Hr; fold ss in Hr; rewrite Hr; discriminate) Ln)
-    as [Y [[[_ B] _] U]].
-  rewrite const_order_snd in *.
-  specialize (B (length (const_order N ss)) w _ _ (const_order N ss) a r W En (le_n _) (const_order_ok _ _ _ (le_n N))).
-  replace (length (const_order N ss)) with (length ss) in B by (unfold const_order; symmetry; apply length_map).
-  rewrite firstn_all in B. specialize (B (const_order_snd _ _) Ha Hr).
+  destruct (ball_run_correct (CR := CR) d (pE (E := E) d (scale_rhs o rhs)) N w _ _ (const_order N ss) (y t0) a W En
+    (const_order_ok _ _ _ (le_n N)) Ln Ha ltac:(unfold segment_run in Hr; fold ss in Hr; rewrite Hr; discriminate)) as [Y [[_ B] U]].
+  specialize (B _ r (le_n _)). rewrite firstn_all in B. specialize (B Hr). rewrite const_order_snd in *.
+  rewrite firstn_all2 in B by (unfold const_order; rewrite length_map; apply le_n).
   assert (Z1 : y (vadd t0 (c_val o)) == Y (inject_Q (time ss))).
   { transitivity (y (line t0 (c_val o) (inject_Q (time ss)))).
     - apply (deriv_proper_on _ _ _ Dy).

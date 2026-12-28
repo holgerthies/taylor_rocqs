@@ -8,8 +8,7 @@
      QPos q == q is positive, as a class
 
    Main results:
-     bernoulli, bernoulli_inv : Bernoulli's inequality, and the bound for 1 + x that
-         follows from it
+     bernoulli : Bernoulli's inequality
      two_pow_ceiling, inv2_ceiling : powers of 1/2 below a given bound
      le_of_inv2 : an error 2^-m for every m can be dropped from <=
 *)
@@ -123,19 +122,6 @@ Proof.
   change (inject_Z 1) with 1. nra.
 Qed.
 
-Lemma bernoulli_inv x n : (1 <= n)%nat -> 0 <= x -> x <= inject_Z (Z.of_nat n) ->
-  (1 + x) * qpow (1 - x / inject_Z (Z.of_nat n)) n <= 1.
-Proof.
-  intros N X Xn. set (z := inject_Z (Z.of_nat n)) in *.
-  assert (Z1 : 1 <= z) by (unfold z, QArith_base.Qle; simpl; lia).
-  set (y := x / z). assert (Ex : Qeq x (z * y)) by (unfold y; field; intros E; rewrite E in Z1; lra).
-  assert (0 <= y /\ y <= 1) as [Y0 Y1].
-  { split; apply (Qmult_le_l _ _ z); lra || (rewrite <- Ex; lra). }
-  pose proof (bernoulli y n Y0) as Bn. fold z in Bn.
-  pose proof (qpow_le1 ((1 + y) * (1 - y)) n ltac:(nra) ltac:(nra)) as P1. rewrite qpow_mul in P1.
-  pose proof (qpow_nonneg (1 - y) n ltac:(lra)).
-  rewrite Ex. nra.
-Qed.
 Local Close Scope Q_scope.
 
 Definition qnat (n : nat) : Q := inject_Z (Z.of_nat n).

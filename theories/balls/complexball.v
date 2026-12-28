@@ -49,7 +49,8 @@ End COps.
 #[global] Instance complex_ball_ops : BallOps cball := {|
   bt_setoid := cball_setoid;
   bt_zero := fun _ => cb_zero; bt_one := cb_one; bt_add := fun _ => cb_add; bt_mul := cb_mul;
-  bt_act := cb_act; bt_norm := fun _ => cb_norm; bt_widen := fun _ => cb_widen |}.
+  bt_act := cb_act; bt_norm := fun _ => cb_norm; bt_widen := fun _ => cb_widen;
+  bt_diam := fun w b => ((2 * ce b)%Z # Z.to_pos (Z.shiftl 1 w))%Q |}.
 
 Section CSound.
 Context `{CR : ConstructiveReals}.
@@ -70,8 +71,7 @@ End Containment.
 
 (* the proof obligations are proved below, after the lemmas on the operations *)
 #[global] Program Instance complex_ball_sound : BallSound (E := cx) (Bt := cball) := {|
-  inbE := inbC;
-  bt_diam := fun w b => ((2 * ce b)%Z # Z.to_pos (Z.shiftl 1 w))%Q |}.
+  inbE := inbC |}.
 
 Section CRounding.
 Variable w : Z.
@@ -294,7 +294,7 @@ Lemma complex_bounded_by w b c d :
   bounded_by w b c d <-> (0 <= ce b)%Z /\ ((cn b + ce b)%Z # Z.to_pos (Z.shiftl 1 w) <= c)%Q /\
     ((2 * ce b)%Z # Z.to_pos (Z.shiftl 1 w) <= d)%Q.
 Proof.
-  unfold reach.bounded_by. cbn [bt_diam inbE complex_ball_sound]. set (P := Z.to_pos (Z.shiftl 1 w)). split.
+  unfold reach.bounded_by. cbn [bt_diam complex_ball_ops inbE complex_ball_sound]. set (P := Z.to_pos (Z.shiftl 1 w)). split.
   - intros [c0 [Hc [W0 Hd]]]. apply (size_nonneg_inv w) in W0. assert (E0 : (0 <= ce b)%Z) by lia.
     split; [exact E0|]. split; [|exact Hd].
     set (s := if Z.leb 0 (cr b) then ce b else (- ce b)%Z). set (z := CB (cr b + s) (ci b) (ce b)).
@@ -389,7 +389,7 @@ Qed.
 
 #[global] Instance complex_approx_rounded : ApproxRounded (CR := BRealConstructive) (E := @cx BRealConstructive) (Bt := cball).
 Proof.
-  intros w x q w0 Hq. pose proof (bound_nonneg _ _ Hq). cbn [bt_diam complex_ball_sound bt_loss complex_rounding]. rewrite size_ulp.
+  intros w x q w0 Hq. pose proof (bound_nonneg _ _ Hq). cbn [bt_diam complex_ball_ops bt_loss complex_rounding]. rewrite size_ulp.
   pose proof (round_e _ (bs_e (re x) (Z.to_N w + 2))). pose proof (round_e _ (bs_e (im x) (Z.to_N w + 2))).
   apply Qmult_le_compat_r; [|discriminate]. apply (Qle_trans _ (inject_Z 8)); [|change (inject_Z 8) with 8%Q; lra].
   rewrite <- Zle_Qle. cbv [bt_of complex_approx]. cbn [ce]. lia.

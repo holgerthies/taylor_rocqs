@@ -8,10 +8,10 @@
      inb w x b == the real number x lies in the ball b
      upb w x b == x is at most the upper end of b
      BallOps Bt == the operations of a type of balls over a normed algebra E: ring
-         operations, the action of a real ball, a real ball bounding the norm, and
-         enlarging the radius
+         operations, the action of a real ball, a real ball bounding the norm,
+         enlarging the radius, and a bound bt_diam w b for the diameter
      BallSound == the relation inbE w x b, that x : E lies in b, is preserved by the
-         operations; bt_diam w b is a bound for the diameter of b
+         operations, and two points of b have distance at most bt_diam w b
 
    Instances:
      real_ball_ops, real_ball_sound == the fixed-point balls for the real numbers
@@ -167,7 +167,8 @@ Class BallOps (Bt : Type) := {
   bt_mul : Z -> Bt -> Bt -> Bt;
   bt_act : Z -> ball -> Bt -> Bt;
   bt_norm : Z -> Bt -> ball;
-  bt_widen : Z -> Bt -> Z -> Bt
+  bt_widen : Z -> Bt -> Z -> Bt;
+  bt_diam : Z -> Bt -> Q
 }.
 Definition bt_rawRing {Bt} `{BallOps Bt} (w : Z) : @RawRing Bt bt_setoid :=
   {| zero := bt_zero w; one := bt_one w; add := bt_add w; mul := bt_mul w |}.
@@ -180,7 +181,6 @@ Context {Bt : Type} `{BO : BallOps Bt}.
 
 Class BallSound := {
   inbE : Z -> E -> Bt -> Prop;
-  bt_diam : Z -> Bt -> Q;
   inbE_proper w x x' b : x == x' -> inbE w x b -> inbE w x' b;
   inbE_zero w : (0 <= w)%Z -> inbE w 0 (bt_zero w);
   inbE_one w : (0 <= w)%Z -> inbE w 1 (bt_one w);
@@ -211,7 +211,8 @@ End Ops.
   bt_setoid := ball_setoid;
   bt_zero := fun _ => bzero; bt_one := bone; bt_add := fun _ => badd; bt_mul := bmul;
   bt_act := bmul; bt_norm := fun _ => babs;
-  bt_widen := fun _ b r => B (m b) (e b + r) |}.
+  bt_widen := fun _ b r => B (m b) (e b + r);
+  bt_diam := fun w b => ((2 * e b) # Z.to_pos (Z.shiftl 1 w))%Q |}.
 
 Section RealBalls.
 Context `{CR : ConstructiveReals}.
@@ -223,8 +224,7 @@ Add Ring RBRing: (ComRingTheory (A := R)).
 (* a real ball is a pair (m, e) and contains the x with |x - m 2^-w| <= e 2^-w, see ball and
    inb above; the proof obligations are proved after the lemmas below *)
 #[global] Program Instance real_ball_sound : BallSound (E := R) (Bt := ball) := {|
-  inbE := inb;
-  bt_diam := fun w b => (2 * e b)%Z # Z.to_pos (Z.shiftl 1 w) |}.
+  inbE := inb |}.
 
 Section MoreOps.
 Open Scope Z_scope.

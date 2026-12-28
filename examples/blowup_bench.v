@@ -1,6 +1,6 @@
 (* How close the ball solver gets to a blow-up time.  For each bound wmax on the
    precision, a run toward a time beyond the blow-up with at most 100000 steps stops when
-   a radius is larger than 1 at the precision wmax.  Each line prints the number of
+   a diameter is larger than 1 at the precision wmax.  Each line prints the number of
    steps, the time reached times 10^9 (rounded down), and the final precision.  Every
    time reached is a lower bound for the blow-up time (trajectory_correct).
 
