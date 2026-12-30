@@ -414,7 +414,7 @@ Proof.
   set (k := weight_exp w y) in *.
   assert (h0 : 0 <= h) by (unfold h, QArith_base.Qle; simpl; lia).
   assert (q0 : 0 <= q) by (unfold q; apply Qmult_le_0_compat; auto).
-  unfold step, step_at in Es. cbv zeta in Es. fold k h q in Es.
+  unfold step, step_at in Es. rewrite trunc_ulps_eq in Es. unfold trunc_error in Es. cbv zeta in Es. fold k h q in Es.
   destruct (Qle_bool q (1 # 4) && Z.leb 0 s && Z.leb s w)%bool eqn:Cq; [|discriminate].
   rewrite !andb_true_iff, !Z.leb_le in Cq. destruct Cq as [[C4 C0] Cw]. apply Qle_bool_iff in C4.
   revert Es. destruct (seq_to_tuple _ _) as [t T]. cbn [proj1_sig]. intros Es. injection Es as <-.

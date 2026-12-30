@@ -15,7 +15,7 @@
 From Stdlib Require Import ZArith QArith Qround Qabs Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import tuple algebra archimedean normedspace complex ball rounding.
+Require Import tuple algebra archimedean powers normedspace complex ball rounding.
 
 (** * Complex balls *)
 Record cball := CB { cr : Z; ci : Z; ce : Z }.
@@ -44,7 +44,8 @@ End COps.
   bt_setoid := cball_setoid;
   bt_zero := fun _ => cb_zero; bt_one := cb_one; bt_add := fun _ => cb_add; bt_mul := cb_mul;
   bt_act := cb_act; bt_norm := fun _ => cb_norm; bt_widen := fun _ => cb_widen;
-  bt_diam := fun w b => ((2 * ce b)%Z # Z.to_pos (Z.shiftl 1 w))%Q |}.
+  bt_diam := fun w b => ((2 * ce b)%Z # Z.to_pos (Z.shiftl 1 w))%Q;
+  bt_err := fun w k q n => ulps w (qpow 2 k * (2 * qpow q n)); bt_err_ulps w k q n := eq_refl |}.
 
 Section CSound.
 Context `{CR : ConstructiveReals}.

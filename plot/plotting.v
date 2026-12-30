@@ -13,39 +13,32 @@
    draws the solution of a complex problem in complex time along the paths p1, p2, ... from
    time 0.  A path is the list of its line segments (solver/complextime.v), each computed with
    2^s steps, precision w and order N.
-  D is the data of the IVP, as for
-   solve: the solution is computed until time T with at most k steps and precision
-   at most wmax.  Real and complex balls are supported; another ball type needs an
-   instance of BallParts. *)
-From Stdlib Require Import ZArith QArith List.
+
+     real_ivp p y0 Nmax, complex_ivp p y0 Nmax
+                            the data D of the problem y' = p(y), y(0) = y0, with order at most Nmax
+
+   are terms.  The points in solution are proved correct in theories/solver/output.v
+   (solution_correct).  To print solutions, see table and digits there.
+
+     digits_fast n x        prints digits n x, computed with extracted OCaml code
+
+     plot_fast (phase (solution D T k wmax))            only the phase space, colored by time
+     plot_fast (step_sizes (solution D T k wmax))       the solution, the radii of the balls and the step sizes
+     plot_fast (bodies (solution D T k wmax))           the orbits of the three bodies for the problem FIGURE8
+                                                        (theories/examples/testsystems.v)
+
+   draw other pictures of a solution.
+
+   D is the data of the IVP, as for solve: the solution is computed until time T with at
+   most k steps and precision at most wmax.  Real and complex balls are supported; another
+   ball type needs an instance of BallParts. *)
+From Stdlib Require Import ZArith QArith Qround List.
+Require Export output.
 Require Import tuple algebra polyivp ball ballstep ballsolver real_solver streaming coefficients complex_solver.
-Require Import complex complexball complextime.
+Require Import complex ballreals complexball complextime.
 Import ListNotations.
 (* the integers of the extracted code are those of zarith *)
 From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlNatInt ExtrOcamlZBigInt.
-
-Section Points.
-Context {C : Type} `{RawRingWithOpp (A := C)} {E Bt : Type} `{CB : CoeffBall C Bt} `{BA : BallApprox E Bt}
-  `{BO : BallOps Bt} `{BP : BallParts Bt}.
-Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
-
-(* the points of a run l from the ball y at time t, with their times *)
-Fixpoint run_points (t : Q) (y : Bt^(S d)) (l : list (Z * Bt^(S d))) : list (Q * Bt^(S d)) :=
-  (t, y) :: match l with [] => [] | (s, y') :: l' =>
-    run_points (Qred (t + Qmake 1 (Z.to_pos (Z.shiftl 1 s)))) y' l' end.
-
-(* The points for plot.py.  First row: the precision w and the number of real parts of a
-   component.  Then for each point the numerator and the denominator of the time, and for
-   each real part of each component the midpoint, the radius and the midpoint of the
-   derivative, in units 2^-w *)
-Definition plot_data (T : Q) (k : nat) (wmax : Z) : list (list Z) :=
-  let '(w, l) := solve (Bt := Bt) D T k wmax in
-  [w; Z.of_nat parts] ::
-  map (fun '(t, y) => Qnum t :: Zpos (Qden t) ::
-         flat_map (fun '((c, r), (v, _)) => [c; r; v])
-           (combine (flat_map ball_parts (proj1_sig y)) (flat_map ball_parts (slope w (ball_rhs w d ivp.(ivp_rhs)) y))))
-    (run_points 0 (ball_y0 D w) l).
-End Points.
 
 Section Paths.
 Context {d : nat} (ivp : APIVP (C := GQ) (d := S d)) (w : Z) (N : nat) (s : Z).
@@ -68,23 +61,43 @@ Fixpoint path_points (os : list GQ) (p : GQ * cball^(S d)) : list (GQ * cball^(S
 
 (* The points for plot.py.  First row: w and 0.  Then for each point the number of the path,
    the numerator and the denominator of the real and of the imaginary part of the time, and
-   the midpoints, radii and derivatives as in plot_data *)
+   the midpoints and radii as in solution *)
 Definition paths (ps : list (list GQ)) : list (list Z) :=
   let p0 := (mkGQ 0 0, tuple_map (fun c => c_ball w c 1) ivp.(ivp_y0)) in
   [w; 0%Z] :: flat_map (fun '(i, os) =>
     map (fun '(t, y) => Z.of_nat i :: Qnum (gre t) :: Zpos (Qden (gre t)) :: Qnum (gim t) :: Zpos (Qden (gim t)) ::
-        flat_map (fun '((c, r), (v, _)) => [c; r; v])
-          (combine (flat_map ball_parts (proj1_sig y)) (flat_map ball_parts (slope w F y))))
+        flat_map (fun '(c, r) => [c; r]) (flat_map ball_parts (proj1_sig y)))
       (p0 :: path_points os p0)) (combine (seq 0 (length ps)) ps).
 End Paths.
 
 Declare ML Module "taylor_plot.plugin".
 
-(* the ball type is found from the type of the coefficients *)
-Class PlotBall (C Bt : Type) := {}.
-#[global] Instance plot_real : PlotBall Qr ball := {}.
-#[global] Instance plot_complex : PlotBall GQ cball := {}.
+(* the row that digits_fast n x prints *)
+Definition digits_row (n : nat) (x : BReal) : list (list Z) :=
+  let '(a, b) := digits n x in [[Z.of_nat n; Qnum a; Qnum b]].
 
-Definition solution {C Bt E : Type} `{PB : PlotBall C Bt} `{RawRingWithOpp (A := C)} `{CB : !CoeffBall C Bt}
-  `{BA : !BallApprox E Bt} `{BO : !BallOps Bt} `{BP : !BallParts Bt} {d} {ivp : APIVP (C := C) (d := S d)} {Nmax}
-  (D : ivp_data (E := E) ivp Nmax) (T : Q) (k : nat) (wmax : Z) : list (list Z) := plot_data (Bt := Bt) D T k wmax.
+(** * Other pictures *)
+
+(* the first row of the points also chooses the picture *)
+Definition phase (points : list (list Z)) : list (list Z) :=
+  match points with (w :: p :: _) :: rows => [w; p; 1; 2]%Z :: rows | _ => points end.
+Definition step_sizes (points : list (list Z)) : list (list Z) :=
+  match points with (w :: p :: _) :: rows => [w; p; 1; 3]%Z :: rows | _ => points end.
+
+(* FIGURE8 has the differences a = r2 - r1 and b = r3 - r1 of the positions as variables.  This gives the
+   positions r1 = - (a + b) / 3, r2 = (2 a - b) / 3 and r3 = (2 b - a) / 3, to be drawn in the plane. *)
+Definition bodies (points : list (list Z)) : list (list Z) :=
+  match points with [] => [] | head :: rows => [hd 0%Z head; 2%Z; 1%Z; 1%Z] ::
+    map (fun row => firstn 2 row ++ flat_map (fun '(p, q) => flat_map (fun i =>
+      let c := (p * nth (2 + 2 * i) row 0 + q * nth (6 + 2 * i) row 0)%Z in
+      let r := (nth (3 + 2 * i) row 0 + nth (7 + 2 * i) row 0)%Z in
+      [(c / 3)%Z; (r + 1)%Z]) [0; 1]%nat)
+      [(-1, -1); (2, -1); (-1, 2)]%Z) rows end.
+
+(** * Problems *)
+
+(* the real problem y' = rhs(y), y(0) = y0, solved with order at most Nmax *)
+Definition real_ivp {d} (rhs : (PolyExpr Qr)^(S d)) (y0 : Qr^(S d)) (Nmax : nat) := prepare (E := BR) {| ivp_rhs := rhs; ivp_y0 := y0 |} Nmax.
+(* the same with complex numbers *)
+Definition complex_ivp {d} (rhs : (PolyExpr GQ)^(S d)) (y0 : GQ^(S d)) (Nmax : nat) :=
+  prepare (E := @cx BRealConstructive) {| ivp_rhs := rhs; ivp_y0 := y0 |} Nmax.

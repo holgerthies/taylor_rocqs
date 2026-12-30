@@ -8,6 +8,7 @@
          least 1; the weight of the step from y is 2^k
      radius w k p y == an upper bound of the rate 4 M / 2^k (rate_bound in polystep.v)
      trunc_error N k r s == a bound of the truncation error of a step of size 2^-s and order N
+     trunc_ulps N k r s == the same in units of 2^-w, rounded up
      step p F N s y == the step of size 2^-s and order N from the balls y, if the step
          size is valid; F N y are the balls for the Taylor coefficients at y
      run p F l y == the steps with the orders and exponents (N, s) in l
@@ -55,15 +56,20 @@ Definition radius {d} (k : nat) (p : (@mpoly Bt (S d))^(S d)) (y : Bt^(S d)) : Q
 (* the truncation error 2 rho (4 M h / rho)^(N+1) for rho = 2^k, r = 4 M / rho and h = 2^-s *)
 Definition trunc_error N k r s : Q := qpow 2 k * (2 * qpow (r * Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (S N)).
 
+Definition trunc_ulps N k r s : Z := bt_err w k (r * Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (S N).
+
+Lemma trunc_ulps_eq N k r s : trunc_ulps N k r s = ulps w (trunc_error N k r s).
+Proof. apply bt_err_ulps. Qed.
+
 (* the step of size h = 2^-s for r = 4 M / rho: it fails unless h <= rho / (16 M), i.e.
    q = r h <= 1/4; otherwise the i-th component is the value of the Taylor polynomial at
-   h, widened by the truncation error tr and one ulp for the rounding *)
-Definition step_at {d} (r tr : Q) (F : nat -> Bt^(S d) -> list (list Bt))
+   h, widened by the truncation error tr ulps and one ulp for the rounding *)
+Definition step_at {d} (r : Q) (tr : Z) (F : nat -> Bt^(S d) -> list (list Bt))
   (N : nat) (s : Z) (y : Bt^(S d)) : option (Bt^(S d)) :=
   let q := (r * (Qmake 1 (Z.to_pos (Z.shiftl 1 s))))%Q in
   if (Qle_bool q (Qmake 1 4) && Z.leb 0 s && Z.leb s w)%bool then
     let h := B (Z.shiftl 1 (w - s)%Z) 0 in
-    let err := (ulps w tr + 1)%Z in
+    let err := (tr + 1)%Z in
     let l := F N y in
     Some (proj1_sig (seq_to_tuple (def := bt_zero w) (fun i =>
       bt_widen w (eval_poly_act (bt_act w) (column i l) h) err) (S d)))
@@ -72,7 +78,7 @@ Definition step_at {d} (r tr : Q) (F : nat -> Bt^(S d) -> list (list Bt))
 Definition step {d} (p : (@mpoly Bt (S d))^(S d)) F N s (y : Bt^(S d)) : option (Bt^(S d)) :=
   let k := weight_exp y in           (* rho = 2^k *)
   let r := radius k p y in           (* r = 4 M / rho *)
-  step_at r (trunc_error N k r s) F N s y.
+  step_at r (trunc_ulps N k r s) F N s y.
 
 Lemma step_exp_range {d} p F N s (y y' : Bt^(S d)) : step p F N s y = Some y' -> (0 <= s <= w)%Z.
 Proof.
@@ -195,7 +201,7 @@ Lemma step_sound d (p : (@mpoly E (S d))^(S d)) N pb Fb s (y : E^(S d)) yb yb' :
   let rho := qpow 2 (weight_exp w yb) in
   h <= max_step d p y rho /\ local_solution d p y rho h ∈[w] yb'.
 Proof.
-  intros [Hp HF] Hy Hs h rho. subst rho. set (k := weight_exp w yb). unfold step, step_at, trunc_error in Hs. fold k in Hs.
+  intros [Hp HF] Hy Hs h rho. subst rho. set (k := weight_exp w yb). unfold step, step_at in Hs. rewrite trunc_ulps_eq in Hs. unfold trunc_error in Hs. fold k in Hs.
   set (q := (radius w k pb yb * Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q) in Hs.
   destruct (Qle_bool q (Qmake 1 4) && Z.leb 0 s && Z.leb s w)%bool eqn:C; [|discriminate].
   apply andb_prop in C as [C Cw]. apply andb_prop in C as [Cq Cs].

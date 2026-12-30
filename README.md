@@ -18,6 +18,12 @@ The version the paper reports on is tagged `v1.0-cpp`.
 The development has been tested with **Rocq 9.2**.  
 It depends only on the Rocq standard library.
 
+Computations inside Rocq use `native_compute`.  For this, Rocq has to be installed together with the
+opam package `rocq-native`; otherwise Rocq falls back to `vm_compute`, which gives the same results but is slower.
+
+Small examples can also be evaluated with `compute`.  It needs neither the virtual machine nor a compiler, but is
+about ten times slower than `vm_compute`.
+
 ## Installing with opam
 ```bash
 opam pin add rocq-taylor-rocqs .
@@ -41,7 +47,28 @@ compiled from the repository root or opened interactively, for example
 rocq c -R theories TR examples/real_examples.v
 ````
 
-`examples/plot_examples.v` also needs the plugin in `plot/`, see below.
+The files that draw solutions also need the plugin in `plot/`, see below.
+
+### Faster arithmetic
+
+The solver computes with the integers and rational numbers of the standard library.  `bignums/` contains an
+alternative with the machine integers of Rocq.  It needs the opam package `rocq-bignums` and is built, after the library, with
+
+````bash
+cd bignums && rocq makefile -f _CoqProject -o Makefile.coq && make -f Makefile.coq
+````
+
+A file selects the numbers once at the beginning (add `-R bignums TRBignums` to compile it):
+
+````coq
+Require Import fast_arithmetic.
+#[local] Existing Instance fast_arithmetic.
+````
+
+With `standard_arithmetic` instead, or without such a line, the standard library is used.  All results are the same, but
+with `fast_arithmetic` computations inside Rocq are faster, and proofs by computation depend on the
+axioms of the machine integers.  Other number types can be used by an instance of the class
+`Arithmetic` in `theories/balls/arithmetic.v`.
 
 ### Benchmarks
 
@@ -53,14 +80,28 @@ python3 benchmarks/run.py
 
 runs the benchmarks with the extracted solver (see below) and prints the tables of the paper and some more.
 Every run is stopped after 20 seconds, so all tables together take a few minutes.  To run also
-inside Rocq and to finish the long runs, which takes about 40 minutes, use
+inside Rocq, with both arithmetics, and to finish the long runs, use the following, which needs `bignums/` (see above) and
+takes about six hours:
 
 ````bash
-python3 benchmarks/run.py --rocq --limit 600
+python3 benchmarks/run.py --rocq --limit 300
 ````
 
 A single table is printed by, for example, `python3 benchmarks/run.py blowup`, and `--help` lists
-the tables and options.  The folder `benchmarks/reference/` contains the results of a complete run.
+the tables and options.  The results of a complete run are in
+[benchmarks/reference/RESULTS.md](benchmarks/reference/RESULTS.md), and as data in `benchmarks/reference/results.csv`.
+[benchmarks/SYSTEMS.md](benchmarks/SYSTEMS.md) lists the systems with their equations and sources.
+
+### Examples
+
+`examples/demo.v` shows what the solver can do on a few systems: it defines them, prints and draws the
+solutions, computes digits of real numbers and proves them correct, proves that a solution does not blow up before a given time,
+and follows solutions in the complex plane.  `examples/pendulum.v` and
+`examples/attractor.v` are shorter examples.  The plots in the paper have a file each:
+`examples/figure8.v`, `examples/vanderpol.v`, `examples/complex_linear.v`, `examples/lorenz.v`, `examples/cubic.v`
+and `examples/tangent.v`.  Runs that take longer than half a minute are commented out there; `benchmarks/figures.v`
+writes all plots of the paper to files.  After building the library and the plugin in `plot/` (see below), these files can be
+stepped through in Emacs.  `examples/demo.v` also needs `bignums/`.
 
 ### Drawing solutions
 
@@ -72,10 +113,10 @@ solver, for real and for complex problems.  It needs a `python3` with `numpy` an
 cd plot && rocq makefile -f _CoqProject -o Makefile.coq && make -f Makefile.coq
 ````
 
-and then, from the repository root, compile the example with
+and then, from the repository root, compile an example with
 
 ````bash
-OCAMLPATH=$PWD/plot/src rocq c -I plot/src -R theories TR -R plot TRPlot examples/plot_examples.v
+OCAMLPATH=$PWD/plot/src rocq c -I plot/src -R theories TR -R plot TRPlot examples/vanderpol.v
 ````
 
 In a proof, with `D` the data of the problem (`prepare`), `T` the final time, `k` the maximal
@@ -140,6 +181,7 @@ extraction, `zarith` and `main.ml`, which adds up the times and writes the point
   - `solver/` — the solver: polynomial IVPs and their coefficients, exact steps and trajectories, steps and runs on balls, correctness, error bounds, reaching a target time, complex time, and the interface for the extraction.
   - `examples/` — the initial value problems of the examples and benchmarks, and lower bounds on blow-up times.
 - `examples/` — small examples: real and complex problems, a solution in complex time, integer sequences from formal solutions, and plots.
+- `bignums/` — the arithmetic with machine integers (see above).
 - `benchmarks/` — the script `run.py`, the files used only for benchmarks and for the figures of the paper, and reference results.
 - `plot/` — the tactic `plot` for drawing solutions (see above), with its plugin and Python script.
 - `extraction/` — the solver extracted to OCaml.

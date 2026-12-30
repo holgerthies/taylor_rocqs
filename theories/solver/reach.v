@@ -185,8 +185,8 @@ Qed.
 Theorem solver_reaches_bounded : exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat ->
   T <= time (snd (choose_steps D T k wmax)).
 Proof.
-  destruct (params_large D HN Y T B HY HB 1 eq_refl) as [c0 Hc]. set (w := start_prec (ivp := ivp) D T).
-  assert (W : (20 <= w)%Z) by (unfold w, start_prec; lia).
+  destruct (params_large D HN Y T B HY HB 1 eq_refl) as [c0 Hc]. set (w := 30%Z).
+  assert (W : (20 <= w)%Z) by (unfold w; lia).
   set (m := (Nmax + Z.to_nat c0)%nat).
   pose proof (attempt_range m w 0 W) as Rg. pose proof (attempt_j (Z.to_nat c0) Nmax w 0 W ltac:(lia)) as Rj. fold m in Rj.
   destruct (attempt m w 0) as [w' j'] eqn:Ea. cbn [fst snd] in Rg, Rj.
@@ -195,7 +195,7 @@ Proof.
   exists w', (Z.to_nat (Qceiling (T * e2 w'))). intros wmax k Hw Hk.
   assert (Es : snd (choose_steps (ivp := ivp) D T k wmax) = map fst (snd (solve (ivp := ivp) D T k wmax)))
     by (unfold choose_steps; destruct solve; reflexivity).
-  rewrite Es. unfold solve, first_prec. fold w. rewrite Z.max_r, Z.min_l by lia.
+  rewrite Es. unfold solve, first_prec. change 30%Z with w. rewrite Z.max_r, Z.min_l by lia.
   apply (raise_prec_reach k wmax m); [exact W|lia|]. rewrite Ea. split; [exact Hw|].
   apply steps_reach; try reflexivity; [exact w0|exact SC|].
   change (time (map fst (rev nil))) with 0. rewrite Qplus_0_l.

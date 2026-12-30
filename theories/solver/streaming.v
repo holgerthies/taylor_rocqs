@@ -33,13 +33,9 @@ Context {C : Type} `{RawRingWithOpp (A := C)} {E Bt : Type} `{CB : CoeffBall C B
   `{BO : BallOps Bt} `{BP : BallParts Bt}.
 Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
 
-Definition slope w (p : (@mpoly Bt (S d))^(S d)) (y : Bt^(S d)) : list Bt :=
-  map (fun q => @eval_tuple Bt (bt_setoid) (bt_rawRing w) _ q y) (proj1_sig p).
-
 Definition solver_with w (j : Z) (p : (@mpoly Bt (S d))^(S d)) (F : nat -> Bt^(S d) -> list (list Bt)) : solver :=
   {| state := Bt^(S d); nparts := parts; init := ball_y0 D w; next := next_step p F w Nmax j;
-     row y := flat_map (fun '((c, r), (v, _)) => [c; r; v])
-       (combine (flat_map ball_parts (proj1_sig y)) (flat_map ball_parts (slope w p y))) |}.
+     row y := flat_map (fun '(c, r) => [c; r]) (flat_map ball_parts (proj1_sig y)) |}.
 
 Definition make_solver w j : solver := solver_with w j (ball_rhs w d ivp.(ivp_rhs)) (ball_coeffs w d ivp.(ivp_rhs)).
 
@@ -60,5 +56,5 @@ Qed.
 
 Definition endpoint_row (T : Q) (k : nat) (wmax : Z) : nat * Z * nat * Q * list (Z * Z) :=
   let '(w, l) := solve (Bt := Bt) D T k wmax in
-  (attempts (Bt := Bt) D T wmax w, w, length l, time (map fst l), flat_map ball_parts (proj1_sig (last_ball (ball_y0 D w) l))).
+  (attempts wmax w, w, length l, time (map fst l), flat_map ball_parts (proj1_sig (last_ball (ball_y0 D w) l))).
 End Solver.

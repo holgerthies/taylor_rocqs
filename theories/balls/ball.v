@@ -9,7 +9,8 @@
      upb w x b == x is at most the upper end of b
      BallOps Bt == the operations of a type of balls over a normed algebra E: ring
          operations, the action of a real ball, a real ball bounding the norm,
-         enlarging the radius, and a bound bt_diam w b for the diameter
+         enlarging the radius, a bound bt_diam w b for the diameter, and the truncation
+         error bt_err of a step (ballstep.v) in units of 2^-w
      BallSound == the relation inbE w x b, that x : E lies in b, is preserved by the
          operations, and two points of b have distance at most bt_diam w b
 
@@ -22,7 +23,7 @@
 From Stdlib Require Import Qround Qabs Qminmax ZArith QArith Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
-Require Import algebra archimedean normedspace.
+Require Import algebra archimedean powers normedspace.
 
 (** * Rounding *)
 Definition shr (w x : Z) := Z.shiftr x w.
@@ -157,6 +158,9 @@ Definition inb (x : CRcarrier R) (b : ball) := (0 <= e b)%Z /\ abs (x - inject_Q
 Definition upb (x : CRcarrier R) (b : ball) := x <= inject_Q ((m b + e b) # P).
 End Containment.
 
+(* q in units of 2^-w, rounded up *)
+Definition ulps (w : Z) (q : Q) : Z := Qceiling (q * inject_Z (Z.shiftl 1 w)).
+
 (** * Balls over a normed algebra *)
 
 Class BallOps (Bt : Type) := {
@@ -168,7 +172,9 @@ Class BallOps (Bt : Type) := {
   bt_act : Z -> ball -> Bt -> Bt;
   bt_norm : Z -> Bt -> ball;
   bt_widen : Z -> Bt -> Z -> Bt;
-  bt_diam : Z -> Bt -> Q
+  bt_diam : Z -> Bt -> Q;
+  bt_err : Z -> nat -> Q -> nat -> Z;
+  bt_err_ulps w k q n : bt_err w k q n = ulps w (qpow 2 k * (2 * qpow q n))
 }.
 Definition bt_rawRing {Bt} `{BallOps Bt} (w : Z) : @RawRing Bt bt_setoid :=
   {| zero := bt_zero w; one := bt_one w; add := bt_add w; mul := bt_mul w |}.
@@ -212,7 +218,8 @@ End Ops.
   bt_zero := fun _ => bzero; bt_one := bone; bt_add := fun _ => badd; bt_mul := bmul;
   bt_act := bmul; bt_norm := fun _ => babs;
   bt_widen := fun _ b r => B (m b) (e b + r);
-  bt_diam := fun w b => ((2 * e b) # Z.to_pos (Z.shiftl 1 w))%Q |}.
+  bt_diam := fun w b => ((2 * e b) # Z.to_pos (Z.shiftl 1 w))%Q;
+  bt_err := fun w k q n => ulps w (qpow 2 k * (2 * qpow q n)); bt_err_ulps w k q n := eq_refl |}.
 
 Section RealBalls.
 Context `{CR : ConstructiveReals}.
@@ -233,7 +240,6 @@ Definition of_Q (q : Q) := B (Qfloor (q * inject_Z (Z.shiftl 1 w))) 1.
 Definition bneg a := B (- m a) (e a).
 Definition bmax a b := B (Z.max (m a) (m b)) (Z.max (e a) (e b)).
 Definition sup a : Q := (Z.abs (m a) + e a) # Z.to_pos (Z.shiftl 1 w).
-Definition ulps (q : Q) : Z := Qceiling (q * inject_Z (Z.shiftl 1 w)).
 
 Definition ball_rawRing : @RawRing ball _ :=
   {| zero := bzero; one := bone w; add := badd; mul := bmul w |}.

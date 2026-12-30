@@ -1,14 +1,16 @@
 (* plot c              draws the points c in a window
    plot c to "name"    writes the picture to name.png
 
-   c : list (list Z) is evaluated by vm_compute (its format is described in plotting.v),
+   c : list (list Z) is evaluated by native_compute (its format is described in plotting.v),
    written to a temporary file and drawn by plot/plot.py.  The script draws the window in
    a process of its own, so Rocq does not wait for it.  SetPlotPython "path" sets the
    python3 to use.
 
    plot_fast c, plot_fast c to "name"
    do the same, but c is extracted to OCaml, compiled with ocamlfind and run, instead of
-   evaluated by vm_compute *)
+   evaluated by native_compute
+
+   digits_fast n x     prints digits n x (theories/solver/output.v), computed in the same way *)
 
 DECLARE PLUGIN "taylor_plot.plugin"
 
@@ -78,9 +80,9 @@ let draw script data out =
   if out <> None then clean ();
   if msg <> "" then Feedback.msg_notice (Pp.str ("plot: " ^ String.trim msg))
 
-(* the points by vm_compute *)
-let points_vm env sigma c data =
-  let v = Vnorm.cbv_vm env sigma c (Retyping.get_type_of env sigma c) in
+(* the points by native_compute *)
+let points_native env sigma c data =
+  let v = Nativenorm.native_norm env sigma c (Retyping.get_type_of env sigma c) in
   let rows = List.map (fun row -> String.concat " " (List.map (integer sigma) (to_list sigma row))) (to_list sigma v) in
   write data (String.concat "\n" rows ^ "\n")
 
@@ -99,8 +101,8 @@ let extract env sigma c file =
       Flags.silently (fun () -> Extraction_plugin.Extract_env.full_extraction ~opaque_access:Library.indirect_accessor
         (Some file) [Libnames.qualid_of_ident id]) ()) ()) ()
 
-let points_ocaml env sigma c data =
-  if not (Names.Id.Set.is_empty (Termops.global_vars_set env sigma c)) then error "plot_fast needs a term without local variables";
+let run_ocaml main env sigma c data =
+  if not (Names.Id.Set.is_empty (Termops.global_vars_set env sigma c)) then error "extraction needs a term without local variables";
   let dir = Filename.temp_file "taylor" "" in
   Sys.remove dir; Unix.mkdir dir 0o700;
   let file f = Filename.concat dir f in
@@ -108,11 +110,37 @@ let points_ocaml env sigma c data =
   (try
     extract env sigma c (file "points");
     write (file "main.ml") main;
-    let _ = run "ocamlfind" (["ocamlfind"; "ocamlopt"; "-package"; "zarith"; "-linkpkg"; "-inline"; "200"; "-w"; "-a"; "-I"; dir] @
+    let _ = run "ocamlfind" (["ocamlfind"; "ocamlopt"; "-package"; "zarith,rocq-runtime.kernel"; "-linkpkg"; "-inline"; "200"; "-w"; "-a"; "-I"; dir] @
       List.map file ["points.mli"; "points.ml"; "main.ml"] @ ["-o"; file "main"]) "" in
     let _ = run "the extracted program" [file "main"] (" > " ^ Filename.quote data) in ()
   with e -> let e = Exninfo.capture e in clean (); Exninfo.iraise e);
   clean ()
+
+let points_ocaml = run_ocaml main
+
+(* the interval from a / 10^n to b / 10^n for the row n, a, b *)
+let main_digits = {|
+let decimal n x =
+  let s = Z.to_string (Z.abs x) in
+  let s = String.make (max 0 (n + 1 - String.length s)) '0' ^ s in
+  let l = String.length s - n in
+  (if Z.sign x < 0 then "-" else "") ^ String.sub s 0 l ^ "." ^ String.sub s l n
+let () = List.iter (function [n; a; b] -> let n = Z.to_int n in Printf.printf "(%s, %s)" (decimal n a) (decimal n b) | _ -> ()) Points.taylor_plot_points
+|}
+
+let digits_ocaml n x = Proofview.Goal.enter (fun gl ->
+  let env = Proofview.Goal.env gl and sigma = Proofview.Goal.sigma gl in
+  let glob r = EConstr.of_constr (UnivGen.constr_of_monomorphic_global env r) in
+  let rec nat n = if n = 0 then glob (Rocqlib.lib_ref "num.nat.O") else EConstr.mkApp (glob (Rocqlib.lib_ref "num.nat.S"), [| nat (n - 1) |]) in
+  let row = glob (Nametab.locate (Libnames.qualid_of_string "TRPlot.plotting.digits_row")) in
+  let c = EConstr.mkApp (row, [| nat n; x |]) in
+  let sigma, _ = Typing.type_of env sigma c in
+  let data = Filename.temp_file "taylor" ".txt" in
+  let clean () = Sys.remove data in
+  (try run_ocaml main_digits env sigma c data
+   with e -> let e = Exninfo.capture e in clean (); Exninfo.iraise e);
+  Feedback.msg_notice (Pp.str (read_all data)); clean ();
+  Proofview.tclUNIT ())
 
 let plot points c out = Proofview.Goal.enter (fun gl ->
   let env = Proofview.Goal.env gl and sigma = Proofview.Goal.sigma gl in
@@ -128,8 +156,9 @@ VERNAC COMMAND EXTEND SetPlotPython CLASSIFIED AS SIDEFF
 END
 
 TACTIC EXTEND taylor_plot
-| [ "plot" constr(c) "to" string(f) ] -> { plot points_vm c (Some f) }
-| [ "plot" constr(c) ] -> { plot points_vm c None }
+| [ "plot" constr(c) "to" string(f) ] -> { plot points_native c (Some f) }
+| [ "plot" constr(c) ] -> { plot points_native c None }
 | [ "plot_fast" constr(c) "to" string(f) ] -> { plot points_ocaml c (Some f) }
 | [ "plot_fast" constr(c) ] -> { plot points_ocaml c None }
+| [ "digits_fast" natural(n) constr(x) ] -> { digits_ocaml n x }
 END

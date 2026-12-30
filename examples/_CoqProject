@@ -1,3 +1,4 @@
 -R ../theories TR
 -R ../plot TRPlot
 -I ../plot/src
+-R ../bignums TRBignums

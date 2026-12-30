@@ -13,17 +13,24 @@ From Stdlib Require Import ZArith QArith List Psatz.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean polyivp normedspace complex derivative odesolution polyode transfer coefficients complex_solver.
-Require Import ball ballsolver complexball ballstep complextime testsystems.
+Require Import ball ballsolver complexball ballstep complextime.
 Import ListNotations.
+
+(* y' = y^3, y(0) = 1 *)
+Definition cubic_ivp : APIVP (C := GQ) := {| ivp_rhs := t(vx * vx * vx)%poly; ivp_y0 := t(mkGQ 1 0) |}.
+
+(* the steps of the two paths from 0 to 1, over (1 + i) / 2 and over (1 - i) / 2 *)
+Definition upper_path : list GQ := [mkGQ (1#2) (1#2); mkGQ (1#2) (-1#2)].
+Definition lower_path : list GQ := [mkGQ (1#2) (-1#2); mkGQ (1#2) (1#2)].
 
 Definition cubic_start : tuple 1 cball := t(c_ball 42 (mkGQ 1 0) 1).
 
 (* the ball at t = 1, after 256 steps on each of the two segments *)
 Lemma upper_run : path_run 42 13 8 (ivp_rhs cubic_ivp) upper_path cubic_start = Some t(CB 76 4398046511106 57025929).
-Proof. vm_cast_no_check (eq_refl (Some t(CB 76 4398046511106 57025929))). Time Qed.
+Proof. native_cast_no_check (eq_refl (Some t(CB 76 4398046511106 57025929))). Time Qed.
 
 Lemma lower_run : path_run 42 13 8 (ivp_rhs cubic_ivp) lower_path cubic_start = Some t(CB 1 (-4398046511035) 57025929).
-Proof. vm_cast_no_check (eq_refl (Some t(CB 1 (-4398046511035) 57025929))). Time Qed.
+Proof. native_cast_no_check (eq_refl (Some t(CB 1 (-4398046511035) 57025929))). Time Qed.
 
 Section Cubic.
 Context `{CR : ConstructiveReals}.

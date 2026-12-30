@@ -7,6 +7,7 @@
    Definitions:
      CoeffVal, CoeffBall, CoeffsSound == coefficients as elements of E and as balls
      BallApprox, ApproxSound == balls enclosing given elements of E
+     BallType C Bt == the solver uses the balls Bt for the coefficients C
      ivp_data ivp Nmax == the initial value in E, for a solver with orders up to Nmax
      prepare ivp Nmax == the data of the problem ivp
      with_start D y0 == the same problem with the initial value y0
@@ -20,7 +21,7 @@
      raise_prec == repeats approx_run with a higher precision until T is reached
      solve D T k wmax == the precision and the steps until T with their balls, for at
          most k steps and precision at most wmax
-     attempts D T wmax w == the number of precisions tried until w
+     attempts wmax w == the number of precisions tried until w
      choose_steps D T k wmax == only the precision and the exponents of the steps
 
    Main results:
@@ -39,6 +40,9 @@ Class CoeffVal (C E : Type) := c_val : C -> E.
 Class CoeffBall (C Bt : Type) := c_ball : Z -> C -> positive -> Bt.
 
 Class BallApprox (E Bt : Type) := bt_of : Z -> E -> Bt.
+
+(* the ball type is found from the type of the coefficients *)
+Class BallType (C Bt : Type) := {}.
 
 Lemma mrel_map {X Y Z} (R : X -> Y -> Prop) (S : Y -> Z -> Prop) (g : X -> Z) n p q :
   (forall a b, R a b -> S b (g a)) -> mrel R n p q -> mrel S n q (mpoly_map g p).
@@ -170,7 +174,7 @@ Definition next_step (p : (@mpoly Bt (S d))^(S d)) F w N j (y : Bt^(S d)) : opti
     let k := weight_exp w y in
     let r := radius w k p y in
     let s := step_size j r in
-    match step_at w r (trunc_error N k r s) F N s y with Some y' => Some (s, y') | None => None end
+    match step_at w r (trunc_ulps w N k r s) F N s y with Some y' => Some (s, y') | None => None end
   else None.
 
 Lemma next_step_ok p F w N j y : next_step p F w N j y =
@@ -260,25 +264,19 @@ Fixpoint raise_prec (T : Q) (k : nat) (wmax : Z) (n : nat) (w j : Z)
             else raise_prec T k wmax n' (next_prec wmax w) (next_j w j)
   end.
 
-(* the precision of the first attempt: 20 bits, and one more for every 32 steps of the first
-   step size h = 2^-s that fit into T, as an estimate of the bits lost until T *)
-Definition start_prec (T : Q) : Z :=
-  let y := ball_y0 D 20 in
-  let s := step_size 0 (radius 20 (weight_exp 20 y) (ball_rhs 20 d ivp.(ivp_rhs)) y) in
-  (20 + Z.max 0 (Qceiling (T * inject_Z (Z.shiftl 1 s) / 32)))%Z.
+(* the precision of the first attempt: 30 bits, if wmax allows it *)
+Definition first_prec (wmax : Z) : Z := Z.max 0 (Z.min 30 wmax).
 
-Definition first_prec (T : Q) (wmax : Z) : Z := Z.max 0 (Z.min (start_prec T) wmax).
-
-(* Repeats approx_run, starting with the precision first_prec T wmax and j = 0, until T is reached
+(* Repeats approx_run, starting with the precision first_prec wmax and j = 0, until T is reached
    or the precision is wmax; raise_prec is this loop. *)
 Definition solve T k wmax : Z * list (Z * Bt^(S d)) :=
-  raise_prec T k wmax (Z.to_nat wmax) (first_prec T wmax) 0.
+  raise_prec T k wmax (Z.to_nat wmax) (first_prec wmax) 0.
 
 (* the number of attempts of solve, if the last one has the precision w *)
-Definition attempts (T : Q) (wmax w : Z) : nat :=
+Definition attempts (wmax w : Z) : nat :=
   (fix count n w' := match n with
    | O => 1
-   | S n' => if Z.leb w w' then 1 else S (count n' (next_prec wmax w')) end)%nat (Z.to_nat wmax) (first_prec T wmax).
+   | S n' => if Z.leb w w' then 1 else S (count n' (next_prec wmax w')) end)%nat (Z.to_nat wmax) (first_prec wmax).
 
 Definition choose_steps T k wmax : Z * list Z :=
   let '(w, l) := solve T k wmax in (w, map fst l).

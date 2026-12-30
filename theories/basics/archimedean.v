@@ -271,7 +271,7 @@ Proof. apply CRmax_lub. Qed.
 End RealLaws.
 
 (* Tactics (simpl, unfold, ...) must not unfold the operations of the reals into those
-   of R. Conversion and vm_compute still unfold them. *)
+   of R. Conversion and native_compute still unfold them. *)
 Global Opaque CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring.
 
 Section OrderTheory.

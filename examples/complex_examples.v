@@ -2,11 +2,14 @@
    Runs of the solver for complex problems
 *)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp complex ball ballreals ballsolver complexball testsystems coefficients complex_solver.
+Require Import tuple polyivp complex ball ballreals ballsolver complexball coefficients complex_solver.
 Import ListNotations.
 Open Scope poly_scope.
 
+Definition gi : PolyExpr GQ := PConst (mkGQ 0 1).
+
 (* y' = i y, y(0) = 1: y(t) = cos t + i sin t *)
+Definition rot_ivp : APIVP (C := GQ) := {| ivp_rhs := t(gi * vx); ivp_y0 := t(mkGQ 1 0) |}.
 Definition rot_data := prepare (E := @cx BRealConstructive) rot_ivp 20.
 
 (* y' = y^2, y(0) = i: y(t) = -(t - i)/(t^2 + 1), so y(1) = -1/2 + i/2 *)
@@ -25,8 +28,8 @@ Definition cx_at {d} {ivp : APIVP (C := GQ) (d := S d)} {Nmax} (D : ivp_data (E 
   let P := Z.to_pos (Z.shiftl 1 w) in
   (time (map fst l), w, map (fun b => (Qred (cr b # P), Qred (ci b # P), ce b # P)) (proj1_sig (last_ball (ball_y0 D w) l))).
 
-Time Eval vm_compute in cx_at rot_data 1 1000 40.
-Time Eval vm_compute in cx_at rot_data 4 1000 60.
-Time Eval vm_compute in cx_at sq_data 1 1000 40.
-Time Eval vm_compute in cx_at sq_data 1 1000 60.
-Time Eval vm_compute in cx_at hyp_data 1 1000 40.
+Time Eval native_compute in cx_at rot_data 1 1000 40.
+Time Eval native_compute in cx_at rot_data 4 1000 60.
+Time Eval native_compute in cx_at sq_data 1 1000 40.
+Time Eval native_compute in cx_at sq_data 1 1000 60.
+Time Eval native_compute in cx_at hyp_data 1 1000 40.
