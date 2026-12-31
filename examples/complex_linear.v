@@ -16,9 +16,9 @@ Abbreviation x := (PVar 0).
 Abbreviation y := (PVar 1).
 
 (* x' = i y, y' = (i - 1/4) x *)
-Definition clin := complex_ivp t(i * y; PConst (-0.25 +i 1) * x) t(1 +i 0; 0 +i 0.5) max_order.
+Definition clin := complex_pivp t(i * y; PConst (-0.25 +i 1) * x) t(1 +i 0; 0 +i 0.5).
 
 Goal True.
-plot_fast (solution clin 20 max_steps max_bits).
+plot_fast (solution clin 20 max_order max_steps max_bits).
 exact I.
 Qed.

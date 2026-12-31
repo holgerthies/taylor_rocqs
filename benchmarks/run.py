@@ -51,6 +51,8 @@ TRAJECTORIES = [
     ('EXP', 'exp', ['1', '10', '50', '100']),
     ('VDP', 'vdp', ['1', '10', '20', '40']),
     ('VDP3', 'vdp3', ['1', '5', '10', '20']),
+    ('VDP10', 'vdp10', ['1/2', '1', '2', '5']),
+    ('LORENZ1', 'lorenz1', ['1/2', '1', '2', '3']),
     ('LORENZ', 'lorenz', ['1/2', '1', '2', '3']),
     ('FIGURE8', 'figure8', ['1/10', '1/2', '1', '2']),
 ]
@@ -59,14 +61,14 @@ SYSTEMS = [
     ('RIC', 'ric', ['1', '3/2']),
     ('OSC', 'osc', ['10', '20', '50']),
     ('VDP', 'vdp', ['1', '10', '20']),
-    ('LORENZ', 'lorenz', ['1/10', '1/2', '1']),
+    ('LORENZ1', 'lorenz1', ['1/10', '1/2', '1']),
     ('CLIN', 'clin', ['1', '10', '20']),
     ('DECAY', 'decay', ['1']),
     ('SQUARE', 'square', ['1']),
     ('LOGISTIC', 'logistic', ['1', '10']),
     ('LV', 'lv', ['2', '10']),
     ('LORENZ2', 'lorenz2', ['1/2', '2']),
-    ('LORENZ3', 'lorenz3', ['1']),
+    ('LORENZ', 'lorenz', ['1']),
     ('VDP2', 'vdp2', ['7']),
     ('VDP3', 'vdp3', ['8']),
     ('LOVO', 'lovo', ['91/25']),
@@ -81,7 +83,7 @@ SYSTEMS += [(c + str(i), c.lower() + str(i), ['20']) for c in 'ABCDE' for i in r
 # name, system, order, precision, j, time
 LONG = [('EXP', 'exp', 40, 100, 0, '50'), ('OSC', 'osc', 40, 260, 4, '100'), ('ROT', 'rot', 40, 220, 3, '100'),
         ('CLIN', 'clin', 40, 220, 3, '100'), ('VDP', 'vdp', 25, 75, 0, '20'), ('VDP', 'vdp', 40, 150, 1, '40'),
-        ('LORENZ', 'lorenz', 25, 75, 0, '1'), ('BUTTERFLY', 'butterfly', 28, 110, 1, '2'),
+        ('LORENZ1', 'lorenz1', 25, 75, 0, '1'), ('BUTTERFLY', 'butterfly', 28, 110, 1, '2'),
         ('VDP2', 'vdp2', 40, 160, 1, '20'), ('VDP2', 'vdp2', 60, 260, 1, '40'), ('VDP3', 'vdp3', 60, 220, 1, '20'),
         ('VDP3', 'vdp3', 90, 370, 1, '40'), ('CVDP1', 'cvdp1', 25, 90, 0, '7'), ('CVDP2', 'cvdp2', 30, 120, 1, '8'),
         ('CVDP3', 'cvdp3', 25, 90, 0, '7'),
@@ -142,9 +144,9 @@ def rocq(src, arithmetic, limit):
         return program(['rocq', 'c', '-w', 'none', '-R', os.path.join(ROOT, 'theories'), 'TR', '-R', os.path.join(ROOT, 'bignums'), 'TRBignums', path], limit)
 
 
-def data(system, order):
+def data(system):
     cx = system in ('clin', 'rot')
-    return f'Definition D := prepare (E := {"@cx BRealConstructive" if cx else "BR"}) {system}_ivp {order}.\n', 'icball' if cx else 'iball'
+    return f'Definition D := prepare (E := {"@cx BRealConstructive" if cx else "BR"}) {system}_ivp.\n', 'icball' if cx else 'iball'
 
 
 def integers(out):
@@ -203,8 +205,8 @@ class Bench:
         """the entries for a run of choose_steps inside Rocq"""
         r = self.ocaml(system, order, t, wmax)
         q = Fraction(t)
-        D, balls = data(system, order)
-        return self.inside(r and r['sec'], D + f'''Time Eval native_compute in (let '(a, w, k, t, l) := endpoint_row (Bt := {balls}) D ({q.numerator} # {q.denominator}) (Z.to_nat {STEPS}) {wmax}
+        D, balls = data(system)
+        return self.inside(r and r['sec'], D + f'''Time Eval native_compute in (let '(a, w, k, t, l) := endpoint_row (Bt := {balls}) D ({q.numerator} # {q.denominator}) {order} (Z.to_nat {STEPS}) {wmax}
   in (a, w, k, Qnum t, Qden t, l)).
 ''', r and [r['attempts'], r['w'], r['steps'], r['time'].numerator, r['time'].denominator] + r['balls'], f'{system} until {t}')
 
@@ -235,7 +237,7 @@ class Bench:
         yield f'Lower bounds on the blow-up time, with Nmax = {self.opt.nmax}'
         yield ['Equation', 'wmax', 'Attempts', 'N', 'Steps', 'Time reached', 'Distance', *ROCQ, 'OCaml (s)']
         for name, system, t, end in self.names(BLOWUP):
-            for wmax in (28, 36, 44, 60):
+            for wmax in (28, 32, 36, 44, 60) if name == 'PAINLEVE' else (28, 36, 44, 60):
                 r = self.ocaml(system, self.opt.nmax, t, wmax)
                 q = self.endpoint(system, self.opt.nmax, t, wmax)
                 yield [name, wmax, r['attempts'], r['order'], r['steps'], f'{math.floor(r["time"] * 10**8) / 10**8:.8f}',
@@ -247,7 +249,7 @@ class Bench:
         text = open(os.path.join(HERE, 'blowup.v')).read()
         head = text[text.index('From Stdlib'):text.index('(* y\' = 1 + y^2')]
         for thm in re.findall(r'Theorem [\s\S]*?Qed\.', text):
-            system, n, d = re.search(r'(?:apply \((\w+)_exists|prepare (\w+)_ivp 100\)) \((\d+) # (\d+)\)', thm).group(1, 3, 4)
+            system, n, d = re.search(r'(?:apply \((\w+)_exists|prepare (\w+)_ivp\)) \((\d+) # (\d+)\)', thm).group(1, 3, 4)
             system = system or re.search(r'prepare (\w+)_ivp', thm)[1]
             name = {s: n for n, s, *_ in BLOWUP}[system]
             if not self.wanted(name):
@@ -272,8 +274,8 @@ class Bench:
             steps, radius, sec = re.findall(r'(\d+) steps, t = [\d.]+, radius (\S+), ([\d.]+)s', out)[-1]
             # the last line of numbers has the time and the values at the end, in binary
             last = [x for x in out.split('\n') if re.fullmatch(r'[-01 ]+', x)][-1]
-            D, balls = data(system, order)
-            q = self.inside(float(sec), D + f'''Time Eval native_compute in (let S := make_solver (Bt := {balls}) D {w} {j} in
+            D, balls = data(system)
+            q = self.inside(float(sec), D + f'''Time Eval native_compute in (let S := make_solver (Bt := {balls}) D {order} {w} {j} in
   match iter S (Z.to_nat {steps}) (init S) with Some (_, y) => row S y | None => nil end).
 ''', [int(x, 2) for x in last.split()[2:]], f'{system} at precision {w}')
             yield row + [steps, radius, *q, seconds(float(sec))]
@@ -290,7 +292,7 @@ class Bench:
                     if not inside[a]:
                         q.append('--')
                         continue
-                    r = rocq(f'''Definition c : BR := nth 0 (snd (endpoint_at (prepare (E := BR) {system}_ivp 100) 1 (Z.to_nat {STEPS}) 1000)) czero.
+                    r = rocq(f'''Definition c : BR := nth 0 (snd (endpoint_at (prepare (E := BR) {system}_ivp) 1 100 (Z.to_nat {STEPS}) 1000)) czero.
 Time Eval native_compute in (let '(a, b) := digits {n} c in (Qnum a, Qnum b)).
 ''', a, self.opt.limit)
                     inside[a] = r is not None
@@ -367,10 +369,10 @@ PROBLEMS = {
     'Exponential function': 'EXP DECAY A1', 'Falling body': 'E4', 'Growth with rate cos t': 'A3', 'Heat equation': 'C3 C4',
     'Laub-Loomis model': 'LAUB', 'Linear chemical reaction': 'B2', 'Linear oscillator': 'OSC ROT', 'Logistic equation': 'LOGISTIC A4',
     'Heat equation with source': 'HEATBLOW',
-    'Interacting waves, three': 'WAVES', 'Lorenz system': 'LORENZ LORENZ2 LORENZ3 BUTTERFLY', 'Lotka-Volterra system': 'LV LOVO B1', 'Constants': 'e pi i^i ln(2) sqrt(2) Omega Catalan', 'Nonlinear chemical reaction': 'B3',
+    'Interacting waves, three': 'WAVES', 'Lorenz system': 'LORENZ LORENZ1 LORENZ2 BUTTERFLY', 'Lotka-Volterra system': 'LV LOVO B1', 'Constants': 'e pi i^i ln(2) sqrt(2) Omega Catalan', 'Nonlinear chemical reaction': 'B3',
     'Painleve equation, first': 'PAINLEVE', 'Planets, five': 'C5', 'Pursuit curve': 'E5', 'Quadratic decay': 'SQUARE', 'Quadrotor': 'QUAD QUAD2', 'Radioactive decay chain': 'C1 C2',
     "Riccati equation y'=t^2+y^2": "y'=t^2+y^2", 'Rigid body': 'B5', 'Robertson reaction': 'ROBE ROBE2 ROBE3', 'Spiral curve': 'A5',
-    'Tangent': 'RIC', 'Three bodies, figure eight': 'FIGURE8', 'Two-body orbit': 'D1 D2 D3 D4 D5', 'Van der Pol oscillator': 'VDP VDP2 VDP3 E2 VDPBACK',
+    'Tangent': 'RIC', 'Three bodies, figure eight': 'FIGURE8', 'Two-body orbit': 'D1 D2 D3 D4 D5', 'Van der Pol oscillator': 'VDP VDP2 VDP3 VDP10 E2 VDPBACK',
     'Van der Pol oscillators, coupled': 'CVDP1 CVDP2 CVDP3'}
 PROBLEM = {name: problem for problem, names in PROBLEMS.items() for name in names.split()}
 ORDER = sorted(PROBLEM, key=lambda n: PROBLEM[n].lower())  # stable: the order within a problem stays

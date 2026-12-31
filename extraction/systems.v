@@ -12,18 +12,18 @@ Open Scope string_scope.
 Record system := { name : string; solver_of : nat -> Z -> Z -> solver;
                    endpoint_of : nat -> Q -> nat -> Z -> nat * Z * nat * Q * list (Z * Z) }.
 Definition real_system (n : string) {d} (ivp : APIVP (C := Qr) (d := S d)) := {| name := n;
-  solver_of N := let D := prepare (E := BR) ivp N in make_solver (Bt := ball) D;
-  endpoint_of N := let D := prepare (E := BR) ivp N in endpoint_row (Bt := ball) D |}.
+  solver_of N := let D := prepare (E := BR) ivp in make_solver (Bt := ball) D N;
+  endpoint_of N T := let D := prepare (E := BR) ivp in endpoint_row (Bt := ball) D T N |}.
 Definition complex_system (n : string) {d} (ivp : APIVP (C := GQ) (d := S d)) := {| name := n;
-  solver_of N := let D := prepare (E := @cx BRealConstructive) ivp N in make_solver (Bt := cball) D;
-  endpoint_of N := let D := prepare (E := @cx BRealConstructive) ivp N in endpoint_row (Bt := cball) D |}.
+  solver_of N := let D := prepare (E := @cx BRealConstructive) ivp in make_solver (Bt := cball) D N;
+  endpoint_of N T := let D := prepare (E := @cx BRealConstructive) ivp in endpoint_row (Bt := cball) D T N |}.
 
 Definition systems : list system := [
   real_system "exp" exp_ivp; real_system "ric" ric_ivp; real_system "osc" osc_ivp; real_system "vdp" vdp_ivp;
   real_system "lorenz" lorenz_ivp; complex_system "clin" clin_ivp;
   real_system "decay" decay_ivp; real_system "square" square_ivp; real_system "logistic" logistic_ivp;
-  real_system "lv" lv_ivp; real_system "lorenz2" lorenz2_ivp; real_system "lorenz3" lorenz3_ivp;
-  real_system "vdp2" vdp2_ivp; real_system "vdp3" vdp3_ivp;
+  real_system "lv" lv_ivp; real_system "lorenz2" lorenz2_ivp; real_system "lorenz1" lorenz1_ivp;
+  real_system "vdp2" vdp2_ivp; real_system "vdp3" vdp3_ivp; real_system "vdp10" vdp10_ivp;
   real_system "blow" blow_ivp; real_system "coop" coop_ivp; real_system "painleve" painleve_ivp; real_system "waves" waves_ivp;
   real_system "collision" collision_ivp; real_system "vdpback" vdpback_ivp; real_system "heatblow" heatblow_ivp; real_system "butterfly" butterfly_ivp; real_system "figure8" figure8_ivp;
   real_system "laub" laub_ivp; real_system "cvdp1" cvdp1_ivp; real_system "cvdp2" cvdp2_ivp; real_system "cvdp3" cvdp3_ivp;
@@ -32,7 +32,7 @@ Definition systems : list system := [
 
 (* n digits of the first component at time 1 *)
 Definition constant (name : string) {d} (ivp : APIVP (C := Qr) (d := S d)) : string * (nat -> Q * Q) :=
-  (name, fun n => digits n (nth 0 (snd (endpoint_at (prepare (E := BR) ivp 100) 1 (Z.to_nat 100000) 1000)) czero)).
+  (name, fun n => digits n (nth 0 (snd (endpoint_at (prepare (E := BR) ivp) 1 100 (Z.to_nat 100000) 1000)) czero)).
 Definition constants := [
   constant "exp" exp_ivp; constant "pi" pi_ivp; constant "ipower" ipower_ivp; constant "ln2" ln2_ivp;
   constant "sqrt2" sqrt2_ivp; constant "omega" omega_ivp; constant "catalan" catalan_ivp ].

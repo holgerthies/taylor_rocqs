@@ -158,7 +158,7 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB : !CoeffBall C Bt}
   `{CS : !CoeffsSound (CR := CR) (E := E) (Bt := Bt) (C := C)}.
 #[local] Existing Instance bt_setoid.
-Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := C) (d := S d)} (D : ivp_data (E := E) ivp).
 
 Lemma is_run_correct w N l : (0 <= w)%Z -> (exists j, is_run (Bt := Bt) D w N j l) -> (0 < length l)%nat ->
   { y : CRcarrier CR -> E^(S d) &
@@ -189,13 +189,13 @@ Proof.
   apply approx_run_is_run; [intros i; rewrite firstn_nil; reflexivity|reflexivity].
 Qed.
 
-Theorem solve_correct T k wmax : let (w, l) := solve (Bt := Bt) D T k wmax in (0 < length l)%nat ->
+Theorem solve_correct T Nmax k wmax : let (w, l) := solve (Bt := Bt) D T Nmax k wmax in (0 < length l)%nat ->
   { y : CRcarrier CR -> E^(S d) &
     ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q (time (map fst l))) y *
     (forall i, (i <= length l)%nat ->
        y (inject_Q (time (map fst (firstn i l)))) ∈[w] last_ball (ball_y0 D w) (firstn i l)) }.
 Proof.
-  pose proof (solve_run (Bt := Bt) D T k wmax) as R. destruct solve as [w l]. destruct R as [W R].
+  pose proof (solve_run (Bt := Bt) D T Nmax k wmax) as R. destruct solve as [w l]. destruct R as [W R].
   exact (is_run_correct w (order Nmax w) l W R).
 Qed.
 End Solve.
@@ -205,17 +205,17 @@ Section BallTrajectory.
 Context {Bt : Type} `{PB : BallType Qr Bt} `{BO : !BallOps Bt} `{CB : !CoeffBall Qr Bt} `{BA : !BallApprox BR Bt} `{TB : !ToBall Bt}.
 Context `{BS : !BallSound (CR := BRealConstructive) (E := BR) (Bt := Bt)} `{AS : !ApproxSound (CR := BRealConstructive) (E := BR) (Bt := Bt)}
   `{CS : !CoeffsSound (CR := BRealConstructive) (E := BR) (Bt := Bt) (C := Qr)} `{TS : !ToBallSound Bt}.
-Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data (E := BR) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp).
 
 Section Steps.
-Variables (wp : nat) (ss : list Z)
+Variables (Nmax wp : nat) (ss : list Z)
   (Hss : run (Z.of_nat wp) (ball_rhs (Z.of_nat wp) d ivp.(ivp_rhs)) (ball_coeffs (Z.of_nat wp) d ivp.(ivp_rhs)) (const_order (order Nmax (Z.of_nat wp)) ss) (ball_y0 (Bt := Bt) D (Z.of_nat wp)) <> None).
 
 Lemma points_correct : (0 < length ss)%nat ->
   { y : BR -> BR^(S d) &
     ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) y *
     (forall n, (n <= length ss)%nat -> forall i, (i <= d)%nat ->
-       tuple_nth i (y (inject_Q (fst (nth n (points (Bt := Bt) D wp ss) (0%Q, nil))))) 0 == nth i (snd (nth n (points (Bt := Bt) D wp ss) (0%Q, nil))) czero) *
+       tuple_nth i (y (inject_Q (fst (nth n (points (Bt := Bt) D Nmax wp ss) (0%Q, nil))))) 0 == nth i (snd (nth n (points (Bt := Bt) D Nmax wp ss) (0%Q, nil))) czero) *
     (forall i, (i <= d)%nat -> analytic_on (J := nat) (NormedModule0 := scalar_module (CR := BRealConstructive)) (fun t => in_interval (inject_Q 0) (inject_Q (time ss)) (t\_0)) (fun t => (y (t\_0))\_i)) *
     (forall z, ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
@@ -225,7 +225,7 @@ Proof.
               (encl_D (Z.of_nat wp) (wp0 wp)) _ (start D) (ball_y0 (Bt := Bt) D (Z.of_nat wp)) (y0_inb (Bt := Bt) D (Z.of_nat wp) (wp0 wp))
               Hss ltac:(unfold const_order; rewrite length_map; exact N))
     as [Y [[[S P] An] U]]. rewrite const_order_snd in *.
-  assert (P' : forall n, (n <= length ss)%nat -> Y (inject_Q (time (firstn n ss))) == z (Bt := Bt) D wp (firstn n ss)).
+  assert (P' : forall n, (n <= length ss)%nat -> Y (inject_Q (time (firstn n ss))) == z (Bt := Bt) D Nmax wp (firstn n ss)).
   { intros n Hn. rewrite P by (unfold const_order; rewrite length_map; exact Hn).
     unfold z. rewrite (firstn_length_le _ Hn). erewrite exact_run_ext; [reflexivity|].
     intros k K. split.
@@ -239,29 +239,29 @@ Proof.
 Qed.
 End Steps.
 
-Theorem trajectory_correct T k wmax : let ss := snd (choose_steps (Bt := Bt) D T k wmax) in (0 < length ss)%nat ->
+Theorem trajectory_correct T Nmax k wmax : let ss := snd (choose_steps (Bt := Bt) D T Nmax k wmax) in (0 < length ss)%nat ->
   { y : BR -> BR^(S d) &
     ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) y *
     (forall n, (n <= length ss)%nat -> forall i, (i <= d)%nat ->
-       tuple_nth i (y (inject_Q (fst (nth n (trajectory (Bt := Bt) D T k wmax) (0%Q, nil))))) 0 == nth i (snd (nth n (trajectory (Bt := Bt) D T k wmax) (0%Q, nil))) czero) *
+       tuple_nth i (y (inject_Q (fst (nth n (trajectory (Bt := Bt) D T Nmax k wmax) (0%Q, nil))))) 0 == nth i (snd (nth n (trajectory (Bt := Bt) D T Nmax k wmax) (0%Q, nil))) czero) *
     (forall i, (i <= d)%nat -> analytic_on (J := nat) (NormedModule0 := scalar_module (CR := BRealConstructive)) (fun t => in_interval (inject_Q 0) (inject_Q (time ss)) (t\_0)) (fun t => (y (t\_0))\_i)) *
     (forall z, ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q (time ss)) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time ss)) t -> z t == y t) }.
 Proof.
-  cbv zeta. unfold trajectory. pose proof (choose_steps_run (Bt := Bt) D T k wmax) as G.
-  destruct (choose_steps (Bt := Bt) D T k wmax) as [w ss]. cbn [fst snd] in *. destruct G as [W G].
+  cbv zeta. unfold trajectory. pose proof (choose_steps_run (Bt := Bt) D T Nmax k wmax) as G.
+  destruct (choose_steps (Bt := Bt) D T Nmax k wmax) as [w ss]. cbn [fst snd] in *. destruct G as [W G].
   apply points_correct. rewrite ZArith.Znat.Z2Nat.id by exact W.
   destruct G as [j G]. destruct (srun (Bt := Bt) (ivp := ivp) w (order Nmax w) j ss (ball_y0 (Bt := Bt) D w)) as [r|] eqn:E; [|congruence].
   rewrite (srun_run w (order Nmax w) j ss _ r E). discriminate.
 Qed.
 
-Theorem endpoint_at_correct T k wmax : let '(t, l) := endpoint_at (Bt := Bt) D T k wmax in (0 < t)%Q ->
+Theorem endpoint_at_correct T Nmax k wmax : let '(t, l) := endpoint_at (Bt := Bt) D T Nmax k wmax in (0 < t)%Q ->
   { y : BR -> BR^(S d) &
     ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q t) y *
     (forall i, (i <= d)%nat -> tuple_nth i (y (inject_Q t)) 0 == nth i l czero) }.
 Proof.
-  unfold endpoint_at. pose proof (choose_steps_run (Bt := Bt) D T k wmax) as G.
-  destruct (choose_steps (Bt := Bt) D T k wmax) as [w ss]. cbn [fst snd] in G. destruct G as [W G].
+  unfold endpoint_at. pose proof (choose_steps_run (Bt := Bt) D T Nmax k wmax) as G.
+  destruct (choose_steps (Bt := Bt) D T Nmax k wmax) as [w ss]. cbn [fst snd] in G. destruct G as [W G].
   set (ss' := match brun (Bt := Bt) D w (order Nmax w) (steps_to T (Z.to_nat w) ss) with Some _ => _ | None => ss end).
   assert (Hss : brun (Bt := Bt) D (Z.of_nat (Z.to_nat w)) (order Nmax (Z.of_nat (Z.to_nat w))) ss' <> None).
   { destruct G as [j G]. rewrite ZArith.Znat.Z2Nat.id by exact W. unfold ss'. destruct (brun (Bt := Bt) D w _ (steps_to _ _ _)) eqn:E; [congruence|].
@@ -269,7 +269,7 @@ Proof.
     unfold brun. rewrite (srun_run w (order Nmax w) j ss _ r F). discriminate. }
   clearbody ss'. intros T0.
   assert (L : (0 < length ss')%nat) by (destruct ss'; [discriminate T0|cbn; lia]).
-  destruct (points_correct (Z.to_nat w) ss' Hss L) as [y [[[Sy P] _] _]].
+  destruct (points_correct Nmax (Z.to_nat w) ss' Hss L) as [y [[[Sy P] _] _]].
   exists y. split; [exact Sy|]. intros i Hi. specialize (P (length ss') (le_n _) i Hi).
   unfold points in P. rewrite nth_map_seq in P by lia. cbn [fst snd] in P. rewrite firstn_all in P. exact P.
 Qed.

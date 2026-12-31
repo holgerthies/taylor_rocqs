@@ -66,7 +66,7 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB : !CoeffBall C Bt}
   `{CS : !CoeffsSound (CR := CR) (E := E) (Bt := Bt) (C := C)}.
 #[local] Existing Instance bt_setoid.
-Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := C) (d := S d)} (D : ivp_data (E := E) ivp) {Nmax : nat}.
 
 Lemma end_bounded (Y : CRcarrier CR -> @tuple (S d) E) (T B : Q) w N pre yb : (0 <= w)%Z ->
   ivp_solution (poly_field (pE (E := E) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y ->
@@ -164,7 +164,7 @@ Context {Cf : Type} `{C_opp : RawRingWithOpp (A := Cf)} `{CV : !CoeffVal Cf Ev} 
 Local Notation bounded := (bounded (CR := CR) (E := Ev) (Bt := Bt)).
 Local Notation real_bounded := (rounding.bounded (CR := CR) (E := CRcarrier CR) (Bt := ball)).
 Local Notation diam := (bt_diam (Bt := Bt)).
-Context {d : nat} {ivp : APIVP (C := Cf) (d := S d)} {Nmax : nat} (D : ivp_data (E := Ev) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := Cf) (d := S d)} (D : ivp_data (E := Ev) ivp) {Nmax : nat}.
 Hypothesis HN : (1 <= Nmax)%nat.
 Variables (Y : CRcarrier CR -> @tuple (S d) Ev) (T B : Q).
 Hypothesis HY : ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y.

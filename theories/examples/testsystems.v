@@ -97,9 +97,9 @@ Definition cubic_ivp : APIVP (C := GQ) :=
   {| ivp_rhs := t(vx * vx * vx);
      ivp_y0 := t(mkGQ 1 0) |}.
 
-(* the line segments of two paths from 0 to 1, over (1 + i) / 2 and over (1 - i) / 2 *)
-Definition upper_path : list GQ := (mkGQ (1#2) (1#2) :: mkGQ (1#2) (-1#2) :: nil)%list.
-Definition lower_path : list GQ := (mkGQ (1#2) (-1#2) :: mkGQ (1#2) (1#2) :: nil)%list.
+(* two paths from 0 to 1, over (1 + i) / 2 and over (1 - i) / 2, given by their corners after 0 *)
+Definition upper_path : list GQ := (mkGQ (1#2) (1#2) :: mkGQ 1 0 :: nil)%list.
+Definition lower_path : list GQ := (mkGQ (1#2) (-1#2) :: mkGQ 1 0 :: nil)%list.
 
 (* LOGISTIC *)
 Definition logistic_ivp : APIVP (C := Qr) :=
@@ -127,9 +127,9 @@ Definition vdp_ivp := vanderpol (1#2) 0 (1#10).
 (* VDP2, until time 7 *)
 Definition vdp2_ivp := vanderpol 1 (7#5) (12#5).
 
-(* VDP3, until time 8 *)
+(* VDP3, until time 8, and VDP10, which is stiff *)
 Definition vdp3_ivp := vanderpol 2 (17#10) (12#5).
-
+Definition vdp10_ivp := vanderpol 10 2 0.
 (* E2: the van der Pol oscillator *)
 Definition e2_ivp : APIVP (C := Qr) :=
   {| ivp_rhs := t(vy; (1%Q - vx * vx) * vy - vx); ivp_y0 := t(2%Q; 0%Q) |}.
@@ -165,15 +165,15 @@ Definition lorenz (x0 y0 z0 : Q) : APIVP (C := Qr) :=
      ivp_y0 := t(x0; y0; z0) |}.
 
 (* LORENZ *)
-Definition lorenz_ivp := lorenz 1 1 1.
+Definition lorenz_ivp := lorenz 15 15 36.
+
+(* LORENZ1 *)
+Definition lorenz1_ivp := lorenz 1 1 1.
 
 (* LORENZ2 *)
 Definition lorenz2_ivp := lorenz 10 10 10.
 
-(* LORENZ3 *)
-Definition lorenz3_ivp := lorenz 15 15 36.
-
-(* LORENZ3 with z replaced by z + 27, where the balls grow more slowly *)
+(* LORENZ with z replaced by z + 27, where the balls grow more slowly *)
 Definition butterfly_ivp : APIVP (C := Qr) :=
   {| ivp_rhs := t(10%Q * (vy - vx); vx * (1%Q - vz) - vy; vx * vy - (8#3)%Q * vz - 72%Q);
      ivp_y0 := t(15%Q; 15%Q; 9%Q) |}.

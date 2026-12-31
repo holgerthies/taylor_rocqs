@@ -169,9 +169,9 @@ Proof.
     apply (rounded_weaken 8 _ _ _ _ _ _ ltac:(discriminate) X); [rewrite En|]; apply Qle_refl.
 Qed.
 
-Corollary solver_reaches_complex {d} {ivp : APIVP (C := GQ) (d := S d)} {Nmax : nat}
-  (D : ivp_data (E := @cx BRealConstructive) ivp Nmax) (HN : (1 <= Nmax)%nat)
+Corollary solver_reaches_complex {d} {ivp : APIVP (C := GQ) (d := S d)}
+  (D : ivp_data (E := @cx BRealConstructive) ivp) {Nmax : nat} (HN : (1 <= Nmax)%nat)
   (Y : BR -> @tuple (S d) (@cx BRealConstructive)) (T : Q) :
   ivp_solution (poly_field (pE (E := @cx BRealConstructive) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y ->
-  exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat -> (T <= time (snd (choose_steps (Bt := cball) D T k wmax)))%Q.
+  exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat -> (T <= time (snd (choose_steps (Bt := cball) D T Nmax k wmax)))%Q.
 Proof. exact (solver_reaches (CR := BRealConstructive) (Bt := cball) D HN Y T). Qed.

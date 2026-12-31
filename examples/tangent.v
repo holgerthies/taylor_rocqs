@@ -12,10 +12,10 @@ Definition max_bits := 60%Z.
 Abbreviation x := (PVar 0).
 
 (* x' = 1 + x^2, with solution tan t, which exists until pi/2 *)
-Definition tangent := real_ivp t(1 + x^2) t(0) max_order.
+Definition tangent := real_pivp t(1 + x^2) t(0).
 
 Goal True.
 (* the solution, the radii of the balls and the step sizes *)
-plot_fast (step_sizes (solution tangent 2 max_steps max_bits)).
+plot_fast (step_sizes (solution tangent 2 max_order max_steps max_bits)).
 exact I.
 Qed.

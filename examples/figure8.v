@@ -49,12 +49,12 @@ Definition figure8_y0 : tuple 15 Qr := t(
   0; 0; -1.3986; -1.2971; -1.3986; -1.2971;
   0.5; 1; 1).
 
-Definition figure8 := real_ivp figure8_rhs figure8_y0 max_order.
+Definition figure8 := real_pivp figure8_rhs figure8_y0.
 
 (* bodies computes the positions from the differences *)
 Goal True.
-plot_fast (bodies (solution figure8 1 max_steps max_bits)).
+plot_fast (bodies (solution figure8 1 max_order max_steps max_bits)).
 (* the picture in the paper, a full period, takes about 10 minutes *)
-(* plot_fast (bodies (solution figure8 6.3259 max_steps max_bits)). *)
+(* plot_fast (bodies (solution figure8 6.3259 max_order max_steps max_bits)). *)
 exact I.
 Qed.

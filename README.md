@@ -119,24 +119,26 @@ and then, from the repository root, compile an example with
 OCAMLPATH=$PWD/plot/src rocq c -I plot/src -R theories TR -R plot TRPlot examples/vanderpol.v
 ````
 
-In a proof, with `D` the data of the problem (`prepare`), `T` the final time, `k` the maximal
-number of steps and `wmax` the maximal precision,
+In a proof, with `D` the data of the problem (`prepare`, `real_pivp` or `complex_pivp`), `T` the
+final time, `Nmax` the maximal order of the Taylor polynomials, `k` the maximal number of steps
+and `wmax` the maximal precision,
 
 ````coq
-plot (solution D T k wmax).             (* opens a window *)
-plot (solution D T k wmax) to "name".   (* writes name.png *)
-plot_fast (solution D T k wmax).        (* the same with extracted OCaml code *)
+plot (solution D T Nmax k wmax).             (* opens a window *)
+plot (solution D T Nmax k wmax) to "name".   (* writes name.png *)
+plot_fast (solution D T Nmax k wmax).        (* the same with extracted OCaml code *)
 ````
 
 `plot_fast` extracts the solver with the given problem to OCaml, compiles it with `ocamlfind` and
 `zarith` in a temporary directory, runs it and draws the result.  This takes about two seconds more
 than the run, which is a few hundred times faster than in Rocq.
 
-A solution in complex time along paths of line segments is drawn by `paths`, here with precision 40,
-order 12 and 2^8 steps for each segment:
+A solution in complex time along paths of line segments is drawn by `paths`.  A path starts at 0 and is
+given by its other corners (`a +i b` is a notation for `mkGQ a b`).  Here, the precision is 40, the order 12, and each
+segment has 2^8 steps:
 
 ````coq
-plot (paths cubic_ivp 40 12 8 [upper_path; lower_path]) to "name".
+plot (paths D 40 12 8 [[0.5 +i 0.5; 1 +i 0]; [0.5 +i -0.5; 1 +i 0]]) to "name".
 ````
 
 The picture shows the components against time, the phase space (real) or the curves in the
@@ -171,15 +173,16 @@ extraction, `zarith` and `main.ml`, which adds up the times and writes the point
 ## Repository contents
 - `_CoqProject` — lists the files of the library.
 - `rocq-taylor-rocqs.opam` — the opam package description.
-- `theories/` — the library; it is installed under the logical directory `TR`.
-  - `basics/` — tuples, the algebra classes, constructive reals, rational and real powers.
-  - `polynomials/` — polynomials in one and in several variables, and their derivatives.
-  - `series/` — multi-indices, Hurwitz series and their composition, formal solutions of ODEs.
-  - `analysis/` — normed spaces and algebras, complex numbers, derivatives, power series, solutions of ODEs and gluing.
-  - `germs/` — analytic germs and their evaluation, bounds on the formal solution, polynomials as germs, analyticity and uniqueness of the solution.
-  - `balls/` — ball arithmetic for real and complex numbers with bounds for the rounding errors, and the reals as sequences of balls.
-  - `solver/` — the solver: polynomial IVPs and their coefficients, exact steps and trajectories, steps and runs on balls, correctness, error bounds, reaching a target time, complex time, and the interface for the extraction.
-  - `examples/` — the initial value problems of the examples and benchmarks, and lower bounds on blow-up times.
+- `theories/` — the library; it is installed under the logical directory `TR`.  It consists of 51 files with about
+  17,000 lines of code (without comments and empty lines) and 1,400 lemmas and theorems.
+  - `basics/` (6 files, 1,700 lines) — tuples, the algebra classes, constructive reals, rational and real powers.
+  - `polynomials/` (3 files, 2,100 lines) — polynomials in one and in several variables, and their derivatives.
+  - `series/` (4 files, 1,400 lines) — multi-indices, Hurwitz series and their composition, formal solutions of ODEs.
+  - `analysis/` (6 files, 2,000 lines) — normed spaces and algebras, complex numbers, derivatives, power series, solutions of ODEs and gluing.
+  - `germs/` (7 files, 3,300 lines) — analytic germs and their evaluation, bounds on the formal solution, polynomials as germs, analyticity and uniqueness of the solution.
+  - `balls/` (5 files, 2,100 lines) — ball arithmetic for real and complex numbers with bounds for the rounding errors, and the reals as sequences of balls.
+  - `solver/` (18 files, 4,000 lines) — the solver: polynomial IVPs and their coefficients, exact steps and trajectories, steps and runs on balls, correctness, error bounds, reaching a target time, complex time, and the interface for the extraction.
+  - `examples/` (2 files, 300 lines) — the initial value problems of the examples and benchmarks, and lower bounds on blow-up times.
 - `examples/` — small examples: real and complex problems, a solution in complex time, integer sequences from formal solutions, and plots.
 - `bignums/` — the arithmetic with machine integers (see above).
 - `benchmarks/` — the script `run.py`, the files used only for benchmarks and for the figures of the paper, and reference results.

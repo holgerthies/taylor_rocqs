@@ -11,7 +11,7 @@
          x0^2 + x1^2
      is_solution D T y == y solves the problem D on [0, T]
      run_solution : there is a solution on [0, T] if the run reaches T; the tactic
-         exists_by_run k wmax proves this for a given problem and T
+         exists_by_run Nmax k wmax proves this for a given problem and T
 *)
 From Stdlib Require Import ZArith QArith List Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -20,8 +20,8 @@ Require Import tuple algebra archimedean polynomial mpolynomial polyivp coeffici
 Require Import derivative odesolution polyode correctness.
 Import ListNotations.
 
-Definition ric_data := prepare (E := BR) ric_ivp 100.
-Definition blow_data := prepare (E := BR) blow_ivp 100.
+Definition ric_data := prepare (E := BR) ric_ivp.
+Definition blow_data := prepare (E := BR) blow_ivp.
 
 Section Blowup.
 Context {Bt : Type} `{PB : BallType Qr Bt} `{BO : !BallOps Bt} `{CB : !CoeffBall Qr Bt} `{BA : !BallApprox BR Bt} `{TB : !ToBall Bt}.
@@ -52,11 +52,11 @@ Proof.
   rewrite mpoly_add_spec, mpoly_mul_spec, const_to_mpoly_eval, !poly_comp1_eval. try rewrite Q1. reflexivity.
 Qed.
 
-Theorem ric_exists (T : Q) k wmax : reaches T (snd (choose_steps (Bt := Bt) ric_data T k wmax)) = true ->
+Theorem ric_exists (T : Q) Nmax k wmax : reaches T (snd (choose_steps (Bt := Bt) ric_data T Nmax k wmax)) = true ->
   { y : BR -> BR & ivp_solution (fun y => 1 + y * y) 0 0 (inject_Q T) y }.
 Proof.
   intros [L HT]%reaches_spec.
-  destruct (trajectory_correct (Bt := Bt) ric_data T k wmax L) as [x [[[X _] _] _]].
+  destruct (trajectory_correct (Bt := Bt) ric_data T Nmax k wmax L) as [x [[[X _] _] _]].
   apply (ivp_solution_change _ (fun x => t(1 + x\_0 * x\_0)) _ _ 0 _ (inject_Q T)) in X.
   2: { intros z. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. destruct i as [|i]; [|lia].
        rewrite poly_field_nth by lia. apply ric_rhs. }
@@ -68,11 +68,11 @@ Proof.
   - exact (fst (is_derivative_components _ _ _ _) DX 0%nat ltac:(lia)).
 Qed.
 
-Theorem blow_exists (T : Q) k wmax : reaches T (snd (choose_steps (Bt := Bt) blow_data T k wmax)) = true ->
+Theorem blow_exists (T : Q) Nmax k wmax : reaches T (snd (choose_steps (Bt := Bt) blow_data T Nmax k wmax)) = true ->
   { x : BR -> BR^2 & ivp_solution (fun x => t(1; x\_0 * x\_0 + x\_1 * x\_1)) 0 0 (inject_Q T) x }.
 Proof.
   intros [L HT]%reaches_spec.
-  destruct (trajectory_correct (Bt := Bt) blow_data T k wmax L) as [x [[[X _] _] _]].
+  destruct (trajectory_correct (Bt := Bt) blow_data T Nmax k wmax L) as [x [[[X _] _] _]].
   exists x. refine (ivp_solution_change _ _ _ _ _ _ _ _ _ _ _ X).
   - intros z. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite poly_field_nth by lia.
     destruct i as [|[|i]]; [apply blow_rhs_0|apply blow_rhs_1|lia].
@@ -85,7 +85,7 @@ End Blowup.
 (** * Any real problem *)
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 
-Definition is_solution {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) (y : BR -> BR^(S d)) : Type :=
+Definition is_solution {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) (y : BR -> BR^(S d)) : Type :=
   ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q T) y.
 
 Section Run.
@@ -93,13 +93,13 @@ Context {Bt : Type} `{PB : BallType Qr Bt} `{BO : !BallOps Bt} `{CB : !CoeffBall
 Context `{BS : !BallSound (CR := BRealConstructive) (E := BR) (Bt := Bt)} `{AS : !ApproxSound (CR := BRealConstructive) (E := BR) (Bt := Bt)}
   `{CS : !CoeffsSound (CR := BRealConstructive) (E := BR) (Bt := Bt) (C := Qr)} `{TS : !ToBallSound Bt}.
 
-Theorem run_solution {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) k wmax :
-  reaches T (snd (choose_steps (Bt := Bt) D T k wmax)) = true -> { y & is_solution D T y }.
+Theorem run_solution {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) Nmax k wmax :
+  reaches T (snd (choose_steps (Bt := Bt) D T Nmax k wmax)) = true -> { y & is_solution D T y }.
 Proof.
-  intros [L HT]%reaches_spec. destruct (trajectory_correct (Bt := Bt) D T k wmax L) as [y [[[X _] _] _]].
+  intros [L HT]%reaches_spec. destruct (trajectory_correct (Bt := Bt) D T Nmax k wmax L) as [y [[[X _] _] _]].
   exists y. refine (ivp_solution_change _ _ _ _ _ _ _ _ _ _ _ X); try reflexivity. apply archimedean.Qle, HT.
 Qed.
 End Run.
 
-(* a run with at most k steps and precision at most wmax, computed when Qed checks the proof *)
-Tactic Notation "exists_by_run" constr(k) constr(wmax) := apply (run_solution _ _ k wmax); native_cast_no_check (eq_refl true).
+(* a run with orders at most Nmax, at most k steps and precision at most wmax, computed when Qed checks the proof *)
+Tactic Notation "exists_by_run" constr(Nmax) constr(k) constr(wmax) := apply (run_solution _ _ Nmax k wmax); native_cast_no_check (eq_refl true).

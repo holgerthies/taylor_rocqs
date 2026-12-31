@@ -10,11 +10,11 @@ Notation "a +i b" := (mkGQ a b) (at level 50).
 Abbreviation x := (PVar 0).
 
 (* the solution 1 / sqrt (1 - 2t) has a singularity at t = 1/2 *)
-Definition cubic : APIVP (C := GQ) := {| ivp_rhs := t(x^3); ivp_y0 := t(1 +i 0) |}.
+Definition cubic := complex_pivp t(x^3) t(1 +i 0).
 
-(* two paths from 0 to 1 around it: each is a list of straight moves *)
-Definition above := [0.5 +i 0.5; 0.5 +i -0.5].
-Definition below := [0.5 +i -0.5; 0.5 +i 0.5].
+(* two paths from 0 to 1 around it, given by their corners after 0 *)
+Definition above := [0.5 +i 0.5; 1 +i 0].
+Definition below := [0.5 +i -0.5; 1 +i 0].
 
 (* 40 bits, order 12, 2^8 steps per segment *)
 Goal True.

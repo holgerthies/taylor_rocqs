@@ -92,10 +92,10 @@ $\dot y_1 = -2y_1 + y_2$, $\dot y_i = y_{i-1} - 2y_i + y_{i+1}$ for $1 < i < n$,
 
 $\dot x = 10(y-x)$, $\dot y = x(28-z) - y$, $\dot z = xy - \tfrac83 z$
 
-- **LORENZ**: $(x,y,z)(0) = (1,1,1)$
+- **LORENZ** [3]: $(x,y,z)(0) = (15,15,36)$
+- **LORENZ1**: $(x,y,z)(0) = (1,1,1)$
 - **LORENZ2** [2]: $(x,y,z)(0) = (10,10,10)$
-- **LORENZ3** [3]: $(x,y,z)(0) = (15,15,36)$
-- **BUTTERFLY** [3]: LORENZ3 with $z - 27$ as variable instead of $z$
+- **BUTTERFLY** [3]: LORENZ with $z - 27$ as variable instead of $z$
 
 ### Lotka-Volterra system
 
@@ -227,6 +227,7 @@ $\dot x = y$, $\dot y = \mu(1-x^2)y - x$
 - **VDP**: $\mu = 0.5$, $(x,y)(0) = (0, 0.1)$
 - **VDP2** [4]: $\mu = 1$, $(x,y)(0) = (1.4, 2.4)$
 - **VDP3** [4]: $\mu = 2$, $(x,y)(0) = (1.7, 2.4)$
+- **VDP10**: $\mu = 10$, $(x,y)(0) = (2, 0)$; the solution is stiff
 - **E2** [1]: $\mu = 1$, $(x,y)(0) = (2, 0)$
 - **VDPBACK**: $\mu = 1$, $(x,y)(0) = (2, 2)$, backwards in time, so with $\dot x = -y$, $\dot y = x - (1-x^2)y$; blow-up at about $1.73011$
 

@@ -1,4 +1,4 @@
-(** Lorenz attractor (LORENZ3 in the paper) **)
+(** Lorenz attractor (LORENZ in the paper) **)
 From Stdlib Require Import ZArith QArith.
 Require Import tuple polyivp coefficients complex ballreals real_solver complexball existence plotting.
 Open Scope Q_scope.
@@ -13,12 +13,12 @@ Abbreviation x := (PVar 0).
 Abbreviation y := (PVar 1).
 Abbreviation z := (PVar 2).
 
-Definition lorenz := real_ivp t(10 * (y - x); x * (28 - z) - y; x * y - (8#3)%Q * z) t(15; 15; 36) max_order.
+Definition lorenz := real_pivp t(10 * (y - x); x * (28 - z) - y; x * y - (8#3)%Q * z) t(15; 15; 36).
 
 Goal True.
 (* phase: only the curve in space, colored by time *)
-plot_fast (phase (solution lorenz 4 max_steps max_bits)).
+plot_fast (phase (solution lorenz 4 max_order max_steps max_bits)).
 (* the picture in the paper takes about 3 minutes *)
-(* plot_fast (phase (solution lorenz 10 max_steps max_bits)). *)
+(* plot_fast (phase (solution lorenz 10 max_order max_steps max_bits)). *)
 exact I.
 Qed.

@@ -50,7 +50,7 @@ Context {Cf : Type} `{C_opp : RawRingWithOpp (A := Cf)} `{CV : !CoeffVal Cf Ev} 
 Local Notation bounded := (bounded (CR := CR) (E := Ev) (Bt := Bt)).
 Local Notation real_bounded := (rounding.bounded (CR := CR) (E := CRcarrier CR) (Bt := ball)).
 Local Notation diam := (bt_diam (Bt := Bt)).
-Context {d : nat} {ivp : APIVP (C := Cf) (d := S d)} {Nmax : nat} (D : ivp_data (E := Ev) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := Cf) (d := S d)} (D : ivp_data (E := Ev) ivp) {Nmax : nat}.
 Hypothesis HN : (1 <= Nmax)%nat.
 Variables (Y : CRcarrier CR -> @tuple (S d) Ev) (T B : Q).
 Hypothesis HY : ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y.
@@ -132,9 +132,9 @@ Proof.
 Qed.
 
 Fixpoint attempt m (w j : Z) : Z * Z :=
-  match m with O => (w, j) | S m' => attempt m' (3 * w / 2)%Z (next_j (Nmax := Nmax) w j) end.
+  match m with O => (w, j) | S m' => attempt m' (3 * w / 2)%Z (next_j Nmax w j) end.
 
-Lemma next_j_range w j : (j <= next_j (Nmax := Nmax) w j <= j + 1)%Z.
+Lemma next_j_range w j : (j <= next_j Nmax w j <= j + 1)%Z.
 Proof. unfold next_j. destruct Nat.eqb; lia. Qed.
 
 Lemma grow w : (20 <= w)%Z -> (w + 10 <= 3 * w / 2)%Z.
@@ -145,7 +145,7 @@ Lemma attempt_range m : forall w j, (20 <= w)%Z ->
 Proof.
   induction m as [|m IH]; intros w j W; cbn [attempt]; [cbn [fst snd]; lia|].
   pose proof (grow w W). pose proof (next_j_range w j).
-  destruct (IH (3 * w / 2)%Z (next_j (Nmax := Nmax) w j) ltac:(lia)) as [Q1 Q2]. lia.
+  destruct (IH (3 * w / 2)%Z (next_j Nmax w j) ltac:(lia)) as [Q1 Q2]. lia.
 Qed.
 
 Lemma attempt_j m p : forall w j, (20 <= w)%Z -> (3 * Z.of_nat Nmax <= w + 10 * Z.of_nat p)%Z ->
@@ -154,18 +154,18 @@ Proof.
   induction p as [|p IH]; intros w j W Hp.
   - cbn [Nat.add]. revert w j W Hp. induction m as [|m IHm]; intros w j W Hp; cbn [attempt]; [cbn [snd]; lia|].
     pose proof (grow w W).
-    assert (Ej : next_j (Nmax := Nmax) w j = (j + 1)%Z).
+    assert (Ej : next_j Nmax w j = (j + 1)%Z).
     { unfold next_j. replace (order Nmax w) with Nmax; [rewrite Nat.eqb_refl; reflexivity|].
       unfold order. pose proof (Z.div_le_upper_bound (- (2 * w)) 5 (- Z.of_nat Nmax) ltac:(lia) ltac:(lia)). lia. }
     rewrite Ej. specialize (IHm (3 * w / 2)%Z (j + 1)%Z ltac:(lia) ltac:(lia)). lia.
   - cbn [Nat.add attempt]. pose proof (grow w W). pose proof (next_j_range w j).
-    specialize (IH (3 * w / 2)%Z (next_j (Nmax := Nmax) w j) ltac:(lia) ltac:(lia)). lia.
+    specialize (IH (3 * w / 2)%Z (next_j Nmax w j) ltac:(lia) ltac:(lia)). lia.
 Qed.
 
 Lemma raise_prec_reach k wmax m : forall i w j, (20 <= w)%Z -> (m <= i)%nat ->
   (let '(w', j') := attempt m w j in (w' <= wmax)%Z /\
      fst (approx_run (ivp := ivp) T w' (order Nmax w') j' k nil 0%Z (ball_y0 D w')) = true) ->
-  T <= time (map fst (snd (raise_prec (ivp := ivp) D T k wmax i w j))).
+  T <= time (map fst (snd (raise_prec (ivp := ivp) D T Nmax k wmax i w j))).
 Proof.
   induction m as [|m IH]; intros i w j W Hi Hm.
   - cbn [attempt] in Hm. destruct Hm as [_ R].
@@ -173,7 +173,7 @@ Proof.
     destruct i; cbn [raise_prec]; cbv zeta;
       destruct approx_run as [b l]; cbn [fst] in R; subst b; exact (St eq_refl).
   - destruct i as [|i]; [lia|]. cbn [attempt] in Hm. pose proof (grow w W) as Gr.
-    pose proof (proj1 (attempt_range m (3 * w / 2)%Z (next_j (Nmax := Nmax) w j) ltac:(lia))) as Rg.
+    pose proof (proj1 (attempt_range m (3 * w / 2)%Z (next_j Nmax w j) ltac:(lia))) as Rg.
     pose proof (steps_time w (order Nmax w) j k nil 0%Z (ball_y0 D w) (Qeq_refl 0)) as St.
     cbn [raise_prec]. cbv zeta.
     destruct (approx_run T w _ _ k nil 0 (ball_y0 D w)) as [[|] l]; cbn [orb]; [exact (St eq_refl)|].
@@ -183,7 +183,7 @@ Proof.
 Qed.
 
 Theorem solver_reaches_bounded : exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat ->
-  T <= time (snd (choose_steps D T k wmax)).
+  T <= time (snd (choose_steps D T Nmax k wmax)).
 Proof.
   destruct (params_large D HN Y T B HY HB 1 eq_refl) as [c0 Hc]. set (w := 30%Z).
   assert (W : (20 <= w)%Z) by (unfold w; lia).
@@ -193,7 +193,7 @@ Proof.
   assert (ON : (1 <= order Nmax w' <= Nmax)%nat) by (split; [apply order_pos; [exact HN|lia]|apply order_le]).
   destruct (Hc w' (order Nmax w') j' ON ltac:(lia) ltac:(nia) ltac:(lia)) as [w0 [SC _]].
   exists w', (Z.to_nat (Qceiling (T * e2 w'))). intros wmax k Hw Hk.
-  assert (Es : snd (choose_steps (ivp := ivp) D T k wmax) = map fst (snd (solve (ivp := ivp) D T k wmax)))
+  assert (Es : snd (choose_steps (ivp := ivp) D T Nmax k wmax) = map fst (snd (solve (ivp := ivp) D T Nmax k wmax)))
     by (unfold choose_steps; destruct solve; reflexivity).
   rewrite Es. unfold solve, first_prec. change 30%Z with w. rewrite Z.max_r, Z.min_l by lia.
   apply (raise_prec_reach k wmax m); [exact W|lia|]. rewrite Ea. split; [exact Hw|].
@@ -216,7 +216,7 @@ Context {Cf : Type} `{C_opp : RawRingWithOpp (A := Cf)} `{CV : !CoeffVal Cf Ev} 
 #[local] Existing Instance bt_setoid.
 Context {d : nat} {ivp : APIVP (C := Cf) (d := S d)}.
 
-Lemma bounded_solution {N} (D : ivp_data (E := Ev) ivp N) (Y : CRcarrier CR -> @tuple (S d) Ev) (T : Q) :
+Lemma bounded_solution (D : ivp_data (E := Ev) ivp) (Y : CRcarrier CR -> @tuple (S d) Ev) (T : Q) :
   ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y ->
   exists B, forall t, in_interval (inject_Q 0) (inject_Q T) t -> forall i, (i <= d)%nat ->
     CRle CR (norm (tuple_nth i (Y t) zero)) (inject_Q B).
@@ -230,7 +230,7 @@ Qed.
 
 (* if the solution exists on [0, T], then for every order N >= 1 there are w, j and k such that
    the run reaches T, and the diameters of all its balls are at most eps *)
-Theorem approx_run_reaches {N} (D : ivp_data (E := Ev) ivp N) (Y : CRcarrier CR -> @tuple (S d) Ev) (T eps : Q) :
+Theorem approx_run_reaches (D : ivp_data (E := Ev) ivp) (N : nat) (Y : CRcarrier CR -> @tuple (S d) Ev) (T eps : Q) :
   (1 <= N)%nat -> 0 <= T -> 0 < eps ->
   ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y ->
   exists w j k, (0 <= w)%Z /\
@@ -243,7 +243,7 @@ Proof.
   exact (approx_run_reaches_bounded D HN Y T B HY HB N eps (conj HN (le_n N)) T0 e0).
 Qed.
 
-Context {Nmax : nat} (D : ivp_data (E := Ev) ivp Nmax).
+Context (D : ivp_data (E := Ev) ivp) {Nmax : nat}.
 
 Lemma run_extends (HN : (1 <= Nmax)%nat) (Y : CRcarrier CR -> @tuple (S d) Ev) (T : Q) :
   ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y ->
@@ -257,7 +257,7 @@ Qed.
 
 Theorem solver_reaches (HN : (1 <= Nmax)%nat) (Y : CRcarrier CR -> @tuple (S d) Ev) (T : Q) :
   ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y ->
-  exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat -> T <= time (snd (choose_steps D T k wmax)).
+  exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat -> T <= time (snd (choose_steps D T Nmax k wmax)).
 Proof.
   intros HY. destruct (bounded_solution D Y T HY) as [B HB].
   exact (solver_reaches_bounded D HN Y T B HY HB).
@@ -266,13 +266,13 @@ Qed.
 Theorem solution_iff_reaches (HN : (1 <= Nmax)%nat) (T : Q) : 0 < T ->
   let sol := { Y : CRcarrier CR -> @tuple (S d) Ev &
     ivp_solution (poly_field (pE (E := Ev) d ivp.(ivp_rhs))) (inject_Q 0) (start D) (inject_Q T) Y } in
-  let reached := exists wmax k, T <= time (snd (choose_steps D T k wmax)) in
+  let reached := exists wmax k, T <= time (snd (choose_steps D T Nmax k wmax)) in
   (sol -> reached) * (reached -> sol).
 Proof.
   intros T0 sol reached.
-  assert (Sd : forall wmax k, T <= time (snd (choose_steps D T k wmax)) -> sol).
-  { intros wmax k R. pose proof (solve_correct (Bt := Bt) D T k wmax) as C. unfold choose_steps in R.
-    destruct (solve D T k wmax) as [w l]. cbn [snd] in R.
+  assert (Sd : forall wmax k, T <= time (snd (choose_steps D T Nmax k wmax)) -> sol).
+  { intros wmax k R. pose proof (solve_correct (Bt := Bt) D T Nmax k wmax) as C. unfold choose_steps in R.
+    destruct (solve D T Nmax k wmax) as [w l]. cbn [snd] in R.
     destruct C as [Y [HY _]].
     { destruct l; [|cbn [length]; lia]. exfalso. change (T <= 0) in R. lra. }
     exists Y. refine (ivp_solution_change _ _ _ _ _ _ _ _ _ _ _ HY); try reflexivity.
@@ -282,8 +282,8 @@ Proof.
     exists w0, k0. apply HR; [apply Z.le_refl|apply le_n].
   - intros R.
     destruct (constructive_indefinite_ground_description_nat
-      (fun n => T <= time (snd (choose_steps D T n (Z.of_nat n))))) as [n Hn].
-    + intros n. destruct (Qlt_le_dec (time (snd (choose_steps D T n (Z.of_nat n)))) T); [right; lra|left; auto].
+      (fun n => T <= time (snd (choose_steps D T Nmax n (Z.of_nat n))))) as [n Hn].
+    + intros n. destruct (Qlt_le_dec (time (snd (choose_steps D T Nmax n (Z.of_nat n)))) T); [right; lra|left; auto].
     + destruct R as [wmax [k R]]. destruct (Sd wmax k R) as [Y HY].
       destruct (solver_reaches HN Y T HY) as [w0 [k0 HR]].
       exists (Nat.max (Z.to_nat w0) k0). apply HR; lia.
@@ -291,8 +291,8 @@ Proof.
 Qed.
 End Reaches.
 
-Corollary solver_reaches_real {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data (E := BR) ivp Nmax) (HN : (1 <= Nmax)%nat)
+Corollary solver_reaches_real {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) {Nmax : nat} (HN : (1 <= Nmax)%nat)
   (Y : BR -> @tuple (S d) BR) (T : Q) :
   ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q T) Y ->
-  exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat -> T <= time (snd (choose_steps (Bt := ball) D T k wmax)).
+  exists w0 k0, forall wmax k, (w0 <= wmax)%Z -> (k0 <= k)%nat -> T <= time (snd (choose_steps (Bt := ball) D T Nmax k wmax)).
 Proof. exact (solver_reaches (CR := BRealConstructive) (Bt := ball) D HN Y T). Qed.

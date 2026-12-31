@@ -8,8 +8,8 @@
      CoeffVal, CoeffBall, CoeffsSound == coefficients as elements of E and as balls
      BallApprox, ApproxSound == balls enclosing given elements of E
      BallType C Bt == the solver uses the balls Bt for the coefficients C
-     ivp_data ivp Nmax == the initial value in E, for a solver with orders up to Nmax
-     prepare ivp Nmax == the data of the problem ivp
+     ivp_data ivp == the initial value of the problem ivp in E
+     prepare ivp == the data of the problem ivp
      with_start D y0 == the same problem with the initial value y0
      ball_rhs w d rhs == balls for the coefficients of the right-hand side
      ball_coeffs w d rhs N y == balls for the Taylor coefficients at y (taylorcoeffs.v)
@@ -19,10 +19,10 @@
      approx_run T w N j == the steps until T at the precision w, with order N and step
          sizes 2^-j h_max, and whether they reach T
      raise_prec == repeats approx_run with a higher precision until T is reached
-     solve D T k wmax == the precision and the steps until T with their balls, for at
-         most k steps and precision at most wmax
+     solve D T Nmax k wmax == the precision and the steps until T with their balls, for
+         orders at most Nmax, at most k steps and precision at most wmax
      attempts wmax w == the number of precisions tried until w
-     choose_steps D T k wmax == only the precision and the exponents of the steps
+     choose_steps D T Nmax k wmax == only the precision and the exponents of the steps
 
    Main results:
      encl_D : the balls enclose the data of the problem
@@ -72,20 +72,20 @@ Class CoeffsSound := {
 Class ApproxSound := bt_of_inb w : (0 <= w)%Z -> forall x, inbE w x (bt_of w x).
 End Sound.
 
-Record ivp_data {C E : Type} {d} (ivp : APIVP (C := C) (d := S d)) (Nmax : nat) := { start : E^(S d) }.
-Arguments start {C E d ivp Nmax}.
+Record ivp_data {C E : Type} {d} (ivp : APIVP (C := C) (d := S d)) := { start : E^(S d) }.
+Arguments start {C E d ivp}.
 
 Section Data.
 Context {C : Type} `{RawRingWithOpp (A := C)} {E Bt : Type} `{CV : CoeffVal C E} `{CB : CoeffBall C Bt} `{BA : BallApprox E Bt} `{BO : BallOps Bt}.
 #[local] Existing Instance bt_setoid.
 
-Definition prepare {d} (ivp : APIVP (C := C) (d := S d)) Nmax : ivp_data (E := E) ivp Nmax :=
+Definition prepare {d} (ivp : APIVP (C := C) (d := S d)) : ivp_data (E := E) ivp :=
   {| start := tuple_map c_val ivp.(ivp_y0) |}.
 
-Definition with_start {d} {ivp : APIVP (C := C) (d := S d)} {Nmax} (D : ivp_data (E := E) ivp Nmax) (y0 : E^(S d)) : ivp_data ivp Nmax :=
+Definition with_start {d} {ivp : APIVP (C := C) (d := S d)} (D : ivp_data (E := E) ivp) (y0 : E^(S d)) : ivp_data ivp :=
   {| start := y0 |}.
 
-Definition ball_y0 {d} {ivp : APIVP (C := C) (d := S d)} {Nmax} (D : ivp_data (E := E) ivp Nmax) w : Bt^(S d) :=
+Definition ball_y0 {d} {ivp : APIVP (C := C) (d := S d)} (D : ivp_data (E := E) ivp) w : Bt^(S d) :=
   tuple_map (bt_of w) (start D).
 Definition ball_rhs w d (rhs : (PolyExpr C)^(S d)) : (@mpoly Bt (S d))^(S d) :=
   tuple_map (mpoly_map (fun c => c_ball w c 1)) (vecp (fun c : C => c) (S d) rhs).
@@ -156,7 +156,7 @@ End Enclosure.
 Section Runs.
 Context {C : Type} `{RawRingWithOpp (A := C)} {Ev Bt : Type} `{CB : CoeffBall C Bt} `{BA : BallApprox Ev Bt} `{BO : BallOps Bt}.
 #[local] Existing Instance bt_setoid.
-Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := Ev) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := C) (d := S d)} (D : ivp_data (E := Ev) ivp).
 
 Definition const_order (N : nat) (ss : list Z) : list (nat * Z) := map (pair N) ss.
 
@@ -252,16 +252,16 @@ Definition next_prec (wmax w : Z) : Z := Z.min wmax (3 * w / 2).
 
 (* The next attempt has the precision next_prec wmax w, and j + 1 if the order was
    already Nmax. *)
-Definition next_j (w j : Z) : Z := if Nat.eqb (order Nmax w) Nmax then (j + 1)%Z else j.
+Definition next_j (Nmax : nat) (w j : Z) : Z := if Nat.eqb (order Nmax w) Nmax then (j + 1)%Z else j.
 
-Fixpoint raise_prec (T : Q) (k : nat) (wmax : Z) (n : nat) (w j : Z)
+Fixpoint raise_prec (T : Q) (Nmax k : nat) (wmax : Z) (n : nat) (w j : Z)
   : Z * list (Z * Bt^(S d)) :=
   let N := order Nmax w in
   let '(b, l) := approx_run T w N j k [] 0 (ball_y0 D w) in
   match n with
   | O => (w, l)
   | S n' => if (b || Z.leb wmax w)%bool then (w, l)
-            else raise_prec T k wmax n' (next_prec wmax w) (next_j w j)
+            else raise_prec T Nmax k wmax n' (next_prec wmax w) (next_j Nmax w j)
   end.
 
 (* the precision of the first attempt: 30 bits, if wmax allows it *)
@@ -269,8 +269,8 @@ Definition first_prec (wmax : Z) : Z := Z.max 0 (Z.min 30 wmax).
 
 (* Repeats approx_run, starting with the precision first_prec wmax and j = 0, until T is reached
    or the precision is wmax; raise_prec is this loop. *)
-Definition solve T k wmax : Z * list (Z * Bt^(S d)) :=
-  raise_prec T k wmax (Z.to_nat wmax) (first_prec wmax) 0.
+Definition solve T Nmax k wmax : Z * list (Z * Bt^(S d)) :=
+  raise_prec T Nmax k wmax (Z.to_nat wmax) (first_prec wmax) 0.
 
 (* the number of attempts of solve, if the last one has the precision w *)
 Definition attempts (wmax w : Z) : nat :=
@@ -278,8 +278,8 @@ Definition attempts (wmax w : Z) : nat :=
    | O => 1
    | S n' => if Z.leb w w' then 1 else S (count n' (next_prec wmax w')) end)%nat (Z.to_nat wmax) (first_prec wmax).
 
-Definition choose_steps T k wmax : Z * list Z :=
-  let '(w, l) := solve T k wmax in (w, map fst l).
+Definition choose_steps T Nmax k wmax : Z * list Z :=
+  let '(w, l) := solve T Nmax k wmax in (w, map fst l).
 
 Definition last_ball (y : Bt^(S d)) (l : list (Z * Bt^(S d))) := last (map snd l) y.
 
@@ -312,8 +312,8 @@ Proof.
   apply is_run_snoc; [exact R|]. cbn [srun]. rewrite G, Z.eqb_refl. reflexivity.
 Qed.
 
-Lemma raise_prec_run T k wmax : forall n w j, (0 <= w)%Z ->
-  let '(w', l) := raise_prec T k wmax n w j in (0 <= w')%Z /\ exists j', is_run w' (order Nmax w') j' l.
+Lemma raise_prec_run T Nmax k wmax : forall n w j, (0 <= w)%Z ->
+  let '(w', l) := raise_prec T Nmax k wmax n w j in (0 <= w')%Z /\ exists j', is_run w' (order Nmax w') j' l.
 Proof.
   induction n as [|n IH]; intros w j W; cbn [raise_prec]; cbv zeta;
     pose proof (approx_run_is_run T w (order Nmax w) j k [] 0 (ball_y0 D w) (fun i => ltac:(rewrite firstn_nil; reflexivity)) eq_refl) as R;
@@ -323,13 +323,13 @@ Proof.
   apply IH. unfold next_prec. apply Z.min_glb; [lia|apply Z.div_pos; lia].
 Qed.
 
-Lemma solve_run T k wmax : let '(w, l) := solve T k wmax in (0 <= w)%Z /\ exists j, is_run w (order Nmax w) j l.
+Lemma solve_run T Nmax k wmax : let '(w, l) := solve T Nmax k wmax in (0 <= w)%Z /\ exists j, is_run w (order Nmax w) j l.
 Proof. unfold solve. apply raise_prec_run. unfold first_prec. lia. Qed.
 
-Lemma choose_steps_run T k wmax : let '(w, ss) := choose_steps T k wmax in
+Lemma choose_steps_run T Nmax k wmax : let '(w, ss) := choose_steps T Nmax k wmax in
   (0 <= w)%Z /\ exists j, srun w (order Nmax w) j ss (ball_y0 D w) <> None.
 Proof.
-  unfold choose_steps. pose proof (solve_run T k wmax) as R. destruct solve as [w l].
+  unfold choose_steps. pose proof (solve_run T Nmax k wmax) as R. destruct solve as [w l].
   destruct R as [W [j R]]. split; [exact W|]. exists j. rewrite (is_run_all _ _ _ l R). discriminate.
 Qed.
 
@@ -344,7 +344,7 @@ Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt
 Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CV : !CoeffVal C E} `{CB : !CoeffBall C Bt}
   `{CS : !CoeffsSound (CR := CR) (E := E) (Bt := Bt) (C := C)}.
 #[local] Existing Instance bt_setoid.
-Context {d : nat} {ivp : APIVP (C := C) (d := S d)} {Nmax : nat} (D : ivp_data (E := E) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := C) (d := S d)} (D : ivp_data (E := E) ivp).
 
 Lemma encl_D w (w0 : (0 <= w)%Z) :
   encl (CR := CR) d (pE (E := E) d ivp.(ivp_rhs)) w (ball_rhs w d ivp.(ivp_rhs)) (ball_coeffs w d ivp.(ivp_rhs)).

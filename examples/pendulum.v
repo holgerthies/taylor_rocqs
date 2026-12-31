@@ -14,12 +14,12 @@ Abbreviation v := (PVar 1).
 Abbreviation s := (PVar 2).
 Abbreviation c := (PVar 3).
 
-Definition pendulum (v0 : Q) := real_ivp t(v; - s; c * v; - (s * v)) t(0; v0; 0; 1) max_order.
+Definition pendulum (v0 : Q) := real_pivp t(v; - s; c * v; - (s * v)) t(0; v0; 0; 1).
 
 Goal True.
 (* swings back and forth *)
-plot_fast (solution (pendulum 1.9) 20 max_steps max_bits).
+plot_fast (solution (pendulum 1.9) 20 max_order max_steps max_bits).
 (* goes over the top *)
-plot_fast (solution (pendulum 2.1) 20 max_steps max_bits).
+plot_fast (solution (pendulum 2.1) 20 max_order max_steps max_bits).
 exact I.
 Qed.

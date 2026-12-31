@@ -26,22 +26,30 @@ How the precision, the number of steps and the time grow with T. All runs have N
 | Exponential function | EXP | 10 | 1 | 30 | 12 | 640 | 5.6e-03 | 1.4 | 0.51 | 0.0030 |
 | Exponential function | EXP | 50 | 4 | 100 | 40 | 3200 | 2.5e-06 | >300 | 6.3 | 0.17 |
 | Exponential function | EXP | 100 | 6 | 225 | 90 | 6400 | 3.0e-21 |  | 86.8 | 2.1 |
-| Lorenz system | LORENZ | 1/2 | 1 | 30 | 12 | 695 | 6.2e-02 | 5.4 | 0.88 | 0.045 |
-| Lorenz system | LORENZ | 1 | 2 | 45 | 18 | 1207 | 1.9e-02 | 40.5 | 2.3 | 0.17 |
-| Lorenz system | LORENZ | 2 | 3 | 67 | 27 | 2231 | 3.0e-01 | >300 | 7.3 | 0.76 |
-| Lorenz system | LORENZ | 3 | 4 | 100 | 40 | 3255 | 2.7e-02 |  | 24.8 | 2.5 |
+| Lorenz system | LORENZ | 1/2 | 1 | 30 | 12 | 352 | 9.0e-02 | 3.3 | 0.84 | 0.016 |
+| Lorenz system | LORENZ | 1 | 3 | 67 | 27 | 976 | 2.9e-06 | 160.7 | 3.9 | 0.36 |
+| Lorenz system | LORENZ | 2 | 4 | 100 | 40 | 1774 | 1.0e-06 | >300 | 15.2 | 1.4 |
+| Lorenz system | LORENZ | 3 | 5 | 150 | 60 | 2612 | 8.3e-11 |  | 60.5 | 4.7 |
+| Lorenz system | LORENZ1 | 1/2 | 1 | 30 | 12 | 695 | 6.2e-02 | 5.4 | 0.88 | 0.045 |
+| Lorenz system | LORENZ1 | 1 | 2 | 45 | 18 | 1207 | 1.9e-02 | 40.5 | 2.3 | 0.17 |
+| Lorenz system | LORENZ1 | 2 | 3 | 67 | 27 | 2231 | 3.0e-01 | >300 | 7.3 | 0.76 |
+| Lorenz system | LORENZ1 | 3 | 4 | 100 | 40 | 3255 | 2.7e-02 |  | 24.8 | 2.5 |
 | Three bodies, figure eight | FIGURE8 | 1/10 | 1 | 30 | 12 | 103 | 2.6e-06 | 6.9 | 1.3 | 0.11 |
-| Three bodies, figure eight | FIGURE8 | 1/2 | 1 | 30 | 12 | 1911 | 8.1e-05 |  | 13.1 | 1.8 |
-| Three bodies, figure eight | FIGURE8 | 1 | 1 | 30 | 12 | 4218 | 1.5e-03 |  | 28.3 | 4.2 |
-| Three bodies, figure eight | FIGURE8 | 2 | 1 | 30 | 12 | 8745 | 4.0e-01 |  | 65.4 | 11.2 |
+| Three bodies, figure eight | FIGURE8 | 1/2 | 1 | 30 | 12 | 1911 | 8.1e-05 | 135.4 | 13.1 | 1.8 |
+| Three bodies, figure eight | FIGURE8 | 1 | 1 | 30 | 12 | 4218 | 1.5e-03 | >300 | 28.3 | 4.2 |
+| Three bodies, figure eight | FIGURE8 | 2 | 1 | 30 | 12 | 8745 | 4.0e-01 | >300 | 65.4 | 11.2 |
 | Van der Pol oscillator | VDP | 1 | 1 | 30 | 12 | 64 | 4.7e-07 | 0.66 | 0.44 | 0.0014 |
 | Van der Pol oscillator | VDP | 10 | 1 | 30 | 12 | 640 | 7.2e-02 | 2.1 | 0.64 | 0.010 |
 | Van der Pol oscillator | VDP | 20 | 3 | 67 | 27 | 1861 | 1.1e-05 | 126.2 | 4.3 | 0.39 |
-| Van der Pol oscillator | VDP | 40 | 5 | 150 | 60 | 5003 | 8.5e-13 |  | 73.6 | 6.8 |
+| Van der Pol oscillator | VDP | 40 | 5 | 150 | 60 | 5003 | 8.5e-13 | >300 | 73.6 | 6.8 |
 | Van der Pol oscillator | VDP3 | 1 | 1 | 30 | 12 | 743 | 1.2e-03 | 3.4 | 0.76 | 0.020 |
 | Van der Pol oscillator | VDP3 | 5 | 3 | 67 | 27 | 2664 | 1.0e-05 | 257.7 | 7.7 | 0.73 |
-| Van der Pol oscillator | VDP3 | 10 | 4 | 100 | 40 | 4821 | 1.5e-04 |  | 27.9 | 3.3 |
+| Van der Pol oscillator | VDP3 | 10 | 4 | 100 | 40 | 4821 | 1.5e-04 | >300 | 27.9 | 3.3 |
 | Van der Pol oscillator | VDP3 | 20 | 6 | 225 | 90 | 9839 | 8.0e-16 |  | >300 | 37.2 |
+| Van der Pol oscillator | VDP10 | 1/2 | 2 | 45 | 18 | 1025 | 2.0e-05 | 22.7 | 1.9 | 0.099 |
+| Van der Pol oscillator | VDP10 | 1 | 3 | 67 | 27 | 2049 | 6.3e-06 | 214.0 | 5.7 | 0.53 |
+| Van der Pol oscillator | VDP10 | 2 | 4 | 100 | 40 | 4097 | 1.7e-04 |  | 23.0 | 2.4 |
+| Van der Pol oscillator | VDP10 | 5 | 6 | 225 | 90 | 9596 | 1.8e-15 |  | >300 | 31.7 |
 
 ## Runs until a time T
 
@@ -71,12 +79,12 @@ The solver searches for the parameters until it reaches T. All runs have Nmax = 
 | Logistic equation | LOGISTIC | 1 | 1 | 30 | 12 | 233 | 3.3e-05 | 0.98 | 0.45 | 0.0021 |
 | Logistic equation | LOGISTIC | 10 | 4 | 100 | 40 | 2537 | 1.7e-03 | >300 | 7.1 | 0.61 |
 | Logistic equation | A4 | 20 | 1 | 30 | 12 | 640 | 1.0e-04 | 1.1 | 0.53 | 0.0050 |
-| Lorenz system | LORENZ | 1/10 | 1 | 30 | 12 | 103 | 3.6e-06 | 0.98 | 0.45 | 0.0038 |
-| Lorenz system | LORENZ | 1/2 | 1 | 30 | 12 | 695 | 6.2e-02 | 5.2 | 0.84 | 0.035 |
-| Lorenz system | LORENZ | 1 | 2 | 45 | 18 | 1207 | 1.9e-02 | 40.0 | 2.2 | 0.17 |
+| Lorenz system | LORENZ | 1 | 3 | 67 | 27 | 976 | 2.9e-06 | 159.8 | 3.8 | 0.36 |
+| Lorenz system | LORENZ1 | 1/10 | 1 | 30 | 12 | 103 | 3.6e-06 | 0.98 | 0.45 | 0.0038 |
+| Lorenz system | LORENZ1 | 1/2 | 1 | 30 | 12 | 695 | 6.2e-02 | 5.2 | 0.84 | 0.035 |
+| Lorenz system | LORENZ1 | 1 | 2 | 45 | 18 | 1207 | 1.9e-02 | 40.0 | 2.2 | 0.17 |
 | Lorenz system | LORENZ2 | 1/2 | 1 | 30 | 12 | 567 | 5.7e-02 | 4.3 | 0.80 | 0.028 |
 | Lorenz system | LORENZ2 | 2 | 4 | 100 | 40 | 1841 | 9.8e-08 |  | 15.5 | 1.5 |
-| Lorenz system | LORENZ3 | 1 | 3 | 67 | 27 | 976 | 2.9e-06 | 159.8 | 3.8 | 0.36 |
 | Lotka-Volterra system | LV | 2 | 1 | 30 | 12 | 256 | 2.9e-05 | 1.1 | 0.49 | 0.0039 |
 | Lotka-Volterra system | LV | 10 | 2 | 45 | 18 | 1280 | 1.6e-02 | 18.1 | 1.7 | 0.088 |
 | Lotka-Volterra system | LOVO | 91/25 | 3 | 67 | 27 | 466 | 1.1e-06 | 35.9 | 1.6 | 0.11 |
@@ -111,7 +119,7 @@ The target time is beyond the blow-up, so that the runs stop when the precision 
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Collision with the sun | COLLISION | 28 | 1 | 12 | 1455 | 1.11030578 | 4.1e-04 | 23.5 | 1.6 | 0.11 |
 | Collision with the sun | COLLISION | 36 | 2 | 15 | 3608 | 1.11070339 | 1.7e-05 | 270.9 | 7.1 | 0.99 |
-| Collision with the sun | COLLISION | 44 | 2 | 18 | 9143 | 1.11071985 | 8.8e-07 |  | 40.5 | 11.6 |
+| Collision with the sun | COLLISION | 44 | 2 | 18 | 9143 | 1.11071985 | 8.8e-07 | >300 | 40.5 | 11.6 |
 | Collision with the sun | COLLISION | 60 |  |  |  |  |  |  |  | >300 |
 | Cooperating populations | COOP | 28 | 1 | 12 | 652 | 1.17977905 | 1.6e-03 | 6.7 | 0.89 | 0.024 |
 | Cooperating populations | COOP | 36 | 2 | 15 | 914 | 1.18127155 | 1.2e-04 | 33.2 | 1.6 | 0.084 |
@@ -125,7 +133,8 @@ The target time is beyond the blow-up, so that the runs stop when the precision 
 | Interacting waves, three | WAVES | 36 | 2 | 15 | 895 | 0.50858020 | 6.4e-05 | 51.9 | 2.2 | 0.12 |
 | Interacting waves, three | WAVES | 44 | 2 | 18 | 1127 | 0.50863802 | 6.6e-06 | 145.1 | 2.7 | 0.20 |
 | Interacting waves, three | WAVES | 60 | 3 | 24 | 1561 | 0.50864453 | 8.6e-08 | >300 | 7.8 | 0.61 |
-| Painleve equation, first | PAINLEVE | 28 | 1 | 12 | 7456 | 2.48306274 | 1.3e-01 |  | 11.4 | 1.7 |
+| Painleve equation, first | PAINLEVE | 28 | 1 | 12 | 7456 | 2.48306274 | 1.3e-01 | 38.4 | 11.4 | 1.7 |
+| Painleve equation, first | PAINLEVE | 32 | 2 | 13 | 12231 | 2.51980590 | 9.6e-02 | 136.0 | 31.9 | 5.9 |
 | Painleve equation, first | PAINLEVE | 36 | 2 | 15 | 36560 | 2.56389713 | 5.2e-02 |  |  | 148.4 |
 | Painleve equation, first | PAINLEVE | 44 |  |  |  |  |  |  |  | >300 |
 | Painleve equation, first | PAINLEVE | 60 |  |  |  |  |  |  |  | >300 |
@@ -149,10 +158,19 @@ Time to check the proofs in [blowup.v](../blowup.v) that the solution exists on 
 | Problem | Name | T | Attempts | w | N | Steps | Rocq Stdlib (s) | Rocq Bignums (s) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | Collision with the sun | COLLISION | 1 | 1 | 30 | 12 | 251 | 1.7 | 0.55 |
+| Collision with the sun | COLLISION | 1.1 | 1 | 30 | 12 | 587 | 5.4 | 0.90 |
+| Collision with the sun | COLLISION | 1.11 | 1 | 30 | 12 | 1261 | 20.3 | 1.6 |
+| Collision with the sun | COLLISION | 1.1107 | 2 | 45 | 18 | 3471 | >300 | 9.3 |
 | Cooperating populations | COOP | 1.1 | 1 | 30 | 12 | 261 | 1.5 | 0.54 |
 | Heat equation with source | HEATBLOW | 1 | 1 | 30 | 12 | 270 | 4.2 | 0.94 |
+| Heat equation with source | HEATBLOW | 1.07 | 1 | 30 | 12 | 505 | 10.2 | 1.5 |
+| Heat equation with source | HEATBLOW | 1.077 | 2 | 45 | 18 | 805 | 116.9 | 4.7 |
+| Heat equation with source | HEATBLOW | 1.0773 | 2 | 45 | 18 | 954 | 160.6 | 5.3 |
 | Interacting waves, three | WAVES | 0.5 | 1 | 30 | 12 | 404 | 4.5 | 0.60 |
 | Painleve equation, first | PAINLEVE | 2 | 1 | 30 | 12 | 744 | 2.3 | 0.74 |
+| Painleve equation, first | PAINLEVE | 2.3 | 1 | 30 | 12 | 2074 | 7.5 | 1.8 |
+| Painleve equation, first | PAINLEVE | 2.4 | 1 | 30 | 12 | 3865 | 17.2 | 4.2 |
+| Painleve equation, first | PAINLEVE | 2.5 | 2 | 45 | 18 | 9183 | 226.2 | 21.4 |
 | Riccati equation y'=t^2+y^2 | y'=t^2+y^2 | 1.9 | 1 | 30 | 12 | 385 | 1.4 | 0.55 |
 | Riccati equation y'=t^2+y^2 | y'=t^2+y^2 | 2 | 1 | 30 | 12 | 783 | 4.1 | 0.76 |
 | Riccati equation y'=t^2+y^2 | y'=t^2+y^2 | 2.002 | 2 | 45 | 18 | 891 | 23.5 | 1.5 |
@@ -174,7 +192,7 @@ The order N, the precision w and the step sizes 2^-j h_max are fixed.
 | Laub-Loomis model | LAUB | 20 | 170 | 60 | 0 | 3100 | 8.9e-08 |  | 76.0 | 6.1 |
 | Linear oscillator | OSC | 100 | 260 | 40 | 4 | 51201 | 9.3e-29 |  | 246.1 | 3.9 |
 | Linear oscillator | ROT | 100 | 220 | 40 | 3 | 51200 | 3.7e-20 |  | 149.0 | 3.3 |
-| Lorenz system | LORENZ | 1 | 75 | 25 | 0 | 1207 | 4.6e-07 | 157.7 | 3.1 | 0.30 |
+| Lorenz system | LORENZ1 | 1 | 75 | 25 | 0 | 1207 | 4.6e-07 | 157.7 | 3.1 | 0.30 |
 | Lorenz system | BUTTERFLY | 2 | 110 | 28 | 1 | 3574 | 6.4e-10 | >300 | 12.4 | 1.0 |
 | Planets, five | C5 | 20 | 50 | 14 | 0 |  |  |  |  | >300 |
 | Quadrotor | QUAD | 5 | 180 | 72 | 0 | 5120 | 1.5e-09 |  | >300 | 91.9 |

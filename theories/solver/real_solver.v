@@ -5,12 +5,12 @@
    runs of the solver at increasing precision.
 
    Definitions:
-     trajectory D T k wmax == the times and points after each step, until time T, with
-         at most k steps and precision at most wmax
-     endpoint D T k wmax == only the last time and point
-     endpoint_at D T k wmax == the same, but exactly at the time T instead of after it
+     trajectory D T Nmax k wmax == the times and points after each step, until time T, with
+         orders at most Nmax, at most k steps and precision at most wmax
+     endpoint D T Nmax k wmax == only the last time and point
+     endpoint_at D T Nmax k wmax == the same, but exactly at the time T instead of after it
      reaches T ss == the steps ss reach T; can be checked by native_compute
-     point D wp ss i == component i of the point after the steps ss
+     point D Nmax wp ss i == component i of the point after the steps ss
      z == the exact solution after the steps ss, over the ball reals
 
    Main results:
@@ -71,7 +71,7 @@ Definition rational_start {d} (ivp : APIVP (C := Qr) (d := S d)) : BR^(S d) := t
 
 Section Runs.
 Context {Bt : Type} `{PB : BallType Qr Bt} `{BO : !BallOps Bt} `{CB : !CoeffBall Qr Bt} `{BA : !BallApprox BR Bt} `{TB : !ToBall Bt}.
-Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data (E := BR) ivp Nmax).
+Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp).
 
 Definition small w (b : ball) n :=
   Qle_bool (Qmake (e b) (Z.to_pos (Z.shiftl 1 w))) (2 ^ (n - 2)).
@@ -100,7 +100,7 @@ Section Point.
 Context {Bt : Type} `{PB : BallType Qr Bt} `{BO : !BallOps Bt} `{CB : !CoeffBall Qr Bt} `{BA : !BallApprox BR Bt} `{TB : !ToBall Bt}.
 Context `{BS : !BallSound (CR := BRealConstructive) (E := BR) (Bt := Bt)} `{AS : !ApproxSound (CR := BRealConstructive) (E := BR) (Bt := Bt)}
   `{CS : !CoeffsSound (CR := BRealConstructive) (E := BR) (Bt := Bt) (C := Qr)} `{TS : !ToBallSound Bt}.
-Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} {Nmax : nat} (D : ivp_data (E := BR) ivp Nmax) (wp : nat) (ss : list Z).
+Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (Nmax wp : nat) (ss : list Z).
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 
 Definition pA : (@mpoly BR (S d))^(S d) := pE (E := BR) d ivp.(ivp_rhs).
@@ -202,18 +202,18 @@ Context {Bt : Type} `{PB : BallType Qr Bt} `{BO : !BallOps Bt} `{CB : !CoeffBall
 Context `{BS : !BallSound (CR := BRealConstructive) (E := BR) (Bt := Bt)} `{AS : !ApproxSound (CR := BRealConstructive) (E := BR) (Bt := Bt)}
   `{CS : !CoeffsSound (CR := BRealConstructive) (E := BR) (Bt := Bt) (C := Qr)} `{TS : !ToBallSound Bt}.
 
-Definition points {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) wp (ss : list Z)
+Definition points {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (Nmax wp : nat) (ss : list Z)
   : list (Q * list BReal) :=
-  map (fun n => let ss' := firstn n ss in (time ss', map (point D wp ss') (List.seq 0 (S d))))
+  map (fun n => let ss' := firstn n ss in (time ss', map (point D Nmax wp ss') (List.seq 0 (S d))))
       (List.seq 0 (S (length ss))).
 
-Definition trajectory {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) (k : nat) (wmax : Z)
+Definition trajectory {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) (Nmax k : nat) (wmax : Z)
   : list (Q * list BReal) :=
-  let '(w, ss) := choose_steps (Bt := Bt) D T k wmax in points D (Z.to_nat w) ss.
+  let '(w, ss) := choose_steps (Bt := Bt) D T Nmax k wmax in points D Nmax (Z.to_nat w) ss.
 
-Definition endpoint {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) (k : nat) (wmax : Z)
+Definition endpoint {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) (Nmax k : nat) (wmax : Z)
   : Q * list BReal :=
-  let '(w, ss) := choose_steps (Bt := Bt) D T k wmax in (time ss, map (point D (Z.to_nat w) ss) (List.seq 0 (S d))).
+  let '(w, ss) := choose_steps (Bt := Bt) D T Nmax k wmax in (time ss, map (point D Nmax (Z.to_nat w) ss) (List.seq 0 (S d))).
 
 (* the steps ss, and then smaller ones of size 2^-s for s <= w, as long as they end before T;
    together they end exactly at T if T is a multiple of 2^-w *)
@@ -222,12 +222,12 @@ Definition steps_to (T : Q) (w : nat) (ss : list Z) : list Z :=
     if Qle_bool h r then (Qred (r - h), l ++ [s]) else (r, l)) (ss ++ map Z.of_nat (List.seq 0 (S w))) (T, [])).
 
 (* as endpoint, but it ends exactly at T, unless a smaller step fails, which the time shows *)
-Definition endpoint_at {d} {ivp : APIVP (C := Qr) (d := S d)} {Nmax} (D : ivp_data (E := BR) ivp Nmax) (T : Q) (k : nat) (wmax : Z)
+Definition endpoint_at {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) (Nmax k : nat) (wmax : Z)
   : Q * list BReal :=
-  let '(w, ss) := choose_steps (Bt := Bt) D T k wmax in
+  let '(w, ss) := choose_steps (Bt := Bt) D T Nmax k wmax in
   let ss := match brun (Bt := Bt) D w (order Nmax w) (steps_to T (Z.to_nat w) ss) with
             | Some _ => steps_to T (Z.to_nat w) ss | None => ss end in
-  (time ss, map (point D (Z.to_nat w) ss) (List.seq 0 (S d))).
+  (time ss, map (point D Nmax (Z.to_nat w) ss) (List.seq 0 (S d))).
 End Trajectories.
 
 Definition reaches (T : Q) (ss : list Z) : bool := (Nat.ltb 0 (length ss) && Qle_bool T (time ss))%bool.
