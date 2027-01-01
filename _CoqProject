@@ -3,7 +3,6 @@
 theories/basics/tuple.v
 theories/basics/algebra.v
 theories/basics/archimedean.v
-theories/basics/cauchyreals.v
 theories/basics/combinatorics.v
 theories/basics/powers.v
 theories/polynomials/polynomial.v

@@ -173,9 +173,9 @@ extraction, `zarith` and `main.ml`, which adds up the times and writes the point
 ## Repository contents
 - `_CoqProject` — lists the files of the library.
 - `rocq-taylor-rocqs.opam` — the opam package description.
-- `theories/` — the library; it is installed under the logical directory `TR`.  It consists of 51 files with about
+- `theories/` — the library; it is installed under the logical directory `TR`.  It consists of 50 files with about
   17,000 lines of code (without comments and empty lines) and 1,400 lemmas and theorems.
-  - `basics/` (6 files, 1,700 lines) — tuples, the algebra classes, constructive reals, rational and real powers.
+  - `basics/` (5 files, 1,600 lines) — tuples, the algebra classes, constructive reals, rational and real powers.
   - `polynomials/` (3 files, 2,100 lines) — polynomials in one and in several variables, and their derivatives.
   - `series/` (4 files, 1,400 lines) — multi-indices, Hurwitz series and their composition, formal solutions of ODEs.
   - `analysis/` (6 files, 2,000 lines) — normed spaces and algebras, complex numbers, derivatives, power series, solutions of ODEs and gluing.

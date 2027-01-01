@@ -3,20 +3,21 @@
 
 usage: benchmarks/run.py [TABLE ...] [options]
 
-  trajectories  a few systems for growing times T
-  runs          runs of the solver until a time T, for all test systems
+  trajectories  runs of the solver until a time T, for all test systems
   blowup        how close the runs get to a blow-up time
   proofs        time to check the proofs in blowup.v that a solution exists on [0, T]  (only Rocq)
-  long          longer runs at a fixed order and precision
+  fixed         runs at a fixed order and precision
   digits        n digits of constants such as pi, which are solutions at time 1
   methods       small runs and proofs with compute, vm_compute and native_compute  (only Rocq)
+  exact         exact runs over the Cauchy reals and the ball reals, and the ball solver  (only Rocq)
 
 Without a TABLE all of them are run.
 
   --rocq       run also inside Rocq (native_compute), with standard_arithmetic and with fast_arithmetic,
                and check that the results are the same; runs that take far longer than the limit are left out
-  --limit S    stop every single run after S seconds (default 20; the paper needs 300)
-  --nmax N     the maximum Taylor order of the runs (default 100; only in the tables trajectories, runs and blowup)
+  --limit S    stop every single run after S seconds (default 20; the paper needs 300),
+               in the table exact after at most 60 seconds
+  --nmax N     the maximum Taylor order of the runs (default 100; only in the tables trajectories and blowup)
   --only NAME  only the systems with this name, for example --only VDP or --only VDP,RIC
   --latex      print the rows for LaTeX
   --save DIR   also write the results to DIR/results.csv and, as readable tables, to DIR/RESULTS.md;
@@ -55,42 +56,35 @@ TRAJECTORIES = [
     ('LORENZ1', 'lorenz1', ['1/2', '1', '2', '3']),
     ('LORENZ', 'lorenz', ['1/2', '1', '2', '3']),
     ('FIGURE8', 'figure8', ['1/10', '1/2', '1', '2']),
-]
-SYSTEMS = [
-    ('EXP', 'exp', ['1', '10']),
     ('RIC', 'ric', ['1', '3/2']),
     ('OSC', 'osc', ['10', '20', '50']),
-    ('VDP', 'vdp', ['1', '10', '20']),
-    ('LORENZ1', 'lorenz1', ['1/10', '1/2', '1']),
     ('CLIN', 'clin', ['1', '10', '20']),
     ('DECAY', 'decay', ['1']),
     ('SQUARE', 'square', ['1']),
     ('LOGISTIC', 'logistic', ['1', '10']),
     ('LV', 'lv', ['2', '10']),
     ('LORENZ2', 'lorenz2', ['1/2', '2']),
-    ('LORENZ', 'lorenz', ['1']),
     ('VDP2', 'vdp2', ['7']),
-    ('VDP3', 'vdp3', ['8']),
     ('LOVO', 'lovo', ['91/25']),
 ]
+# the problems of DETEST
+TRAJECTORIES += [(c + str(i), c.lower() + str(i), ['20']) for c in 'ABCDE' for i in range(1, 6)]
 # name, system, a time beyond the blow-up, the blow-up time
 BLOWUP = [('RIC', 'ric', '15708/10000', math.pi / 2), ("y'=t^2+y^2", 'blow', '20032/10000', 2.0031473594),
           ('COOP', 'coop', '12/10', 1.18138706185643), ('PAINLEVE', 'painleve', '27/10', 2.61557120988244),
           ('WAVES', 'waves', '51/100', 0.50864461857010), ('COLLISION', 'collision', '112/100', math.pi / 8 ** 0.5),
           ('VDPBACK', 'vdpback', '175/100', 1.73010819195414), ('HEATBLOW', 'heatblow', '11/10', 1.07738635664973)]
-# the problems of DETEST
-SYSTEMS += [(c + str(i), c.lower() + str(i), ['20']) for c in 'ABCDE' for i in range(1, 6)]
 # name, system, order, precision, j, time
-LONG = [('EXP', 'exp', 40, 100, 0, '50'), ('OSC', 'osc', 40, 260, 4, '100'), ('ROT', 'rot', 40, 220, 3, '100'),
-        ('CLIN', 'clin', 40, 220, 3, '100'), ('VDP', 'vdp', 25, 75, 0, '20'), ('VDP', 'vdp', 40, 150, 1, '40'),
-        ('LORENZ1', 'lorenz1', 25, 75, 0, '1'), ('BUTTERFLY', 'butterfly', 28, 110, 1, '2'),
-        ('VDP2', 'vdp2', 40, 160, 1, '20'), ('VDP2', 'vdp2', 60, 260, 1, '40'), ('VDP3', 'vdp3', 60, 220, 1, '20'),
-        ('VDP3', 'vdp3', 90, 370, 1, '40'), ('CVDP1', 'cvdp1', 25, 90, 0, '7'), ('CVDP2', 'cvdp2', 30, 120, 1, '8'),
-        ('CVDP3', 'cvdp3', 25, 90, 0, '7'),
-        ('LAUB', 'laub', 60, 170, 0, '20'), ('ROBE', 'robe', 40, 200, 0, '1'),
-        ('ROBE2', 'robe2', 40, 200, 0, '1/100'), ('ROBE3', 'robe3', 40, 200, 0, '1/100000'), ('C5', 'c5', 14, 50, 0, '20'),
-        ('QUAD', 'quad', 72, 180, 0, '5'), ('QUAD2', 'quad2', 72, 180, 0, '5'),
-        ('FIGURE8', 'figure8', 30, 100, 0, '63259/10000')]
+FIXED = [('EXP', 'exp', 40, 100, 0, '50'), ('OSC', 'osc', 40, 260, 4, '100'), ('ROT', 'rot', 40, 220, 3, '100'),
+         ('CLIN', 'clin', 40, 220, 3, '100'), ('VDP', 'vdp', 25, 75, 0, '20'), ('VDP', 'vdp', 40, 150, 1, '40'),
+         ('LORENZ1', 'lorenz1', 25, 75, 0, '1'), ('BUTTERFLY', 'butterfly', 28, 110, 1, '2'),
+         ('VDP2', 'vdp2', 40, 160, 1, '20'), ('VDP2', 'vdp2', 60, 260, 1, '40'), ('VDP3', 'vdp3', 60, 220, 1, '20'),
+         ('VDP3', 'vdp3', 90, 370, 1, '40'), ('CVDP1', 'cvdp1', 25, 90, 0, '7'), ('CVDP2', 'cvdp2', 30, 120, 1, '8'),
+         ('CVDP3', 'cvdp3', 25, 90, 0, '7'),
+         ('LAUB', 'laub', 60, 170, 0, '20'), ('ROBE', 'robe', 40, 200, 0, '1'),
+         ('ROBE2', 'robe2', 40, 200, 0, '1/100'), ('ROBE3', 'robe3', 40, 200, 0, '1/100000'), ('C5', 'c5', 14, 50, 0, '20'),
+         ('QUAD', 'quad', 72, 180, 0, '5'), ('QUAD2', 'quad2', 72, 180, 0, '5'),
+         ('FIGURE8', 'figure8', 30, 100, 0, '63259/10000')]
 
 # name, constant in extraction/systems.v
 CONSTANTS = [('e', 'exp'), ('pi', 'pi'), ('i^i', 'ipower'), ('ln(2)', 'ln2'), ('sqrt(2)', 'sqrt2'), ('Omega', 'omega'), ('Catalan', 'catalan')]
@@ -100,6 +94,8 @@ ROCQ = {'Rocq Stdlib (s)': ('standard_arithmetic', 200), 'Rocq Bignums (s)': ('f
 # small runs and proofs for the comparison of compute, vm_compute and native_compute: name, system, times
 METHODS = [('run', 'EXP', 'exp', ['1']), ('run', 'RIC', 'ric', ['1']), ('run', 'VDP', 'vdp', ['1']), ('run', 'LV', 'lv', ['2']),
            ('proof', 'RIC', 'ric', ['1/2', '1', '3/2'])]
+# the exact runs: name, system
+EXACT = [('EXP', 'exp'), ('RIC', 'ric'), ('OSC', 'osc')]
 IMPORTS = '''From Stdlib Require Import ZArith QArith List.
 Require Import tuple polyivp complex ball ballreals coefficients ballsolver real_solver complexball complex_solver streaming output testsystems {}.
 '''
@@ -141,7 +137,7 @@ def rocq(src, arithmetic, limit):
             f.write(IMPORTS.format('intballs' if arithmetic == 'standard_arithmetic' else arithmetic) + f'#[local] Existing Instance {arithmetic}.\n'
                     # the first native_compute also loads the libraries, which is not timed
                     + 'Definition load := Eval native_compute in 0%nat.\n' + src)
-        return program(['rocq', 'c', '-w', 'none', '-R', os.path.join(ROOT, 'theories'), 'TR', '-R', os.path.join(ROOT, 'bignums'), 'TRBignums', path], limit)
+        return program(['rocq', 'c', '-w', 'none', '-R', os.path.join(ROOT, 'theories'), 'TR', '-R', os.path.join(ROOT, 'bignums'), 'TRBignums', '-R', HERE, 'TRBenchmarks', path], limit)
 
 
 def data(system):
@@ -221,12 +217,9 @@ class Bench:
 
     # the tables: a title, the heads of the columns, and the rows
     def trajectories(self):
-        return self.runs(TRAJECTORIES)
-
-    def runs(self, systems=SYSTEMS):
         yield f'Runs of the solver until time T, with Nmax = {self.opt.nmax} and wmax = 1000'
         yield ['Name', 'T', 'Attempts', 'w', 'N', 'Steps', 'Radius', *ROCQ, 'OCaml (s)']
-        for name, system, times in self.names(systems):
+        for name, system, times in self.names(TRAJECTORIES):
             for t in times:
                 r, sec = self.until(system, t)
                 q = self.endpoint(system, self.opt.nmax, t, 1000)
@@ -262,10 +255,10 @@ class Bench:
                 sec.append(seconds(rocq_seconds(out)) if out else self.over() if self.opt.rocq else '--')
             yield [name, f'{float(t):g}'] + ([r['attempts'], r['w'], r['order'], r['steps']] if r else ['--'] * 4) + sec
 
-    def long(self):
-        yield 'Longer runs at a fixed order and precision, with step sizes 2^-j h_max'
+    def fixed(self):
+        yield 'Runs at a fixed order and precision, with step sizes 2^-j h_max'
         yield ['Name', 'T', 'Order', 'w', 'j', 'Steps', 'Radius', *ROCQ, 'OCaml (s)']
-        for name, system, order, w, j, t in self.names(LONG):
+        for name, system, order, w, j, t in self.names(FIXED):
             out = program([MAIN, 'run', system, str(order), str(w), str(j), t, str(10 ** 9)], self.opt.limit)
             row = [name, f'{float(Fraction(t)):g}', order, w, j]
             if out is None or 'no further step' in out:
@@ -313,11 +306,11 @@ Time Eval native_compute in (let '(a, b) := digits {n} c in (Qnum a, Qnum b)).
                 T = f'({q.numerator} # {q.denominator})'
                 for m, cast in casts.items():
                     if kind == 'run':
-                        src = data(system, 100)[0] + f'''Time Eval {m} in (let '(a, w, k, t, l) := endpoint_row (Bt := iball) D {T} 1000%nat 1000 in (a, w, k, Qnum t, Qden t, l)).
+                        src = data(system)[0] + f'''Time Eval {m} in (let '(a, w, k, t, l) := endpoint_row (Bt := iball) D {T} 100 1000%nat 1000 in (a, w, k, Qnum t, Qden t, l)).
 '''
                     else:
                         src = head + f'''Theorem t : {{ y : BR -> BR & ivp_solution (fun y => 1 + y * y) 0 0 (inject_Q {T}) y }}.
-Proof. apply ({system}_exists {T} 1000 1000). {cast} (eq_refl true). Time Qed.
+Proof. apply ({system}_exists {T} 100 1000 1000). {cast} (eq_refl true). Time Qed.
 '''
                     out = self.opt.rocq and rocq(src, 'standard_arithmetic', self.opt.limit)
                     if out and kind == 'run' and integers(out) != [r['attempts'], r['w'], r['steps'], r['time'].numerator, r['time'].denominator] + r['balls']:
@@ -325,8 +318,33 @@ Proof. apply ({system}_exists {T} 1000 1000). {cast} (eq_refl true). Time Qed.
                     sec.append(seconds(rocq_seconds(out)) if out else self.over() if self.opt.rocq else '--')
                 yield [name, kind, t, r['steps'], *sec]
 
+    def exact(self):
+        yield 'The first component after steps of size 1/64, with precision 2^-k  (seconds inside Rocq)'
+        yield ['Name', 'Steps', 'k', 'Cauchy reals (s)', 'Ball reals (s)', 'Ball solver (s)']
+        for name, system in self.names(EXACT):
+            for steps, k in ((1, 2), (1, 10), (2, 2), (20, 10)):
+                yield [name, steps, k] + [self.exact_entry(method, system, steps, k) if steps < 20 or method == 'solver' else '--'
+                                          for method in ('cauchy', 'ball', 'solver')]
 
-TABLES = ['trajectories', 'runs', 'blowup', 'proofs', 'long', 'digits', 'methods']
+    def exact_entry(self, method, system, steps, k, repeat=1):
+        """the time of a run of exact.v; short ones are repeated 100 times, and the average is taken"""
+        if not self.opt.rocq:
+            return '--'
+        limit = min(self.opt.limit, 60)
+        if not os.path.exists(os.path.join(HERE, 'cauchyreals.vo')):
+            subprocess.run(['rocq', 'c', '-w', 'none', '-R', HERE, 'TRBenchmarks', os.path.join(HERE, 'cauchyreals.v')], check=True)
+        value = f'{method}_approx {system}_ivp {steps} {k}'
+        floor = 'Qround.Qfloor (q * (2 ^ 20 # 1))'
+        value = f'match {value} with Some q => {floor} | None => (-1)%Z end' if method == 'solver' else f'(let q := {value} in {floor})'
+        out = rocq(open(os.path.join(HERE, 'exact.v')).read() +
+                   f'\nTime Eval vm_compute in (last (map (fun _ : unit => {value}) (repeat tt {repeat})) 0%Z).\n', 'standard_arithmetic', limit)
+        if out is None:
+            return self.over(limit)
+        sec = rocq_seconds(out)
+        return self.exact_entry(method, system, steps, k, 100) if sec < 0.1 and repeat == 1 else seconds(sec / repeat)
+
+
+TABLES = ['trajectories', 'blowup', 'proofs', 'fixed', 'digits', 'methods', 'exact']
 
 
 MATH = {'T': '$T$', 'w': '$w$', 'N': '$N$', 'k': '$k$', 'j': '$j$', 'wmax': r'$w_{\max}$', "y'=t^2+y^2": r'$\dot y = t^2+y^2$'}
@@ -357,7 +375,7 @@ def show(name, table, opt):
         else:
             print('  '.join(str(x).ljust(w) if i == 0 else str(x).rjust(w) for i, (x, w) in enumerate(zip(r, width))), flush=True)
         # the parameters that are the same for the whole table
-        fixed = {} if name == 'long' else {'Nmax': 100, 'wmax': 1000} if name == 'digits' else {'Nmax': 100 if name in ('proofs', 'methods') else opt.nmax, 'wmax': 1000}
+        fixed = {} if name in ('fixed', 'exact') else {'Nmax': 100, 'wmax': 1000} if name == 'digits' else {'Nmax': 100 if name in ('proofs', 'methods') else opt.nmax, 'wmax': 1000}
         problem = {} if name == 'digits' else {'Problem': PROBLEM[r[0]]}
         result.append({'Table': name, **problem, **fixed, **{COLUMN.get(h, h): str(x) for h, x in zip(head, r) if x != '--'}})
     return result
@@ -369,29 +387,31 @@ PROBLEMS = {
     'Exponential function': 'EXP DECAY A1', 'Falling body': 'E4', 'Growth with rate cos t': 'A3', 'Heat equation': 'C3 C4',
     'Laub-Loomis model': 'LAUB', 'Linear chemical reaction': 'B2', 'Linear oscillator': 'OSC ROT', 'Logistic equation': 'LOGISTIC A4',
     'Heat equation with source': 'HEATBLOW',
-    'Interacting waves, three': 'WAVES', 'Lorenz system': 'LORENZ LORENZ1 LORENZ2 BUTTERFLY', 'Lotka-Volterra system': 'LV LOVO B1', 'Constants': 'e pi i^i ln(2) sqrt(2) Omega Catalan', 'Nonlinear chemical reaction': 'B3',
-    'Painleve equation, first': 'PAINLEVE', 'Planets, five': 'C5', 'Pursuit curve': 'E5', 'Quadratic decay': 'SQUARE', 'Quadrotor': 'QUAD QUAD2', 'Radioactive decay chain': 'C1 C2',
+    'Interacting waves (three)': 'WAVES', 'Lorenz system': 'LORENZ LORENZ1 LORENZ2 BUTTERFLY', 'Lotka-Volterra system': 'LV LOVO B1', 'Constants': 'e pi i^i ln(2) sqrt(2) Omega Catalan', 'Nonlinear chemical reaction': 'B3',
+    'Painleve equation (first)': 'PAINLEVE', 'Planets (five)': 'C5', 'Pursuit curve': 'E5', 'Quadratic decay': 'SQUARE', 'Quadrotor': 'QUAD QUAD2', 'Radioactive decay chain': 'C1 C2',
     "Riccati equation y'=t^2+y^2": "y'=t^2+y^2", 'Rigid body': 'B5', 'Robertson reaction': 'ROBE ROBE2 ROBE3', 'Spiral curve': 'A5',
-    'Tangent': 'RIC', 'Three bodies, figure eight': 'FIGURE8', 'Two-body orbit': 'D1 D2 D3 D4 D5', 'Van der Pol oscillator': 'VDP VDP2 VDP3 VDP10 E2 VDPBACK',
-    'Van der Pol oscillators, coupled': 'CVDP1 CVDP2 CVDP3'}
+    'Tangent': 'RIC', 'Three bodies (figure eight)': 'FIGURE8', 'Two-body orbit': 'D1 D2 D3 D4 D5', 'Van der Pol oscillator': 'VDP VDP2 VDP3 VDP10 E2 VDPBACK',
+    'Van der Pol oscillators (coupled)': 'CVDP1 CVDP2 CVDP3'}
 PROBLEM = {name: problem for problem, names in PROBLEMS.items() for name in names.split()}
 ORDER = sorted(PROBLEM, key=lambda n: PROBLEM[n].lower())  # stable: the order within a problem stays
 
 # the columns of results.csv, and the heads of the tables that have another name there
-COLUMNS = ['Table', 'Problem', 'Name', 'Kind', 'T', 'Nmax', 'wmax', 'Attempts', 'w', 'N', 'j', 'Digits', 'Steps', 'Time reached', 'Distance', 'Radius',
-           *ROCQ, 'OCaml (s)', 'compute (s)', 'vm_compute (s)', 'native_compute (s)']
+COLUMNS = ['Table', 'Problem', 'Name', 'Kind', 'T', 'Nmax', 'wmax', 'Attempts', 'w', 'N', 'j', 'Digits', 'Steps', 'k', 'Time reached', 'Distance', 'Radius',
+           *ROCQ, 'OCaml (s)', 'compute (s)', 'vm_compute (s)', 'native_compute (s)',
+           'Cauchy reals (s)', 'Ball reals (s)', 'Ball solver (s)']
 COLUMN = {'Equation': 'Name', 'Order': 'N'}
 # the explanations in RESULTS.md
 ABOUT = {
-    'trajectories': ('Trajectories for growing times', 'How the precision, the number of steps and the time grow with T.'),
-    'runs': ('Runs until a time T', 'The solver searches for the parameters until it reaches T.'),
+    'trajectories': ('Runs until a time T', 'The solver searches for the parameters until it reaches T.'),
     'blowup': ('Lower bounds on the blow-up time', 'The target time is beyond the blow-up, so that the runs stop when the precision wmax is not enough anymore. '
                'Distance is the distance of the time reached to the blow-up time.'),
     'proofs': ('Proofs of lower bounds on the blow-up time', 'Time to check the proofs in [blowup.v](../blowup.v) that the solution exists on [0, T].'),
-    'long': ('Runs with fixed parameters', 'The order N, the precision w and the step sizes 2^-j h_max are fixed.'),
+    'fixed': ('Runs with fixed parameters', 'The order N, the precision w and the step sizes 2^-j h_max are fixed.'),
     'digits': ('Digits of constants', 'Each constant is the solution of an initial value problem at time 1. The time is that for an interval with n decimal digits that contains it.'),
     'methods': ('Comparison of compute, vm_compute and native_compute', 'All with `standard_arithmetic`. `compute` needs neither the virtual machine nor a compiler. '
-                'The proofs show that the solution exists on [0, T]; in the first column the kernel checks them with its basic evaluation, as with `exact_no_check (eq_refl true)`.')}
+                'The proofs show that the solution exists on [0, T]; in the first column the kernel checks them with its basic evaluation, as with `exact_no_check (eq_refl true)`.'),
+    'exact': ('Exact runs over the constructive reals', 'The first component after steps of size 1/64, with precision 2^-k, over the Cauchy reals and the ball reals, '
+              'and with the ball solver. All times are inside Rocq with `vm_compute`; >60 means that the run was stopped after 60 seconds.')}
 
 
 def environment():

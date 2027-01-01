@@ -88,7 +88,7 @@ Qed.
 
 (* there is a solution on [0, 1.5]; proved by running the solver *)
 Theorem no_blowup_until_1_5 : { s & is_solution riccati 1.5 s }.
-Proof. exists_by_run max_order max_steps max_bits. Qed.
+Proof. apply (run_solution riccati 1.5 max_order max_steps max_bits). native_compute. reflexivity. Qed.
 
 Print Assumptions no_blowup_until_1_5.
 

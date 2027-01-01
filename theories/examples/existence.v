@@ -2,7 +2,7 @@
    Lower bounds on blow-up times
 
    If a run of the solver reaches T, then the solution exists on [0, T]. See
-   examples/blowup.v for concrete T.
+   benchmarks/blowup.v for concrete T.
 
    Main results:
      ric_exists : a solution of y' = 1 + y^2, y(0) = 0 exists on [0, T] if the run
@@ -10,8 +10,7 @@
      blow_exists : the same for y' = t^2 + y^2, y(0) = 0, as the system x0' = 1, x1' =
          x0^2 + x1^2
      is_solution D T y == y solves the problem D on [0, T]
-     run_solution : there is a solution on [0, T] if the run reaches T; the tactic
-         exists_by_run Nmax k wmax proves this for a given problem and T
+     run_solution : there is a solution on [0, T] if the run reaches T
 *)
 From Stdlib Require Import ZArith QArith List Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
@@ -100,6 +99,3 @@ Proof.
   exists y. refine (ivp_solution_change _ _ _ _ _ _ _ _ _ _ _ X); try reflexivity. apply archimedean.Qle, HT.
 Qed.
 End Run.
-
-(* a run with orders at most Nmax, at most k steps and precision at most wmax, computed when Qed checks the proof *)
-Tactic Notation "exists_by_run" constr(Nmax) constr(k) constr(wmax) := apply (run_solution _ _ Nmax k wmax); native_cast_no_check (eq_refl true).
