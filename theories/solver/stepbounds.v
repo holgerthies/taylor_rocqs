@@ -40,12 +40,12 @@ Qed.
 Section TaylorDiameter.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Context {Ev : Type} `{NA : NormedAlgebra (CR := CR) Ev}.
-Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := Ev) (Bt := Bt)}
-  `{BB : !BoundedRounding (CR := CR) (E := Ev) (Bt := Bt)}.
-Local Notation bounded := (bounded (CR := CR) (E := Ev) (Bt := Bt)).
+Context {E : Type} `{NA : NormedAlgebra (CR := CR) E}.
+Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt := Bt)}
+  `{BB : !BoundedRounding (CR := CR) (E := E) (Bt := Bt)}.
+Local Notation bounded := (bounded (CR := CR) (E := E) (Bt := Bt)).
 Local Notation real_bounded := (rounding.bounded (CR := CR) (E := CRcarrier CR) (Bt := ball)).
-Local Notation loss := (bt_loss (CR := CR) (E := Ev) (Bt := Bt)).
+Local Notation loss := (bt_loss (CR := CR) (E := E) (Bt := Bt)).
 Local Notation diam := (bt_diam (Bt := Bt)).
 #[local] Existing Instance bt_setoid.
 Variable K : Q.
@@ -65,7 +65,7 @@ Variables (xs : list maj) (cs : list Bt) (M rho : Q) (s : Z).
 Hypotheses (rho0 : 0 <= rho) (rho1 : rho <= 1) (s0 : (0 <= s)%Z) (sw : (s <= w)%Z).
 Hypothesis Hc : Forall2 (bounded w rho) cs (Maj M 1 0 :: xs).
 
-Let h := Qmake 1 (Z.to_pos (Z.shiftl 1 s)).
+Let h := step_length s.
 (* the bounds for the Taylor polynomial at h <= 1; the coefficient of order 0 is y_i *)
 Definition taylor_maj h' := maj_add K (Maj M 1 0) (maj_mul K (Maj h' 0 0) (eval_poly xs (Maj 1 0 0))).
 Definition taylor_unit := taylor_maj 1.
@@ -74,14 +74,14 @@ Definition taylor_round v := mu taylor_unit + K * (1 + 3 * v + mc taylor_unit + 
 
 Lemma bounded_h h' : h <= h' -> real_bounded w rho (B (Z.shiftl 1 (w - s)) 0) (Maj h' 0 0).
 Proof.
-  intros Hh. assert (h0 : 0 <= h) by (unfold h, QArith_base.Qle; simpl; lia). unfold rounding.bounded. rewrite real_bounded_by. unfold sup. cbn [m e mc mr mu]. rewrite !Z.shiftl_1_l.
+  intros Hh. assert (h0 : 0 <= h) by (apply step_length_nonneg). unfold rounding.bounded. rewrite real_bounded_by. unfold sup. cbn [m e mc mr mu]. rewrite !Z.shiftl_1_l.
   assert (0 < 2 ^ s)%Z by (apply Z.pow_pos_nonneg; lia). assert (0 < 2 ^ w)%Z by (apply Z.pow_pos_nonneg; lia).
-  assert (E : (2 ^ w = 2 ^ (w - s) * 2 ^ s)%Z) by (rewrite <- Z.pow_add_r by lia; f_equal; lia).
+  assert (Heq : (2 ^ w = 2 ^ (w - s) * 2 ^ s)%Z) by (rewrite <- Z.pow_add_r by lia; f_equal; lia).
   assert (Z0 : Qeq (0 # Z.to_pos (2 ^ w)) 0) by reflexivity.
   split; [repeat split; try lra; try discriminate|]. split; [discriminate|]. change (2 * 0)%Z with 0%Z. split; [|lra].
   rewrite Z.abs_eq, Z.add_0_r by (try (rewrite Z.add_0_r); apply Z.pow_nonneg; lia).
   assert (Eh : Qeq (2 ^ (w - s) # Z.to_pos (2 ^ w)) (1 # Z.to_pos (2 ^ s))) by (unfold Qeq; cbn [Qnum Qden]; rewrite !Z2Pos.id by lia; lia).
-  rewrite Eh. fold h. rewrite <- (Z.shiftl_1_l s). fold h. lra.
+  rewrite Eh, <- (Z.shiftl_1_l s). change (1 # Z.to_pos (Z.shiftl 1 s)) with h. lra.
 Qed.
 
 Definition taylor_ball := eval_poly_act (bt_act w) cs (B (Z.shiftl 1 (w - s)) 0).
@@ -91,8 +91,8 @@ Lemma taylor_diam v V' : (0 <= v)%Z -> inject_Z v * ulp w <= V' ->
   (1 + mr taylor_unit * h) * rho + 2 * (inject_Z v * ulp w) + taylor_round V' * ulp w.
 Proof.
   intros v0 v2. assert (K0 : 0 <= K) by lra. pose proof (real_loss (CR := CR) K K8) as KR.
-  assert (h0 : 0 <= h) by (unfold h, QArith_base.Qle; simpl; lia).
-  assert (h1 : h <= 1) by (unfold h, QArith_base.Qle; cbn [Qnum Qden]; lia).
+  assert (h0 : 0 <= h) by (apply step_length_nonneg).
+  assert (h1 : h <= 1) by (apply step_length_le1).
   set (X := taylor_maj h). set (V := taylor_unit).
   assert (BX : bounded w rho taylor_ball X /\ mr X <= 1 + mr V * h /\ mc X <= mc V /\ mr X <= mr V /\ mu X <= mu V).
   { unfold taylor_ball, X, V, taylor_unit, taylor_maj. inversion Hc as [|c0 ? cs' ? H0 HC E1 E2]; subst. cbn [eval_poly_act].
@@ -195,14 +195,14 @@ Qed.
 Section Coefficients.
 Context `{CR : ConstructiveReals}.
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
-Context {Ev : Type} `{NA : NormedAlgebra (CR := CR) Ev}.
-Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := Ev) (Bt := Bt)}
-  `{BB : !BoundedRounding (CR := CR) (E := Ev) (Bt := Bt)}.
+Context {E : Type} `{NA : NormedAlgebra (CR := CR) E}.
+Context {Bt : Type} `{BO : BallOps Bt} `{BS : !BallSound (CR := CR) (E := E) (Bt := Bt)}
+  `{BB : !BoundedRounding (CR := CR) (E := E) (Bt := Bt)}.
 Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} `{CB : !CoeffBall C Bt} `{CN : !CoeffNorm C}
-  `{CNS : !CoeffNormSound (CR := CR) (E := Ev) (Bt := Bt) (C := C)}.
-Local Notation bounded := (bounded (CR := CR) (E := Ev) (Bt := Bt)).
+  `{CNS : !CoeffNormSound (CR := CR) (E := E) (Bt := Bt) (C := C)}.
+Local Notation bounded := (bounded (CR := CR) (E := E) (Bt := Bt)).
 Local Notation real_bounded := (rounding.bounded (CR := CR) (E := CRcarrier CR) (Bt := ball)).
-Local Notation loss := (bt_loss (CR := CR) (E := Ev) (Bt := Bt)).
+Local Notation loss := (bt_loss (CR := CR) (E := E) (Bt := Bt)).
 Local Notation diam := (bt_diam (Bt := Bt)).
 #[local] Existing Instance bt_setoid.
 Context {d : nat} (rhs : @tuple (S d) (PolyExpr C)).
@@ -213,7 +213,7 @@ Hypotheses (K8 : 8 <= K) (HK : Qabs loss <= K).
 #[local] Instance maj_ops4 : @RawFieldOps maj _ _ _ := maj_rawFieldOps K.
 
 (* b encloses a coefficient of norm at most a, and its diameter is at most a constant times 2^-w *)
-Definition const_rel w (a : Q) (b : Bt) := 0 <= a /\ rounded (CR := CR) (E := Ev) K w b a 0.
+Definition const_rel w (a : Q) (b : Bt) := 0 <= a /\ rounded (CR := CR) (E := E) K w b a 0.
 
 Definition fabs : @tuple (S d) (@mpoly Q (S d)) := tuple_map (mpoly_map c_norm) (vecp (fun c : C => c) (S d) rhs).
 
@@ -227,7 +227,7 @@ Proof.
 Qed.
 
 Lemma rounded_const_weaken w k (b : Bt) c c' : 0 <= K -> k <= K -> 0 <= c <= c' ->
-  rounded (CR := CR) (E := Ev) k w b c 0 -> rounded (CR := CR) (E := Ev) K w b c' 0.
+  rounded (CR := CR) (E := E) k w b c 0 -> rounded (CR := CR) (E := E) K w b c' 0.
 Proof.
   intros K0 Hk [c0 Hc] Hb. pose proof (ulp_bounds w) as [u0 _].
   assert (k * (1 + c + 0) <= K * (1 + c' + 0)).
@@ -247,7 +247,7 @@ Qed.
 
 Lemma const_rel_proper w a a' b : Qeq a a' -> const_rel w a b -> const_rel w a' b.
 Proof.
-  intros E [A0 Hb]. split; [lra|]. apply (rounded_const_weaken w K b a a'); auto; [apply (loss_le K HK)|apply Qle_refl|lra].
+  intros Heq [A0 Hb]. split; [lra|]. apply (rounded_const_weaken w K b a a'); auto; [apply (loss_le K HK)|apply Qle_refl|lra].
 Qed.
 
 Lemma rhs_bounded w (w0 : (0 <= w)%Z) : trel (mrel (const_rel w) (S d)) fabs (ball_rhs w d rhs).
@@ -270,8 +270,9 @@ Proof.
   unfold coeff_bounds, taylor_table, column. destruct N; cbn [coeffs_from map tl]; rewrite Hc; reflexivity.
 Qed.
 
-Lemma coeffs_bounded w (w0 : (0 <= w)%Z) N M r (y : @tuple (S d) Bt) i : 0 <= r <= 1 -> 
-  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := Ev) w (tuple_nth i y (bt_zero w)) M r) ->
+Lemma coeffs_bounded w (w0 : (0 <= w)%Z) N M r (y : @tuple (S d) Bt) i :
+  0 <= r <= 1 ->
+  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := E) w (tuple_nth i y (bt_zero w)) M r) ->
   Forall2 (bounded w r) (column (X_rawRing := bt_rawRing w) i (ball_coeffs w d rhs N y)) (column i (coeff_bounds N M)).
 Proof.
   intros r01 Hy. pose proof (loss_le K HK) as [_ K0].
@@ -310,7 +311,7 @@ Hypothesis w0 : (0 <= w)%Z.
 #[local] Instance rb_bt_ring : @RawRing Bt _ := bt_rawRing w.
 
 Lemma weight_le (y : @tuple (S d) Bt) M rho : 0 <= rho <= 1 ->
-  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := Ev) w (tuple_nth i y (bt_zero w)) M rho) ->
+  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := E) w (tuple_nth i y (bt_zero w)) M rho) ->
   (weight_exp w y <= kmax M)%nat.
 Proof.
   intros r01 Hy. assert (M0 : 0 <= M) by exact (proj1 (Hy 0%nat ltac:(lia))). unfold weight_exp, kmax.
@@ -354,12 +355,12 @@ Proof.
   replace (Z.abs (Z.shiftl 1 (w + Z.of_nat k))) with (Z.shiftl 1 w * 2 ^ Z.of_nat k)%Z
     by (rewrite !Z.shiftl_1_l, Z.pow_add_r by lia; lia).
   rewrite inject_Z_mult.
-  assert (E : Qeq (inject_Z (Z.shiftl 1 w) * inject_Z (2 ^ Z.of_nat k) * ulp w) (inject_Z (2 ^ Z.of_nat k) * (ulp w * inject_Z (Z.shiftl 1 w)))) by ring.
-  rewrite E, ulp_p by auto. lra.
+  assert (Heq : Qeq (inject_Z (Z.shiftl 1 w) * inject_Z (2 ^ Z.of_nat k) * ulp w) (inject_Z (2 ^ Z.of_nat k) * (ulp w * inject_Z (Z.shiftl 1 w)))) by ring.
+  rewrite Heq, ulp_p by auto. lra.
 Qed.
 
 Lemma radius_bounded (y : @tuple (S d) Bt) M rho : 0 <= rho <= 1 ->
-  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := Ev) w (tuple_nth i y (bt_zero w)) M rho) ->
+  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := E) w (tuple_nth i y (bt_zero w)) M rho) ->
   0 <= radius w (weight_exp w y) (ball_rhs w d rhs) y <= radius_max M.
 Proof.
   intros r01 Hy. assert (K0 : 0 <= K) by lra. pose proof (real_loss (CR := CR) K K8) as KR.
@@ -394,25 +395,26 @@ Proof.
   assert (Qeq (4 * sp * tw) (4 * (sp * tw))) by ring. split; nra.
 Qed.
 
-Local Notation len s := (1 # Z.to_pos (Z.shiftl 1 s)).
 Local Notation trunc y N s := (trunc_error N (weight_exp w y) (radius w (weight_exp w y) (ball_rhs w d rhs) y) s).
 
 (* A step of size h from balls with points of norm at most M and diameters at most r <= 1
    gives balls with diameters at most (1 + A h) r + 2 trunc + C 2^-w. *)
-Lemma step_bound N (y y' : @tuple (S d) Bt) M r s : 0 <= r <= 1 ->
-  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := Ev) w (tuple_nth i y (bt_zero w)) M r) ->
+Lemma step_bound N (y y' : @tuple (S d) Bt) M r s :
+  0 <= r <= 1 ->
+  (forall i, (i < S d)%nat -> bounded_by (CR := CR) (E := E) w (tuple_nth i y (bt_zero w)) M r) ->
   step w (ball_rhs w d rhs) (ball_coeffs w d rhs) N s y = Some y' ->
-  forall i, (i < S d)%nat -> diam w (tuple_nth i y' (bt_zero w)) <=
-    (1 + growth_const N M * len s) * r + 2 * trunc y N s + rounding_const N M * ulp w.
+  forall i, (i < S d)%nat ->
+    diam w (tuple_nth i y' (bt_zero w)) <=
+    (1 + growth_const N M * step_length s) * r + 2 * trunc y N s + rounding_const N M * ulp w.
 Proof.
   intros [r0 r1] By Es. rename r into rho.
   assert (M0 : 0 <= M) by exact (proj1 (By 0%nat ltac:(lia))).
   pose proof (radius_bounded y M rho (conj r0 r1) By) as [R0 _].
-  unfold trunc_error. set (h := 1 # Z.to_pos (Z.shiftl 1 s)) in *.
-  change (Qmake 1 (Z.to_pos (Z.shiftl 1 s))) with h.
+  unfold trunc_error. set (h := step_length s) in *.
+  change (step_length s) with h.
   set (q := radius w (weight_exp w y) (ball_rhs w d rhs) y * h) in *.
   set (k := weight_exp w y) in *.
-  assert (h0 : 0 <= h) by (unfold h, QArith_base.Qle; simpl; lia).
+  assert (h0 : 0 <= h) by (apply step_length_nonneg).
   assert (q0 : 0 <= q) by (unfold q; apply Qmult_le_0_compat; auto).
   unfold step, step_at in Es. rewrite trunc_ulps_eq in Es. unfold trunc_error in Es. cbv zeta in Es. fold k h q in Es.
   destruct (Qle_bool q (1 # 4) && Z.leb 0 s && Z.leb s w)%bool eqn:Cq; [|discriminate].
@@ -426,7 +428,7 @@ Proof.
   change (Qceiling (tq * inject_Z (Z.shiftl 1 w))) with (ulps w tq) in U, U'.
   set (t' := ulps w tq) in *. set (P := inject_Z (Z.shiftl 1 w)) in *.
   assert (t'0 : (0 <= t')%Z) by (rewrite Zle_Qle; apply (Qle_trans _ (tq * P)); [apply Qmult_le_0_compat; lra|exact U']).
-  assert (h1 : h <= 1) by (unfold h, QArith_base.Qle; cbn [Qnum Qden]; lia).
+  assert (h1 : h <= 1) by (apply step_length_le1).
   assert (Tq : tq <= 2 * qpow 2 (kmax M)).
   { pose proof (qpow_le1 q (S N) q0 ltac:(lra)) as Q1'. pose proof (qpow_nonneg q (S N) q0).
     assert (Gk : 0 <= qpow 2 k <= qpow 2 (kmax M)).
@@ -481,10 +483,10 @@ Proof.
   apply (proj2 (Z.log2_up_le_pow2 (Z.max 1 (Qceiling X)) _ ltac:(lia))). lia.
 Qed.
 
-Lemma h_e2 s : (0 <= s)%Z -> Qeq ((1 # Z.to_pos (Z.shiftl 1 s)) * e2 s) 1.
+Lemma h_e2 s : (0 <= s)%Z -> Qeq (step_length s * e2 s) 1.
 Proof. intros S0. apply Qmake_mul_p. rewrite Z.shiftl_1_l. apply Z.pow_pos_nonneg; lia. Qed.
 
-Lemma inv_le X t : (0 <= t)%Z -> X * e2 t <= 1 -> X <= 1 # Z.to_pos (Z.shiftl 1 t).
+Lemma inv_le X t : (0 <= t)%Z -> X * e2 t <= 1 -> X <= step_length t.
 Proof.
   intros T0 H. apply (Qmult_le_r _ _ (e2 t) (e2_pos t T0)). rewrite h_e2 by exact T0. exact H.
 Qed.
@@ -499,7 +501,7 @@ Proof.
     rewrite Z.shiftl_1_l, (Z.shiftl_1_l (w + _)), Z.pow_add_r, Z.shiftl_1_l by lia.
     pose proof (Z.pow_pos_nonneg 2 w ltac:(lia) w0). unfold QArith_base.Qle. cbn [Qnum Qden inject_Z].
     rewrite Z2Pos.id by lia. nia. }
-  assert (E : Qeq (inject_Z (Z.shiftl 1 (Z.of_nat k)) * Qmake 1 (two_pow k)) 1).
+  assert (Heq : Qeq (inject_Z (Z.shiftl 1 (Z.of_nat k)) * Qmake 1 (two_pow k)) 1).
   { rewrite Z.shiftl_1_l. unfold Qeq. cbn [Qnum Qden QArith_base.Qmult inject_Z]. rewrite Pos.mul_1_l, two_pow_Z. lia. }
   assert (T0 : 0 <= Qmake 1 (two_pow k)) by discriminate.
   pose proof (Qmult_le_compat_r _ _ _ H T0) as H1. lra.
@@ -522,7 +524,7 @@ Proof.
   set (l := Z.log2_up (Qceiling (4 * r))) in *.
   set (u := (j + 2)%Z) in *. assert (s0 : (0 <= s)%Z) by lia. assert (u0 : (0 <= u)%Z) by lia.
   split; [exact s0|]. split; [assert (u <= s)%Z by lia; nia|].
-  unfold trunc_error. set (h := Qmake 1 (Z.to_pos (Z.shiftl 1 s))). pose proof (h_e2 s s0) as hs. fold h in hs.
+  unfold trunc_error. set (h := step_length s). pose proof (h_e2 s s0) as hs. fold h in hs.
   assert (h0 : 0 < h) by reflexivity. set (q := r * h). assert (q0 : 0 <= q) by (unfold q; nra).
   assert (Qu : q * e2 u <= 1).
   { assert (Eu : Qeq (e2 l * e2 u) (4 * e2 s)).
@@ -536,7 +538,7 @@ Proof.
     apply (Qle_trans _ _ _ (Qmult_le_l' _ _ _ (qpow_nonneg q N q0) (e2_mono g _ (conj g0 Gu))) X). }
   assert (k0 : 0 <= qpow 2 k) by (apply qpow_nonneg; discriminate).
   change (qpow q (S N)) with (q * qpow q N). rewrite shiftl_add by lia.
-  assert (E : Qeq (qpow 2 k * (2 * (q * qpow q N)) * (e2 s * e2 g)) (2 * (qpow 2 k * r) * (qpow q N * e2 g))).
+  assert (Heq : Qeq (qpow 2 k * (2 * (q * qpow q N)) * (e2 s * e2 g)) (2 * (qpow 2 k * r) * (qpow q N * e2 g))).
   { unfold q at 1. transitivity (2 * (qpow 2 k * r) * (qpow q N * e2 g) * (h * e2 s)); [ring|rewrite hs; ring]. }
-  rewrite E. assert (0 <= 2 * (qpow 2 k * r)) by nra. nra.
+  rewrite Heq. assert (0 <= 2 * (qpow 2 k * r)) by nra. nra.
 Qed.

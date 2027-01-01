@@ -10,10 +10,12 @@
      ygerm i, F_germ i == the solution component y_i and the right-hand side F_i as
          germs
      solution_component i t == the solution y_i(t), constant for |t| > tmax
+     germs_at F c rho M == F is given by germs around c with radius rho and bound M
+     analytic_at F c == F is given by germs around c
 
    Main results:
-     ode_local_solution : the solution satisfies y_i'(t) = F_i(y(t)) for |t| <= tmax,
-         for time in a normed algebra acting on E
+     ode_local_solution : the series y_i solve y' = F(y), y(0) = 0 for |t| <= 2 rho / (27 M)
+     ode_local_solution_exists : there is a solution with y(0) = y0 for real |t| <= 2 rho / (27 M)
      ode_local_solution_unique : every solution through y0 at time s agrees with the local
          solution y0 + u(t - s) on its whole domain |t - s| <= tmax
      ode_unique_steps : solutions that agree at t_0 agree on [t_0, t_n], if each step is within
@@ -115,6 +117,18 @@ Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 Lemma time_half_radius j (Hj : (j < d)%nat) (t : Time) : `|t| <= inject_Q tmax -> in_half_radius (ygerm j Hj) (time_point t).
 Proof. intros Ht. apply in_half_radius_time. exact Ht. Qed.
 
+Lemma germ_eval_time_zero (g : germ (J := nat) (E := E)) Hx :
+  germ_coeffs g 0%nat == 0 ->
+  germ_eval g (time_point (0 : Time)) Hx == 0%V.
+Proof.
+  intros G0. symmetry. apply (germ_eval_unique _ _ _ _ 0). intros N.
+  rewrite germ_partial_tterm, (vsum_ext _ (fun _ => 0%V)), vsum_vzero, vsub_diag, norm_vzero.
+  - rewrite Q0. setoid_replace (npow inv2 N * 0) with (0 : R) by ring. apply le_refl.
+  - intros [|n] _; unfold tterm; cbn [act_pow].
+    + rewrite G0, alg_zero. apply vscale_vzero.
+    + rewrite act_zero. apply vscale_vzero.
+Qed.
+
 Variable Y : Time -> E^d.
 Hypothesis HY : forall t, `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
   tuple_nth j (Y t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
@@ -129,7 +143,7 @@ Proof.
   apply (le_trans _ _ _ (Y_bound j Hj t Ht)). apply archimedean.Qle, bound_y_half, Hg.
 Qed.
 
-Theorem ode_local_solution i (Hi : (i < d)%nat) (G : Time -> E) :
+Lemma ode_local_solution_component i (Hi : (i < d)%nat) (G : Time -> E) :
   (forall t Hx, `|t| <= inject_Q tmax -> G t == germ_eval (F_germ i Hi) (Y t) Hx) ->
   is_derivative_on (fun t => `|t| <= inject_Q tmax) (fun t => tuple_nth i (Y t) 0%V) G.
 Proof.
@@ -142,6 +156,16 @@ Proof.
     + intros j Hj. exists (ygerm j Hj), (time_half_radius j Hj t Ht). split; [reflexivity|symmetry; apply HY, Ht].
     + apply bound_y_half, Qle_refl.
     + intros n. exact (taylor_map_comp F (F\_i) n).
+Qed.
+
+Lemma Y_zero : Y 0 == 0%V.
+Proof.
+  assert (T0 : norm (0 : Time) <= inject_Q tmax).
+  { rewrite alg_zero, norm_vzero. apply inject_Q_nonneg, tmax_nonneg. }
+  apply (tuple_nth_ext' _ _ vzero vzero). intros j Hj.
+  rewrite vzero_nth by exact Hj.
+  rewrite (HY 0 T0 j Hj (time_half_radius j Hj 0 T0)).
+  apply germ_eval_time_zero. exact (y_zero j Hj).
 Qed.
 End Ball.
 
@@ -180,6 +204,41 @@ Qed.
 
 End Correctness.
 
+(** * The local solution *)
+Section LocalSolution.
+Context `{CR : ConstructiveReals}.
+#[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+Context {K : Type} `{K_alg : NormedAlgebra (CR := CR) K} `{K_act : !NormedModule (CR := CR) K E} `{!AlgebraModule K E}.
+
+Lemma tmax_eq (rho M : Q) : (0 < M)%Q -> (2 * rho / (27 * M) == tmax rho M)%Q.
+Proof. intros HM. unfold tmax, rad_t. field. lra. Qed.
+
+Theorem ode_local_solution {d} (F : (H[multi_index d, E])^d) (rho M : Q)
+  (Hrho : (0 < rho)%Q)
+  (HM : (0 < M)%Q)
+  (HF : forall i, (i < d)%nat -> l1_bounded (F\_i) rho M)
+  (f : E^d -> E^d) (y : K -> E^d) :
+  (forall i (Hi : (i < d)%nat) x Hx,
+     (f x)\_i == germ_eval (F_germ F rho M Hrho HF i Hi) x Hx) ->
+  (forall i (Hi : (i < d)%nat) t Hx, `|t| <= inject_Q (2 * rho / (27 * M)) ->
+     (y t)\_i == germ_eval (ygerm F rho M Hrho HM HF i Hi) (time_point t) Hx) ->
+  ivp_solution_on (fun t => `|t| <= inject_Q (2 * rho / (27 * M))) f 0 0%V y.
+Proof.
+  intros Hf Hy.
+  assert (Hy' : forall t, `|t| <= inject_Q (tmax rho M) -> forall i (Hi : (i < d)%nat) Hx,
+    tuple_nth i (y t) 0%V == germ_eval (ygerm F rho M Hrho HM HF i Hi) (time_point t) Hx).
+  { intros t Ht i Hi Hx. rewrite <- (tmax_eq rho M HM) in Ht.
+    rewrite (tuple_nth_default (y t) i 0%V 0 Hi). apply Hy, Ht. }
+  split; [exact (Y_zero F rho M Hrho HM HF y Hy')|].
+  apply (is_derivative_on_mono (fun t => `|t| <= inject_Q (tmax rho M))).
+  { intros t Ht. rewrite <- (tmax_eq rho M HM). exact Ht. }
+  apply (snd (is_derivative_on_components _ _ _)). intros i Hi.
+  apply (ode_local_solution_component F rho M Hrho HM HF y Hy' i Hi).
+  intros t Hx _. rewrite (tuple_nth_default (f _) i 0%V 0 Hi). apply Hf.
+Qed.
+End LocalSolution.
+
 (** * Uniqueness *)
 (* finitely many properties that hold for small r and large M hold for a common r and M *)
 Lemma common_bounds (P : nat -> Q -> Q -> Type) d :
@@ -196,6 +255,22 @@ Proof.
       * apply (Mono d r1 _ M1 _ m0); [apply Q.le_min_r|apply Q.le_max_r|exact B1].
       * apply (Mono i r _ M _ m0); [apply Q.le_min_l|apply Q.le_max_l|apply B; lia].
 Qed.
+
+Section AnalyticAt.
+Context `{CR : ConstructiveReals}.
+Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
+
+Definition germs_at {d} (F : E^d -> E^d) (c : E^d) (rho M : Q) : Type :=
+  forall i, (i < d)%nat ->
+    { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
+      forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - c)%V Hx }.
+
+Definition analytic_at {d} (F : E^d -> E^d) (c : E^d) : Type :=
+  forall i, (i < d)%nat ->
+    { g : germ (J := multi_index d) (E := E) |
+      forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - c)%V Hx }.
+
+End AnalyticAt.
 
 Section Uniqueness.
 Context `{CR : ConstructiveReals}.
@@ -236,8 +311,7 @@ Qed.
 
 (* germs with a common radius and bound as a tuple of series *)
 Lemma germs_tuple {d} (F : E^d -> E^d) (y0 : E^d) (rho M : Q) (Hr : (0 < rho)%Q) :
-  (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }) ->
+  germs_at F y0 rho M ->
   { f : (H[multi_index d, E])^d & { Hf : forall i, (i < d)%nat -> l1_bounded (f\_i) rho M |
      forall i (Hi : (i < d)%nat) (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) (F_germ f rho M Hr Hf i Hi) (x - y0)%V Hx } }.
 Proof.
@@ -255,10 +329,8 @@ Qed.
 
 (* germs of the components of F around y0 can be given the same radius and bound *)
 Lemma common_germs {d} (F : E^d -> E^d) (y0 : E^d) :
-  (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) |
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }) ->
-  { rho : Q & { M : Q & ((0 < rho)%Q * (0 < M)%Q * (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }))%type } }.
+  analytic_at F y0 ->
+  { rho : Q & { M : Q & ((0 < rho)%Q * (0 < M)%Q * germs_at F y0 rho M)%type } }.
 Proof.
   intros HF. apply (common_bounds (fun j rho M => { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
     forall (x : E^d) Hx, (F x)\_j == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y0)%V Hx }) d).
@@ -273,16 +345,6 @@ Proof.
   { intros j Hj. destruct (HF j Hj) as [g Eg]. exists (germ_radius g), (germ_bound g). split; [apply germ_radius_pos|]. exists g. auto. }
 Qed.
 
-Lemma germ_eval_time_zero (g : germ (J := nat) (E := E)) Hx : germ_coeffs g 0%nat == 0 -> germ_eval g (time_point (0 : R)) Hx == 0%V.
-Proof.
-  intros G0. symmetry. apply (germ_eval_unique _ _ _ _ 0). intros N.
-  rewrite germ_partial_tterm, (vsum_ext _ (fun _ => 0%V)), vsum_vzero, vsub_diag, norm_vzero.
-  - rewrite Q0. setoid_replace (npow inv2 N * 0) with (0 : R) by ring. apply le_refl.
-  - intros [|n] _; unfold tterm; cbn [act_pow].
-    + rewrite G0, alg_zero. apply vscale_vzero.
-    + rewrite act_zero. apply vscale_vzero.
-Qed.
-
 Lemma solution_tuple_bound {d} (f : (H[multi_index d, E])^d) (rho M : Q) (Hrho : (0 < rho)%Q) (HM : (0 < M)%Q)
   (Hf : forall i, (i < d)%nat -> l1_bounded (f\_i) rho M) (v : R) : `|v| <= inject_Q (tmax rho M) ->
   `|solution_tuple f rho M Hrho HM Hf v| <= inject_Q (bound_y rho M).
@@ -291,30 +353,66 @@ Proof.
   exact (Y_bound f rho M Hrho HM Hf _ (solution_tuple_germ f rho M Hrho HM Hf) j Hj v Hv).
 Qed.
 
+Lemma solution_tuple_correct {d} (f : (H[multi_index d, E])^d) (rho M : Q) (Hrho : (0 < rho)%Q) (HM : (0 < M)%Q)
+  (Hf : forall i, (i < d)%nat -> l1_bounded (f\_i) rho M) (F : E^d -> E^d) (y0 : E^d) :
+  (forall i (Hi : (i < d)%nat) (x : E^d) Hx,
+     (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) (F_germ f rho M Hrho Hf i Hi) (x - y0)%V Hx) ->
+  ivp_solution_on (NormedModule0 := scalar_module) (fun t => `|t| <= inject_Q (tmax rho M)) F 0 y0
+    (fun t => (y0 + solution_tuple f rho M Hrho HM Hf t)%V).
+Proof.
+  intros HF. set (u := solution_tuple f rho M Hrho HM Hf).
+  pose proof (solution_tuple_germ f rho M Hrho HM Hf) as Hu. fold u in Hu.
+  pose proof (solution_tuple_bound f rho M Hrho HM Hf) as Bu. fold u in Bu.
+  split.
+  - rewrite (Y_zero f rho M Hrho HM Hf u Hu). apply vadd0.
+  - apply is_derivative_on_vadd_const.
+    apply (snd (is_derivative_on_components (NormedModule0 := scalar_module)
+      (fun t => `|t| <= inject_Q (tmax rho M)) u (fun t => F (y0 + u t)%V))). intros i Hi.
+    apply (ode_local_solution_component f rho M Hrho HM Hf u Hu i Hi).
+    intros t Hx Ht. rewrite (tuple_nth_default (F _) i vzero 0 Hi).
+    assert (Ed : (y0 + u t - y0 == u t)%V) by apply vsub_vadd_l.
+    assert (Ht' : in_half_radius (K := E) (F_germ f rho M Hrho Hf i Hi) (y0 + u t - y0)%V).
+    { apply norm_half_radius. rewrite Ed.
+      apply (le_trans _ _ _ (Bu t Ht)), archimedean.Qle.
+      apply (bound_y_half rho M); try assumption. apply Qle_refl. }
+    rewrite (HF i Hi _ Ht'). apply germ_eval_ext; [reflexivity|].
+    intros k Hk. apply (tuple_nth_proper k _ _ Ed). reflexivity.
+Qed.
+
+Theorem ode_local_solution_exists {d} (F : E^d -> E^d) (y0 : E^d) (rho M : Q) :
+  (0 < rho)%Q ->
+  (0 < M)%Q ->
+  germs_at F y0 rho M ->
+  { y : R -> E^d &
+    ivp_solution_on (NormedModule0 := scalar_module) (fun t => `|t| <= inject_Q (2 * rho / (27 * M))) F 0 y0 y }.
+Proof.
+  intros Hrho HM G. destruct (germs_tuple F y0 rho M Hrho G) as [f [Hf HF]].
+  exists (fun t => (y0 + solution_tuple f rho M Hrho HM Hf t)%V).
+  destruct (solution_tuple_correct f rho M Hrho HM Hf F y0 HF) as [Y0 Dy].
+  split; [exact Y0|]. refine (is_derivative_on_mono _ _ _ _ _ Dy).
+  intros t Ht. rewrite <- (tmax_eq rho M HM). exact Ht.
+Qed.
+
 (** The local solution y0 + u(t - s) is the only solution through y0 at time s, on its whole domain *)
 Theorem ode_local_solution_unique {d} (f : (H[multi_index d, E])^d) (rho M : Q) (Hrho : (0 < rho)%Q) (HM : (0 < M)%Q)
   (Hf : forall i, (i < d)%nat -> l1_bounded (f\_i) rho M) (F : E^d -> E^d) (y0 : E^d) a b (y : R -> E^d) s :
   (forall i (Hi : (i < d)%nat) (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) (F_germ f rho M Hrho Hf i Hi) (x - y0)%V Hx) ->
-  ode_solution F a b y -> in_interval a b s -> y s == y0 ->
-  forall t, in_interval a b t -> `|t - s| <= inject_Q (tmax rho M) -> y t == (y0 + solution_tuple f rho M Hrho HM Hf (t - s))%V.
+  ode_solution F a b y ->
+  in_interval a b s ->
+  y s == y0 ->
+  forall t, in_interval a b t ->
+  `|t - s| <= inject_Q (tmax rho M) ->
+  y t == (y0 + solution_tuple f rho M Hrho HM Hf (t - s))%V.
 Proof.
   intros HF Dy Is Ey t It Ht. set (u := solution_tuple f rho M Hrho HM Hf). set (Tm := inject_Q (tmax rho M) : R) in *.
   pose proof (solution_tuple_germ f rho M Hrho HM Hf) as Hu. fold u in Hu.
   pose proof (solution_tuple_bound f rho M Hrho HM Hf) as Bu. fold u Tm in Bu.
   assert (Bh : (bound_y rho M < rho / 2)%Q).
   { rewrite (bound_y_eq rho M HM). apply Qlt_shift_div_l; [reflexivity|]. assert (Eq : (8 * rho / 27 * 2 == rho * Qmake 16 27)%Q) by field. rewrite Eq. lra. }
+  destruct (solution_tuple_correct f rho M Hrho HM Hf F y0 HF) as [U0 Du]. fold u Tm in U0, Du.
   assert (Dz : ode_solution F (s - Tm) (s + Tm) (fun t => (y0 + u (t - s))%V)).
-  { assert (D : ode_solution F (- Tm) Tm (fun t => (y0 + u t)%V)).
-    { apply is_derivative_on_vadd_const. apply (snd (is_derivative_components _ _ _ _)). intros j Hj.
-      refine (is_derivative_on_mono _ _ _ _ _ (ode_local_solution f rho M Hrho HM Hf u Hu j Hj (fun t => tuple_nth j (F (y0 + u t)%V) 0%V) _)).
-      - intros v [T0 T1]. apply abs_between; assumption.
-      - intros v Hx Hv. rewrite (tuple_nth_default (F _) j vzero 0 Hj).
-        assert (Ed : (y0 + u v - y0 == u v)%V) by apply vsub_vadd_l.
-        assert (Hv' : in_half_radius (K := E) (F_germ f rho M Hrho Hf j Hj) (y0 + u v - y0)%V).
-        { apply norm_half_radius. rewrite Ed. apply (le_trans _ _ _ (Bu v Hv)), archimedean.Qle, Qlt_le_weak, Bh. }
-        rewrite (HF j Hj _ Hv'). apply germ_eval_ext; [reflexivity|].
-        intros k Hk. apply (tuple_nth_proper k _ _ Ed). reflexivity. }
-    exact (is_derivative_shift _ _ s _ D). }
+  { apply (is_derivative_shift (fun t => (y0 + u t)%V) (fun t => F (y0 + u t)%V) s).
+    refine (is_derivative_on_mono _ _ _ _ _ Du). intros v [V0 V1]. apply abs_between; assumption. }
   assert (T0 : 0 <= Tm) by apply inject_Q_nonneg, (tmax_nonneg rho M Hrho HM).
   assert (Dom : forall v, `|v - s| <= Tm -> s - Tm <= v /\ v <= s + Tm).
   { intros v Hv. destruct (abs_interval _ _ Hv) as [Hl Hr]. split; apply sub_le.
@@ -343,10 +441,12 @@ Qed.
 Theorem ode_unique_steps {d} (F : E^d -> E^d) (t : nat -> R) n (y z : R -> E^d) :
   (forall k, (k < n)%nat -> t k <= t (S k)) ->
   (forall k, (k < n)%nat -> { rho : Q & { M : Q & ((0 < rho)%Q * (0 < M)%Q * (t (S k) - t k <= inject_Q (tmax rho M)) *
-     (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y (t k))%V Hx }))%type } }) ->
-  ode_solution F (t 0%nat) (t n) y -> ode_solution F (t 0%nat) (t n) z -> y (t 0%nat) == z (t 0%nat) ->
-  forall s, in_interval (t 0%nat) (t n) s -> y s == z s.
+     germs_at F (y (t k)) rho M)%type } }) ->
+  ode_solution F (t 0%nat) (t n) y ->
+  ode_solution F (t 0%nat) (t n) z ->
+  y (t 0%nat) == z (t 0%nat) ->
+  forall s, in_interval (t 0%nat) (t n) s ->
+  y s == z s.
 Proof.
   intros Mono G. induction n as [|n IH]; intros Dy Dz E0 s Is.
   - assert (Es : s == t 0%nat) by (apply le_anti_sym; apply Is). assert (I0 : in_interval (t 0%nat) (t 0%nat) (t 0%nat)) by (split; apply le_refl).
@@ -369,8 +469,12 @@ Qed.
 
 (** A polynomial is a germ at 0 for every radius, so rho can be chosen from a bound on y *)
 Theorem solution_unique d (p : (@mpoly E (S d))^(S d)) a b y z s :
-  ode_solution (poly_field p) a b y -> ode_solution (poly_field p) a b z ->
-  in_interval a b s -> y s == z s -> forall t, in_interval a b t -> y t == z t.
+  ode_solution (poly_field p) a b y ->
+  ode_solution (poly_field p) a b z ->
+  in_interval a b s ->
+  y s == z s ->
+  forall t, in_interval a b t ->
+  y t == z t.
 Proof.
   intros Dy Dz. destruct (differentiable_bounded _ _ _ _ Dy) as [B [B0 HB]].
   set (rho := (2 * (B + 1))%Q). assert (Hr : (0 < rho)%Q) by (unfold rho; lra).
@@ -398,8 +502,7 @@ Context {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}.
 
 Theorem ode_solution_analytic {d} (F : E^d -> E^d) a b (y : R -> E^d) :
   ode_solution F a b y ->
-  (forall s, in_interval a b s -> forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) |
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y s)%V Hx }) ->
+  (forall s, in_interval a b s -> analytic_at F (y s)) ->
   forall i, (i < d)%nat ->
   analytic_on (J := nat) (K := R) (fun t => in_interval a b (t\_0)) (fun t => (y (t\_0))\_i).
 Proof.
@@ -425,11 +528,9 @@ Qed.
 
 (* where y agrees with the local solution at time c, F is also given by germs around y(s) *)
 Lemma germs_along_solution {d} (F : E^d -> E^d) (rho M : Q) a b (y : R -> E^d) c s : (0 < rho)%Q -> (0 < M)%Q ->
-  (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y c)%V Hx }) ->
+  germs_at F (y c) rho M ->
   ode_solution F a b y -> in_interval a b c -> in_interval a b s -> `|s - c| <= inject_Q (tmax rho M) ->
-  forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) |
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y s)%V Hx }.
+  analytic_at F (y s).
 Proof.
   intros Hr HM G Dy Ic Is Hsc i Hi. destruct (germs_tuple F (y c) rho M Hr G) as [f [Hf HF]].
   pose proof (ode_local_solution_unique f rho M Hr HM Hf F _ _ _ y c HF Dy Ic (reflexivity _) s Is Hsc) as Ys.
@@ -454,12 +555,13 @@ Qed.
 
 (** If F is given by germs around each y(t_k) and each step is within the domain of the local solution,
     the solution is analytic on [t_0, t_n] *)
-Theorem ode_steps_analytic {d} (F : E^d -> E^d) (t : nat -> R) n (y : R -> E^d) : (0 < n)%nat ->
+Theorem ode_steps_analytic {d} (F : E^d -> E^d) (t : nat -> R) n (y : R -> E^d) :
+  (0 < n)%nat ->
   (forall k, (k < n)%nat -> t k <= t (S k)) ->
   (forall k, (k < n)%nat -> { rho : Q & { M : Q & ((0 < rho)%Q * (0 < M)%Q * (t (S k) - t k <= inject_Q (tmax rho M)) *
-     (forall i, (i < d)%nat -> { g : germ (J := multi_index d) (E := E) | germ_radius g = rho /\ germ_bound g = M /\
-     forall (x : E^d) Hx, (F x)\_i == germ_eval (H := multi_index_IndexSet d) (K := E) g (x - y (t k))%V Hx }))%type } }) ->
-  ode_solution F (t 0%nat) (t n) y -> forall i, (i < d)%nat ->
+     germs_at F (y (t k)) rho M)%type } }) ->
+  ode_solution F (t 0%nat) (t n) y ->
+  forall i, (i < d)%nat ->
   analytic_on (J := nat) (K := R) (fun s => in_interval (t 0%nat) (t n) (s\_0)) (fun s => (y (s\_0))\_i).
 Proof.
   intros N Mono G Dy. apply (ode_solution_analytic F _ _ y Dy). destruct n as [|n]; [lia|]. clear N.

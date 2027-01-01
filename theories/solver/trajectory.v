@@ -99,7 +99,9 @@ Proof.
   apply le_le_plus_le; [apply le_refl|apply inject_Q_nonneg, Qlt_le_weak, V; lia].
 Qed.
 
-Theorem run_solution n t0 : (0 < n)%nat -> run_valid n ->
+Theorem run_solution n t0 :
+  (0 < n)%nat ->
+  run_valid n ->
   { y : R -> E^(S d) & ode_solution (poly_field p) t0 (run_time t0 n) y * (forall k, (k <= n)%nat -> y (run_time t0 k) == exact_run k) }.
 Proof.
   intros N V. apply (ode_glue_steps (poly_field p) (poly_field_proper p) (run_time t0) exact_run n N);

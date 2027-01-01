@@ -1,6 +1,6 @@
 (** Demo for the IVP solver **)
 From Stdlib Require Import ZArith QArith List.
-Require Import tuple polyivp coefficients complex ballreals real_solver complexball existence plotting fast_arithmetic.
+Require Import tuple polyivp coefficients complex ballreals real_solver complexball ballsolver existence plotting fast_arithmetic.
 Import ListNotations.
 Open Scope Q_scope.
 Open Scope poly_scope.

@@ -222,7 +222,9 @@ Hypothesis Hc : forall n, `|c n| <= K * npow z n.
 
 Definition ps_lip := K * ((1 + 1) * (1 + 1) * (1 + 1) * (z * z)).
 
-Lemma partial_err x y N : `|x| <= rho -> `|y| <= rho ->
+Lemma partial_err x y N :
+  `|x| <= rho ->
+  `|y| <= rho ->
   `|vps_sum c y (S N) - vps_sum c x (S N) - (y - x) · vps_sum (vps_deriv c) x N|
   <= ps_lip * (`|y - x| * `|y - x|).
 Proof.
@@ -250,7 +252,7 @@ Hypothesis HD : forall x, D x -> `|x| <= rho.
 Hypothesis Hs : forall x, D x -> vconverges_to (vps_sum c x) (s x).
 Hypothesis Hs' : forall x, D x -> vconverges_to (vps_sum (vps_deriv c) x) (s' x).
 
-Theorem ps_derivative : is_derivative_on D s s'.
+Lemma ps_derivative : is_derivative_on D s s'.
 Proof.
   pose proof (nat_Q_nonneg (upper ps_lip)) as L0.
   intros eps He. exists (ps_mod eps). split; [apply mod_facts; auto|].
@@ -350,7 +352,7 @@ Proof.
     apply le_iff_le0 in Th1. exact Th1.
 Qed.
 
-Theorem series_geometric_tail (a : nat -> E) v (K th : R) N :
+Lemma series_geometric_tail (a : nat -> E) v (K th : R) N :
   0 <= th -> (1 + 1) * th <= 1 -> (forall n, `|a n| <= K * npow th n) -> vconverges_to (vsum a) v ->
   `|v - vsum a N| <= (1 + 1) * K * npow th N.
 Proof.

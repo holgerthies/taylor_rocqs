@@ -433,36 +433,6 @@ Proof.
   apply (le_plus_compat);apply H.
 Qed.
 
-(* Lemma abs_mult a b: abs (a * b) == abs a * abs b. *)
-(* Proof. *)
-(*   destruct (le_total a 0); destruct (le_total b 0). *)
-(*   rewrite (norm_abs_neg _ H). *)
-(*   rewrite (norm_abs_neg _ H0). *)
-(*   ring_simplify. *)
-(*   rewrite norm_abs; try reflexivity. *)
-(*   setoid_replace (a * b) with (-a * - b) by ring. *)
-(*   apply mul_pos_pos;apply opp_pos;ring_simplify;auto. *)
-(*   rewrite (norm_abs_neg _ H). *)
-(*   rewrite (norm_abs _ H0). *)
-(*   rewrite norm_abs_neg; try ring. *)
-(*   apply opp_pos. *)
-(*   ring_simplify. *)
-(*   apply mul_pos_pos;auto. *)
-(*   apply opp_pos. *)
-(*   ring_simplify;auto. *)
-(*   rewrite (norm_abs_neg _ H0). *)
-(*   rewrite (norm_abs _ H). *)
-(*   rewrite norm_abs_neg; try ring. *)
-(*   apply opp_pos. *)
-(*   setoid_replace (-0) with 0 by ring. *)
-(*   setoid_replace (-(a*b)) with (a * (-b)) by ring. *)
-(*   apply mul_pos_pos;auto. *)
-(*   apply opp_pos. *)
-(*   ring_simplify;auto. *)
-(*   rewrite !norm_abs; auto; try reflexivity. *)
-(*   apply mul_pos_pos;auto. *)
-(* Qed. *)
-
 End RealProperties.
 
 Section Completeness.

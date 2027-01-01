@@ -203,46 +203,7 @@ Proof.
   }
   rewrite !nth_overflow;try ring;try lia;auto.
 Qed.
-(* Lemma nth_ext_A_iff l1 l2 d1 d2 : (l1 == l2) <-> (length l1 = length l2 /\ forall n, n < length l1 -> nth n l1 d1 == nth n l2 d2). *)
-(* Proof. *)
-(*   intros. *)
-(*   split;intros;[split|]. *)
-(*   - apply (@eqlistA_length A SetoidClass.equiv);auto. *)
-(*   - intros. *)
-(*     generalize dependent n. *)
-(*     induction H0. *)
-(*     intros. *)
-(*     simpl in H1;lia. *)
-(*     destruct n. *)
-(*     simpl;auto. *)
-(*     intros. *)
-(*     simpl. *)
-(*     apply IHeqlistA. *)
-(*     simpl in H2;lia. *)
-(*  - destruct H0. *)
-(*    generalize dependent l1. *)
-(*    induction l2;intros. *)
-(*    + simpl in H0. *)
-(*      apply length_zero_iff_nil in H0. *)
-(*      rewrite H0. *)
-(*      reflexivity. *)
-(*    + destruct l1. *)
-(*      simpl in H0. *)
-(*      lia. *)
-(*      apply eqlistA_cons. *)
-(*      specialize (H1 0%nat). *)
-(*      simpl in H1. *)
-(*      apply H1;lia. *)
-(*      apply IHl2. *)
-(*      simpl in H0;lia. *)
-(*      intros. *)
-(*      specialize (H1 (S n)). *)
-(*      simpl in H1. *)
-(*      apply H1. *)
-(*      lia. *)
-(*  Qed. *)
 
-(* (* for compability with old version *) *)
 Lemma nth_ext_A l1 l2 d1 d2 : length l1 = length l2 -> (forall n, n < length l1 -> nth n l1 d1 == nth n l2 d2) -> l1 == l2.
 Proof.
  intros.
@@ -526,8 +487,6 @@ Proof.
  rewrite IHa.
  ring.
 Qed.
-
-(* Definition derive_poly p := (proj1_sig  (poly_deriv_exists p)). *)
 
 Lemma mult_coefficients0 a b : nth 0 (mult_coefficients a b) 0 == nth 0 a 0 * nth 0 b 0.
 Proof.
@@ -862,7 +821,6 @@ Lemma mult_poly_cons a0 (a b : poly) : mult_polyf (a0 :: a) b == sum_polyf (mult
 
 Proof.
   rewrite !(mult_poly_sym _ b).
-  (* rewrite sum_coefficients_proper; try apply (mult_poly_sym _ b). *)
   rewrite <-mult_poly_distr.
   enough (sum_polyf [a0] (0 :: a) == a0 :: a) as ->;try reflexivity.
   apply (nth_ext_A _ _ 0 0).

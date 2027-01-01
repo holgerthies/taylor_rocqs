@@ -344,7 +344,7 @@ Proof.
     repeat apply mul_pos_pos; auto; [apply npow_pos, Hrho|apply norm_nonneg].
 Qed.
 
-Theorem germ_eval_lipschitz (g : germ (J := J) (E := E)) x x' Hx Hx' e : 0 <= e -> coords_le (x - x')%V e ->
+Lemma germ_eval_lipschitz (g : germ (J := J) (E := E)) x x' Hx Hx' e : 0 <= e -> coords_le (x - x')%V e ->
   `|germ_eval g x Hx - germ_eval g x' Hx'| <= inject_Q (germ_bound g / germ_radius g) * e.
 Proof.
   intros E0 He. pose proof (germ_radius_pos g) as Rp.
@@ -430,7 +430,7 @@ Proof.
     rewrite (injectQ_proper _ _ (Qmult_comp _ _ Em _ _ (Qeq_refl (/ 2)))); [apply Hr, Hi|apply Hs, Hi].
 Qed.
 
-Theorem germ_eval_add (f g : G) (x : point) Hf Hg Hfg :
+Lemma germ_eval_add (f g : G) (x : point) Hf Hg Hfg :
   (germ_eval (germ_add f g) x Hfg == germ_eval f x Hf + germ_eval g x Hg)%V.
 Proof.
   symmetry. apply (germ_eval_unique _ _ _ _ (germ_bound f + germ_bound g)). intros N.
@@ -499,7 +499,10 @@ Proof.
     match goal with |- ?u == ?v => change (Qeq u v) end. field. repeat split; unfold Qeq; simpl; lia.
 Qed.
 
-Lemma germ_partial_mul (f g : G) (x : point) : in_half_radius f x -> in_half_radius g x -> forall N,
+Lemma germ_partial_mul (f g : G) (x : point) :
+  in_half_radius f x ->
+  in_half_radius g x ->
+  forall N,
   `|germ_partial f x N * germ_partial g x N - germ_partial (germ_mul f g) x N|
   <= npow inv2 N * inject_Q (germ_bound f * germ_bound g).
 Proof.
@@ -545,7 +548,7 @@ Proof.
       apply mul_le_le_compat_pos; try (apply lsum_nonneg; apply W); apply germ_bounded, of_degrees_nodup.
 Qed.
 
-Theorem germ_eval_mul (f g : G) (x : point) Hf Hg Hfg :
+Lemma germ_eval_mul (f g : G) (x : point) Hf Hg Hfg :
   germ_eval (germ_mul f g) x Hfg == mul (germ_eval f x Hf) (germ_eval g x Hg).
 Proof.
   symmetry. apply (germ_eval_unique _ _ _ _ (germ_bound f * germ_bound g + germ_bound f * germ_bound g + germ_bound f * germ_bound g)). intros N.

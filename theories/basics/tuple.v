@@ -263,13 +263,8 @@ Qed.
 Lemma tuple_nth_default {n A} (x : @tuple n A) i d d' : i < n -> tuple_nth i x d = tuple_nth i x d'.
 Proof. intros Hi. destruct x as [l L]. unfold tuple_nth. simpl. apply nth_indep. lia. Qed.
 
-Lemma tuple_nth_eq {n A} (x y : @tuple n A) d : (forall i, i < n -> tuple_nth i x d = tuple_nth i y d) -> x = y.
-Proof.
-  intros H. destruct x as [l L], y as [l' L']. apply tuple_eq_compat, (nth_ext _ _ d d); [congruence|].
-  intros i Hi. apply (H i). simpl in Hi. lia.
-Qed.
-
 Notation "A ^ d" := (tuple d A).
+Notation "A ^ d" := (tuple d A) : type_scope.
 Notation "t( x ; y ; .. ; z )" := (tuple_cons x (tuple_cons y .. (tuple_cons z nil_tuple) ..)).
 
 Notation "t( x )" := (tuple_cons x nil_tuple).

@@ -42,13 +42,13 @@ Definition make_solver Nmax w j : solver := solver_with Nmax w j (ball_rhs w d i
 Fixpoint iter (S : solver) (n : nat) (y : state S) : option (list Z * state S) :=
   match n with O => Some ([], y) | S n' =>
     match next S y with
-    | Some (s, y') => match iter S n' y' with Some (ss, r) => Some (s :: ss, r) | None => None end
+    | Some (s, y') => match iter S n' y' with Some (steps, r) => Some (s :: steps, r) | None => None end
     | None => None end end.
 
-Lemma iter_run Nmax w j n : forall y ss r, iter (make_solver Nmax w j) n y = Some (ss, r) ->
-  run w (ball_rhs w d ivp.(ivp_rhs)) (ball_coeffs w d ivp.(ivp_rhs)) (const_order Nmax ss) y = Some r.
+Lemma iter_run Nmax w j n : forall y steps r, iter (make_solver Nmax w j) n y = Some (steps, r) ->
+  run w (ball_rhs w d ivp.(ivp_rhs)) (ball_coeffs w d ivp.(ivp_rhs)) (const_order Nmax steps) y = Some r.
 Proof.
-  induction n as [|n IH]; intros y ss r I; cbn [iter] in I; [injection I as <- <-; reflexivity|].
+  induction n as [|n IH]; intros y steps r I; cbn [iter] in I; [injection I as <- <-; reflexivity|].
   destruct next as [[s y']|] eqn:S' in I; [|discriminate]. apply next_step_run, proj2 in S'.
   destruct iter as [[ss' r']|] eqn:I' in I; [|discriminate].
   injection I as <- <-. cbn [const_order map run]. rewrite S'. apply IH, I'.

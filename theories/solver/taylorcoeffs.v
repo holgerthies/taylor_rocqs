@@ -143,7 +143,7 @@ Proof.
   - injection L as L. injection L' as L'. apply IH; [exact L|exact L'|]. intros i Hi u v. exact (H (S i) ltac:(lia) u v).
 Qed.
 
-Theorem taylor_table_rel {C : Type} `{RawRingWithOpp (A := C)} (inj : C -> X) (inj' : C -> Y) {d} (rhs : (PolyExpr C)^d) N y z i :
+Lemma taylor_table_rel {C : Type} `{RawRingWithOpp (A := C)} (inj : C -> X) (inj' : C -> Y) {d} (rhs : (PolyExpr C)^d) N y z i :
   (forall c, R (inj c) (inj' c)) -> trel R y z ->
   Forall2 R (column i (taylor_table sc inj rhs N y)) (column i (taylor_table sc' inj' rhs N z)).
 Proof.

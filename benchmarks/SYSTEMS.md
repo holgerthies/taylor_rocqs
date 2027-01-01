@@ -1,18 +1,12 @@
 # Test systems
 
-The initial value problems of the benchmarks, sorted by the problem as in [RESULTS.md](reference/RESULTS.md).
-They are defined in [testsystems.v](../theories/examples/testsystems.v), where equations that are not
-polynomial are rewritten with additional variables. The numbers in brackets are the [references](#references);
-problems without one are textbook examples. ARCH-COMP and Lin and Stadtherr consider sets of
-initial values or parameters; here a single point of these sets is used, the centre if nothing else is said.
-
 ### Bessel equation
 
 - **E1** [1]: $\ddot y = -\dfrac{\dot y}{t+1} - \left(1 - \dfrac{1}{4(t+1)^2}\right) y$, with $y(0) = 0.6713967071418030$, $\dot y(0) = 0.09540051444747446$
 
 ### Collision with the sun
 
-- **COLLISION**: $\ddot x = -\dfrac{1}{x^2}$, with $x(0) = 1$, $\dot x(0) = 0$; the body reaches $x = 0$ at $\pi/\sqrt8 \approx 1.11072$
+- **COLLISION**: $\ddot x = -\dfrac{1}{x^2}$, with $x(0) = 1$, $\dot x(0) = 0$, blow-up at $\pi/\sqrt8 \approx 1.11072$
 
 ### Complex linear system
 
@@ -20,7 +14,7 @@ initial values or parameters; here a single point of these sets is used, the cen
 
 ### Cooperating populations
 
-- **COOP**: $\dot x = x(y-1)$, $\dot y = y(x-1)$, with $(x,y)(0) = (1,2)$; blow-up at about $1.18139$
+- **COOP**: $\dot x = x(y-1)$, $\dot y = y(x-1)$, with $(x,y)(0) = (1,2)$, blow-up at about $1.18139$
 
 ### Cubic decay
 
@@ -57,11 +51,11 @@ $\dot y_1 = -2y_1 + y_2$, $\dot y_i = y_{i-1} - 2y_i + y_{i+1}$ for $1 < i < n$,
 
 ### Heat equation with source
 
-- **HEATBLOW**: $u_t = u_{xx} + u^2$ with 9 points in space, that is, $\dot u_i = u_{i-1} - 2u_i + u_{i+1} + u_i^2$ for $1 \le i \le 9$ with $u_0 = u_{10} = 0$, and $u_i(0) = \tfrac{i(10-i)}{25}$; blow-up at about $1.07739$
+- **HEATBLOW**: $u_t = u_{xx} + u^2$ with 9 points in space, that is, $\dot u_i = u_{i-1} - 2u_i + u_{i+1} + u_i^2$ for $1 \le i \le 9$ with $u_0 = u_{10} = 0$, and $u_i(0) = \tfrac{i(10-i)}{25}$, blow-up at about $1.07739$
 
 ### Interacting waves, three
 
-- **WAVES**: $\dot x = yz$, $\dot y = xz$, $\dot z = xy$, with $(x,y,z)(0) = (1,2,3)$; blow-up at about $0.50864$
+- **WAVES**: $\dot x = yz$, $\dot y = xz$, $\dot z = xy$, with $(x,y,z)(0) = (1,2,3)$, blow-up at about $0.50864$
 
 ### Laub-Loomis model
 
@@ -100,7 +94,7 @@ $\dot x = 10(y-x)$, $\dot y = x(28-z) - y$, $\dot z = xy - \tfrac83 z$
 ### Lotka-Volterra system
 
 - **LV** [2]: $\dot x = 3x(1-y)$, $\dot y = y(x-1)$, with $(x,y)(0) = (1.2, 1.1)$
-- **LOVO** [5, 6]: $\dot x = 3x - 3xy$, $\dot y = xy - y$, with $(x,y)(0) = (1.3, 1)$, without the guard of the original problem
+- **LOVO** [5, 6]: $\dot x = 3x - 3xy$, $\dot y = xy - y$, with $(x,y)(0) = (1.3, 1)$
 - **B1** [1]: $\dot x = 2(x - xy)$, $\dot y = -(y - xy)$, with $(x,y)(0) = (1,3)$
 
 ### Constants
@@ -121,7 +115,7 @@ Each constant is $y(1)$.
 
 ### Painleve equation, first
 
-- **PAINLEVE**: $\ddot y = 6y^2 + t$, with $y(0) = 0$, $\dot y(0) = 0$; blow-up at about $2.61557$
+- **PAINLEVE**: $\ddot y = 6y^2 + t$, with $y(0) = 0$, $\dot y(0) = 0$, blow-up at about $2.61557$
 
 ### Planets, five
 
@@ -151,7 +145,7 @@ with $k_2 = 2.95912208286$, $m_0 = 1.00000597682$ and
 
 ### Quadrotor
 
-- **QUAD** [4, 5]: a quadrotor with position $(x,y,z)$, velocity $(u,v,w)$, roll, pitch and yaw angles $\phi,\theta,\psi$ and angular rates $(p,q,r)$, and with a controller that lifts it to height 1. All initial values are $0$.
+- **QUAD** [4, 5]: a quadrotor with position $(x,y,z)$, velocity $(u,v,w)$, roll, pitch and yaw angles $\phi,\theta,\psi$ and angular rates $(p,q,r)$, all initial values $0$
 
 ```math
 \begin{aligned}
@@ -171,7 +165,7 @@ with $k_2 = 2.95912208286$, $m_0 = 1.00000597682$ and
 \qquad g = 9.81
 ```
 
-- **QUAD2**: the same with $(p,q,r)(0) = (1,1,1)$, so that the quadrotor also turns
+- **QUAD2**: the same with $(p,q,r)(0) = (1,1,1)$
 
 ### Radioactive decay chain
 
@@ -180,7 +174,7 @@ with $k_2 = 2.95912208286$, $m_0 = 1.00000597682$ and
 
 ### Riccati equation
 
-- **y'=t^2+y^2**: $\dot y = t^2 + y^2$, with $y(0) = 0$, whose solution exists until about $2.00315$
+- **y'=t^2+y^2**: $\dot y = t^2 + y^2$, with $y(0) = 0$, blow-up at about $2.00315$
 
 ### Rigid body
 
@@ -200,11 +194,11 @@ $\dot x = -0.4x + \beta yz$, $\dot y = 0.4x - \beta yz - \gamma y^2$, $\dot z = 
 
 ### Tangent
 
-- **RIC**: $\dot y = 1 + y^2$, with $y(0) = 0$ and solution $\tan t$, which exists until $\pi/2$
+- **RIC**: $\dot y = 1 + y^2$, with $y(0) = 0$, blow-up at $\pi/2$
 
 ### Three bodies, figure eight
 
-- **FIGURE8** [7]: three bodies of mass 1 in the plane, which follow each other on a curve in the form of an eight:
+- **FIGURE8** [7]: three bodies of mass 1 in the plane:
 
 ```math
 \ddot r_i = \sum_{j \neq i} \frac{r_j - r_i}{|r_j - r_i|^3}, \qquad i = 1,2,3
@@ -212,7 +206,6 @@ $\dot x = -0.4x + \beta yz$, $\dot y = 0.4x - \beta yz - \gamma y^2$, $\dot z = 
 
 with $r_1(0) = \left(\tfrac{24619311}{25380689}, -\tfrac{6170000}{25380689}\right) \approx (0.970002, -0.243098)$, $r_2(0) = -r_1(0)$, $r_3(0) = 0$,
 $\dot r_1(0) = \dot r_2(0) = -\tfrac12\dot r_3(0)$ and $\dot r_3(0) = \left(-0.9324, -\tfrac{12971}{15000}\right)$.
-The differences of the positions are used as variables. The initial values are close to those in [7].
 
 ### Two-body orbit
 
@@ -227,9 +220,9 @@ $\dot x = y$, $\dot y = \mu(1-x^2)y - x$
 - **VDP**: $\mu = 0.5$, $(x,y)(0) = (0, 0.1)$
 - **VDP2** [4]: $\mu = 1$, $(x,y)(0) = (1.4, 2.4)$
 - **VDP3** [4]: $\mu = 2$, $(x,y)(0) = (1.7, 2.4)$
-- **VDP10**: $\mu = 10$, $(x,y)(0) = (2, 0)$; the solution is stiff
+- **VDP10**: $\mu = 10$, $(x,y)(0) = (2, 0)$
 - **E2** [1]: $\mu = 1$, $(x,y)(0) = (2, 0)$
-- **VDPBACK**: $\mu = 1$, $(x,y)(0) = (2, 2)$, backwards in time, so with $\dot x = -y$, $\dot y = x - (1-x^2)y$; blow-up at about $1.73011$
+- **VDPBACK**: $\mu = 1$, $(x,y)(0) = (2, 2)$, backwards in time: $\dot x = -y$, $\dot y = x - (1-x^2)y$, blow-up at about $1.73011$
 
 ### Van der Pol oscillators, coupled
 
@@ -237,11 +230,11 @@ $\dot x_1 = y_1$, $\dot y_1 = \mu(1-x_1^2)y_1 + b(x_2-x_1) - x_1$, $\dot x_2 = y
 
 - **CVDP1** [5]: $\mu = 1$, $b = 1$, $(x_1,y_1,x_2,y_2)(0) = (1.4, 2.4, 1.4, 2.4)$
 - **CVDP2** [5]: $\mu = 2$, $b = 1$, $(x_1,y_1,x_2,y_2)(0) = (1.7, 2.4, 1.7, 2.4)$
-- **CVDP3** [6]: $\mu = 1$, $b = 3$, $(x_1,y_1,x_2,y_2)(0) = (1.25, 2.35, 1.55, 2.45)$, a corner of the initial set, as the two oscillators are equal from the centre
+- **CVDP3** [6]: $\mu = 1$, $b = 3$, $(x_1,y_1,x_2,y_2)(0) = (1.25, 2.35, 1.55, 2.45)$
 
 ## References
 
-1. T. E. Hull, W. H. Enright, B. M. Fellen, A. E. Sedgwick. *Comparing Numerical Methods for Ordinary Differential Equations.* SIAM Journal on Numerical Analysis 9(4), 603-637, 1972. [doi:10.1137/0709052](https://doi.org/10.1137/0709052). The test set DETEST; A1 to E5 are its names.
+1. T. E. Hull, W. H. Enright, B. M. Fellen, A. E. Sedgwick. *Comparing Numerical Methods for Ordinary Differential Equations.* SIAM Journal on Numerical Analysis 9(4), 603-637, 1972. [doi:10.1137/0709052](https://doi.org/10.1137/0709052).
 2. Y. Lin, M. A. Stadtherr. *Validated Solutions of Initial Value Problems for Parametric ODEs.* Applied Numerical Mathematics 57(10), 1145-1162, 2007. [doi:10.1016/j.apnum.2006.10.006](https://doi.org/10.1016/j.apnum.2006.10.006)
 3. N. S. Nedialkov. *Interval Tools for ODEs and DAEs.* 12th GAMM-IMACS International Symposium on Scientific Computing, Computer Arithmetic and Validated Numerics (SCAN 2006), IEEE, 2006.
 4. F. Immler et al. *ARCH-COMP19 Category Report: Continuous and Hybrid Systems with Nonlinear Dynamics.* EPiC Series in Computing 61, 41-61, 2019. [doi:10.29007/m75b](https://doi.org/10.29007/m75b)

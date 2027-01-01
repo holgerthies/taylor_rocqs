@@ -49,7 +49,7 @@ STEPS = 100000
 
 # name in the paper, name in testsystems.v, times
 TRAJECTORIES = [
-    ('EXP', 'exp', ['1', '10', '50', '100']),
+    ('EXP', 'exp', ['1/2', '1', '10', '50', '100']),
     ('VDP', 'vdp', ['1', '10', '20', '40']),
     ('VDP3', 'vdp3', ['1', '5', '10', '20']),
     ('VDP10', 'vdp10', ['1/2', '1', '2', '5']),
@@ -57,7 +57,7 @@ TRAJECTORIES = [
     ('LORENZ', 'lorenz', ['1/2', '1', '2', '3']),
     ('FIGURE8', 'figure8', ['1/10', '1/2', '1', '2']),
     ('RIC', 'ric', ['1', '3/2']),
-    ('OSC', 'osc', ['10', '20', '50']),
+    ('OSC', 'osc', ['710/113', '10', '20', '50']),
     ('CLIN', 'clin', ['1', '10', '20']),
     ('DECAY', 'decay', ['1']),
     ('SQUARE', 'square', ['1']),
@@ -90,7 +90,7 @@ FIXED = [('EXP', 'exp', 40, 100, 0, '50'), ('OSC', 'osc', 40, 260, 4, '100'), ('
 CONSTANTS = [('e', 'exp'), ('pi', 'pi'), ('i^i', 'ipower'), ('ln(2)', 'ln2'), ('sqrt(2)', 'sqrt2'), ('Omega', 'omega'), ('Catalan', 'catalan')]
 DIGITS = [10, 20, 50, 100, 200]
 # the columns of the runs inside Rocq: the arithmetic, and about how many times longer than in OCaml a run takes at least
-ROCQ = {'Rocq Stdlib (s)': ('standard_arithmetic', 200), 'Rocq Bignums (s)': ('fast_arithmetic', 3)}
+ROCQ = {'Rocq Stdlib (s)': ('standard_arithmetic', 20), 'Rocq Bignums (s)': ('fast_arithmetic', 3)}
 # small runs and proofs for the comparison of compute, vm_compute and native_compute: name, system, times
 METHODS = [('run', 'EXP', 'exp', ['1']), ('run', 'RIC', 'ric', ['1']), ('run', 'VDP', 'vdp', ['1']), ('run', 'LV', 'lv', ['2']),
            ('proof', 'RIC', 'ric', ['1/2', '1', '3/2'])]
@@ -242,8 +242,8 @@ class Bench:
         text = open(os.path.join(HERE, 'blowup.v')).read()
         head = text[text.index('From Stdlib'):text.index('(* y\' = 1 + y^2')]
         for thm in re.findall(r'Theorem [\s\S]*?Qed\.', text):
-            system, n, d = re.search(r'(?:apply \((\w+)_exists|prepare (\w+)_ivp\)) \((\d+) # (\d+)\)', thm).group(1, 3, 4)
-            system = system or re.search(r'prepare (\w+)_ivp', thm)[1]
+            system, n, d = re.search(r'(?:apply \((\w+)_exists|prepare \(E := BR\) (\w+)_ivp\)) \((\d+) # (\d+)\)', thm).group(1, 3, 4)
+            system = system or re.search(r'prepare \(E := BR\) (\w+)_ivp', thm)[1]
             name = {s: n for n, s, *_ in BLOWUP}[system]
             if not self.wanted(name):
                 continue
@@ -344,6 +344,8 @@ Proof. apply ({system}_exists {T} 100 1000 1000). {cast} (eq_refl true). Time Qe
         return self.exact_entry(method, system, steps, k, 100) if sec < 0.1 and repeat == 1 else seconds(sec / repeat)
 
 
+PAPER = {'trajectories': 'EXP,VDP,VDP3,VDP10,LORENZ,FIGURE8,OSC', 'blowup': 'RIC,COLLISION,HEATBLOW,PAINLEVE',
+         'proofs': 'RIC,COLLISION,HEATBLOW,PAINLEVE', 'digits': 'e,pi,Catalan', 'methods': None}
 TABLES = ['trajectories', 'blowup', 'proofs', 'fixed', 'digits', 'methods', 'exact']
 
 
@@ -402,16 +404,13 @@ COLUMNS = ['Table', 'Problem', 'Name', 'Kind', 'T', 'Nmax', 'wmax', 'Attempts', 
 COLUMN = {'Equation': 'Name', 'Order': 'N'}
 # the explanations in RESULTS.md
 ABOUT = {
-    'trajectories': ('Runs until a time T', 'The solver searches for the parameters until it reaches T.'),
-    'blowup': ('Lower bounds on the blow-up time', 'The target time is beyond the blow-up, so that the runs stop when the precision wmax is not enough anymore. '
-               'Distance is the distance of the time reached to the blow-up time.'),
-    'proofs': ('Proofs of lower bounds on the blow-up time', 'Time to check the proofs in [blowup.v](../blowup.v) that the solution exists on [0, T].'),
+    'trajectories': ('Runs until a time T', ''),
+    'blowup': ('Lower bounds on the blow-up time', 'Distance is the distance of the time reached to the blow-up time.'),
+    'proofs': ('Proofs of lower bounds on the blow-up time', 'Time to check the proofs in [blowup.v](../blowup.v).'),
     'fixed': ('Runs with fixed parameters', 'The order N, the precision w and the step sizes 2^-j h_max are fixed.'),
-    'digits': ('Digits of constants', 'Each constant is the solution of an initial value problem at time 1. The time is that for an interval with n decimal digits that contains it.'),
-    'methods': ('Comparison of compute, vm_compute and native_compute', 'All with `standard_arithmetic`. `compute` needs neither the virtual machine nor a compiler. '
-                'The proofs show that the solution exists on [0, T]; in the first column the kernel checks them with its basic evaluation, as with `exact_no_check (eq_refl true)`.'),
-    'exact': ('Exact runs over the constructive reals', 'The first component after steps of size 1/64, with precision 2^-k, over the Cauchy reals and the ball reals, '
-              'and with the ball solver. All times are inside Rocq with `vm_compute`; >60 means that the run was stopped after 60 seconds.')}
+    'digits': ('Digits of constants', ''),
+    'methods': ('Comparison of compute, vm_compute and native_compute', ''),
+    'exact': ('Exact runs over the constructive reals', 'The first component after steps of size 1/64, with precision 2^-k.')}
 
 
 def environment():
@@ -442,21 +441,12 @@ def save(folder, new):
     with open(os.path.join(folder, 'RESULTS.md'), 'w') as f:
         f.write(f"""# Benchmark results
 
-Written by [run.py](../run.py), together with the same data in [results.csv](results.csv).
 Measured on {environment()}.
+The systems are listed in [SYSTEMS.md](../SYSTEMS.md).
 
-The systems are defined in [testsystems.v](../../theories/examples/testsystems.v), and
-listed with their sources in [SYSTEMS.md](../SYSTEMS.md).  The rows are sorted by the problem.
-
-- **Attempts**: the number of attempts, each with a higher precision than the one before
-- **w**, **N**: the working precision in bits and the Taylor order in the last attempt, at most wmax and Nmax
-- **Radius**: the solver encloses each component of the solution in an interval; this is half the width of the
-  widest of these intervals at the end, so a bound on the error of all components at the final time
-- **Rocq Stdlib (s)**, **Rocq Bignums (s)**: the time in seconds inside Rocq with `native_compute`, with the integers
-  and rational numbers of the standard library (`standard_arithmetic`) and with those of the Bignums library,
-  which use machine integers (`fast_arithmetic`); loading the libraries is not included
-- **OCaml (s)**: the time of the extracted program, which uses the integers of `zarith`
-- An empty entry was not run, inside Rocq because it was expected to take more than 300 seconds; >300 means that the run was stopped after 300 seconds.
+- **w**, **N**: the precision in bits and the Taylor order in the last attempt
+- **Radius**: a bound on the error of all components at the final time
+- **>300**: stopped after 300 seconds
 """)
         for t in TABLES:
             part = [r for r in rows if r['Table'] == t]
@@ -464,10 +454,11 @@ listed with their sources in [SYSTEMS.md](../SYSTEMS.md).  The rows are sorted b
                 continue
             cols = [c for c in COLUMNS[1:] if any(c in r for r in part)]
             # Nmax and wmax are written above the table if they are the same in all rows
-            same = [c for c in ('Nmax', 'wmax') if c in cols and len({r.get(c) for r in part}) == 1]
+            same = [c for c in ('Nmax', 'wmax') if c in cols and len({str(r.get(c)) for r in part}) == 1]
             cols = [c for c in cols if c not in same]
-            above = ' All runs have ' + ' and '.join(f'{c} = {part[0][c]}' for c in same) + '.' if same else ''
-            f.write(f'\n## {ABOUT[t][0]}\n\n{ABOUT[t][1]}{above}\n\n')
+            above = 'All runs have ' + ' and '.join(f'{c} = {part[0][c]}' for c in same) + '.' if same else ''
+            text = ' '.join(x for x in (ABOUT[t][1], above) if x)
+            f.write(f'\n## {ABOUT[t][0]}\n\n' + (text + '\n\n' if text else ''))
             f.write('| ' + ' | '.join(cols) + ' |\n|' + '|'.join('---' if c in ('Problem', 'Name', 'Kind') else '---:' for c in cols) + '|\n')
             for r in part:
                 f.write('| ' + ' | '.join(str(r.get(c, '')) for c in cols) + ' |\n')
@@ -482,6 +473,7 @@ def main():
     p.add_argument('--limit', type=float, default=20)
     p.add_argument('--nmax', type=int, default=100)
     p.add_argument('--only')
+    p.add_argument('--paper', action='store_true')
     p.add_argument('--save')
     opt = p.parse_args()
     if opt.help:
@@ -490,7 +482,9 @@ def main():
     for t in opt.tables:
         if t not in TABLES:
             sys.exit(f'unknown table {t}; the tables are {", ".join(TABLES)}')
-    tables = opt.tables or TABLES
+    if opt.paper and opt.only:
+        sys.exit('use either --paper or --only')
+    tables = [t for t in opt.tables or TABLES if not opt.paper or t in PAPER]
     if not os.path.exists(os.path.join(ROOT, 'theories', 'solver', 'streaming.vo')):
         sys.exit('build the library first (make in the repository root)')
     if opt.rocq and not os.path.exists(os.path.join(ROOT, 'bignums', 'fast_arithmetic.vo')):
@@ -500,6 +494,8 @@ def main():
     start = time.time()
     b = Bench(opt)
     for t in tables:
+        if opt.paper:
+            opt.only = PAPER[t]
         rows = show(t, getattr(b, t)(), opt)
         if opt.save:
             save(opt.save, rows)

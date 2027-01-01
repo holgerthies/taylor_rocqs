@@ -98,25 +98,14 @@ Proof.
   induction n;intros.
   simpl;auto.
   simpl.
-  (* destruct (destruct_tuple c) as [c0 [ctl Pc]]. *)
-  (* destruct (destruct_tuple d) as [d0 [dtl Pd]]. *)
   destruct (destruct_tuple_cons c) as [ch [t0 ->]].
   destruct (destruct_tuple_cons d) as [dh [t1 ->]].
-  (* rewrite <-proj1_sig_tuple_cons in Pc. *)
-  (* rewrite <-proj1_sig_tuple_cons in Pd. *)
-  (* apply Subset.subset_eq in Pc. *)
-  (* apply Subset.subset_eq in Pd. *)
    apply tuple_cons_equiv in H1.
-  (* apply tuple_cons_ext in Pd. *)
-  (* destruct Pc as [eq1 ->]. *)
-  (* destruct Pd as [eq2 ->]. *)
-  (* apply tuple_cons_equiv in H1. *)
   enough (a.{ch} == b.{dh}).
   apply IHn;auto.
   apply H1.
   unfold eval_mpoly.
   apply eval_proper2;auto.
-  (* rewrite <-eq1, <-eq2. *)
   apply const_to_mpoly_proper;auto.
   apply H1.
 Qed.

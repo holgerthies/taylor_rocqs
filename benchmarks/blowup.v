@@ -43,54 +43,54 @@ Proof. apply (blow_exists (2003 # 1000) 100 100000 1000). native_cast_no_check (
 (* the other systems are defined in theories/examples/testsystems.v *)
 
 (* blow-up at 1.181387... *)
-Theorem coop_blowup_after_1_1 : { y & is_solution (prepare coop_ivp) (11 # 10) y }.
+Theorem coop_blowup_after_1_1 : { y & is_solution (prepare (E := BR) coop_ivp) (11 # 10) y }.
 Proof. apply (run_solution _ (11 # 10) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
 (* blow-up at 2.615571... *)
-Theorem painleve_blowup_after_2 : { y & is_solution (prepare painleve_ivp) (2 # 1) y }.
+Theorem painleve_blowup_after_2 : { y & is_solution (prepare (E := BR) painleve_ivp) (2 # 1) y }.
 Proof. apply (run_solution _ (2 # 1) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem painleve_blowup_after_2_3 : { y & is_solution (prepare painleve_ivp) (23 # 10) y }.
+Theorem painleve_blowup_after_2_3 : { y & is_solution (prepare (E := BR) painleve_ivp) (23 # 10) y }.
 Proof. apply (run_solution _ (23 # 10) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem painleve_blowup_after_2_4 : { y & is_solution (prepare painleve_ivp) (24 # 10) y }.
+Theorem painleve_blowup_after_2_4 : { y & is_solution (prepare (E := BR) painleve_ivp) (24 # 10) y }.
 Proof. apply (run_solution _ (24 # 10) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem painleve_blowup_after_2_5 : { y & is_solution (prepare painleve_ivp) (25 # 10) y }.
+Theorem painleve_blowup_after_2_5 : { y & is_solution (prepare (E := BR) painleve_ivp) (25 # 10) y }.
 Proof. apply (run_solution _ (25 # 10) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
 (* blow-up at 0.508644... *)
-Theorem waves_blowup_after_0_5 : { y & is_solution (prepare waves_ivp) (1 # 2) y }.
+Theorem waves_blowup_after_0_5 : { y & is_solution (prepare (E := BR) waves_ivp) (1 # 2) y }.
 Proof. apply (run_solution _ (1 # 2) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
 (* collision at pi / sqrt 8 = 1.110720... *)
-Theorem collision_after_1 : { y & is_solution (prepare collision_ivp) (1 # 1) y }.
+Theorem collision_after_1 : { y & is_solution (prepare (E := BR) collision_ivp) (1 # 1) y }.
 Proof. apply (run_solution _ (1 # 1) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem collision_after_1_1 : { y & is_solution (prepare collision_ivp) (11 # 10) y }.
+Theorem collision_after_1_1 : { y & is_solution (prepare (E := BR) collision_ivp) (11 # 10) y }.
 Proof. apply (run_solution _ (11 # 10) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem collision_after_1_11 : { y & is_solution (prepare collision_ivp) (111 # 100) y }.
+Theorem collision_after_1_11 : { y & is_solution (prepare (E := BR) collision_ivp) (111 # 100) y }.
 Proof. apply (run_solution _ (111 # 100) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem collision_after_1_1107 : { y & is_solution (prepare collision_ivp) (11107 # 10000) y }.
+Theorem collision_after_1_1107 : { y & is_solution (prepare (E := BR) collision_ivp) (11107 # 10000) y }.
 Proof. apply (run_solution _ (11107 # 10000) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
 (* blow-up at 1.730108... *)
-Theorem vdpback_blowup_after_1_5 : { y & is_solution (prepare vdpback_ivp) (3 # 2) y }.
+Theorem vdpback_blowup_after_1_5 : { y & is_solution (prepare (E := BR) vdpback_ivp) (3 # 2) y }.
 Proof. apply (run_solution _ (3 # 2) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
 (* blow-up at 1.077386... *)
-Theorem heatblow_blowup_after_1 : { y & is_solution (prepare heatblow_ivp) (1 # 1) y }.
+Theorem heatblow_blowup_after_1 : { y & is_solution (prepare (E := BR) heatblow_ivp) (1 # 1) y }.
 Proof. apply (run_solution _ (1 # 1) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem heatblow_blowup_after_1_07 : { y & is_solution (prepare heatblow_ivp) (107 # 100) y }.
+Theorem heatblow_blowup_after_1_07 : { y & is_solution (prepare (E := BR) heatblow_ivp) (107 # 100) y }.
 Proof. apply (run_solution _ (107 # 100) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem heatblow_blowup_after_1_077 : { y & is_solution (prepare heatblow_ivp) (1077 # 1000) y }.
+Theorem heatblow_blowup_after_1_077 : { y & is_solution (prepare (E := BR) heatblow_ivp) (1077 # 1000) y }.
 Proof. apply (run_solution _ (1077 # 1000) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
-Theorem heatblow_blowup_after_1_0773 : { y & is_solution (prepare heatblow_ivp) (10773 # 10000) y }.
+Theorem heatblow_blowup_after_1_0773 : { y & is_solution (prepare (E := BR) heatblow_ivp) (10773 # 10000) y }.
 Proof. apply (run_solution _ (10773 # 10000) 100 100000 1000). native_cast_no_check (eq_refl true). Time Qed.
 
 Print Assumptions ric_blowup_after_1_57079.

@@ -116,11 +116,11 @@ Fixpoint path_end (t0 : E) (os : list C) : E :=
 Lemma time_repeat s : (0 <= s)%Z -> (time (repeat s (2 ^ Z.to_nat s)) == 1)%Q.
 Proof.
   intros S0. unfold time. rewrite Qred_correct.
-  assert (G : forall n q, (fold_left (fun t s => t + Qmake 1 (Z.to_pos (Z.shiftl 1 s))) (repeat s n) q
-    == q + inject_Z (Z.of_nat n) * Qmake 1 (Z.to_pos (Z.shiftl 1 s)))%Q).
+  assert (G : forall n q, (fold_left (fun t s => t + step_length s) (repeat s n) q
+    == q + inject_Z (Z.of_nat n) * step_length s)%Q).
   { induction n as [|n IH]; intros q; cbn [repeat fold_left]; [ring|].
     rewrite IH, Nat2Z.inj_succ. unfold Z.succ. rewrite inject_Z_plus. ring. }
-  rewrite G, Nat2Z.inj_pow, Z2Nat.id, Z.shiftl_1_l by exact S0. change (Z.of_nat 2) with 2%Z.
+  rewrite G. unfold step_length. rewrite Nat2Z.inj_pow, Z2Nat.id, Z.shiftl_1_l by exact S0. change (Z.of_nat 2) with 2%Z.
   pose proof (Z.pow_pos_nonneg 2 s ltac:(lia) S0). unfold Qeq, inject_Z. simpl. rewrite Z2Pos.id by lia. lia.
 Qed.
 
@@ -146,21 +146,23 @@ Lemma segment_correct w N s o t0 a r : (0 <= w)%Z -> (0 <= s)%Z ->
   (forall r : R, in_interval 0 1 r -> D (line t0 (c_val o) r)) -> y t0 ∈[w] a ->
   segment_run w N s (scale_rhs o rhs) a = Some r -> y (t0 + c_val o)%V ∈[w] r.
 Proof.
-  intros W S0 I Ha Hr. set (ss := repeat s (2 ^ Z.to_nat s)).
-  assert (T1 : (inject_Q (time ss) : R) == 1) by (rewrite <- Q1; apply injectQ_proper, time_repeat, S0).
+  intros W S0 I Ha Hr. set (steps := repeat s (2 ^ Z.to_nat s)).
+  assert (T1 : (inject_Q (time steps) : R) == 1) by (rewrite <- Q1; apply injectQ_proper, time_repeat, S0).
   assert (I0 : in_interval (0 : R) 1 0) by (split; [apply le_refl|rewrite <- Q0, <- Q1; apply archimedean.Qle; discriminate]).
   assert (I1 : in_interval (0 : R) 1 1) by (split; [apply I0|apply le_refl]).
   assert (L0 : line t0 (c_val o) (0 : R) == t0) by (unfold line; rewrite vscale_zero; apply vadd0).
   assert (L1 : line t0 (c_val o) (1 : R) == vadd t0 (c_val o)) by (unfold line; rewrite vscale1; reflexivity).
   pose proof (enclosure_data (CR := CR) (E := E) w W d (scale_rhs o rhs)) as En.
-  assert (Ln : (0 < length (const_order N ss))%nat).
-  { unfold const_order, ss. rewrite length_map, repeat_length. pose proof (Nat.pow_nonzero 2 (Z.to_nat s)). lia. }
-  destruct (ball_run_correct (CR := CR) d (pE (E := E) d (scale_rhs o rhs)) w _ _ (const_order N ss) (y t0) a W En
-    Ln Ha ltac:(unfold segment_run in Hr; fold ss in Hr; rewrite Hr; discriminate)) as [Y [[_ B] U]].
-  specialize (B _ r (le_n _)). rewrite firstn_all in B. specialize (B Hr). rewrite const_order_snd in *.
-  rewrite firstn_all2 in B by (unfold const_order; rewrite length_map; apply le_n).
-  assert (Z1 : y (vadd t0 (c_val o)) == Y (inject_Q (time ss))).
-  { transitivity (y (line t0 (c_val o) (inject_Q (time ss)))).
+  assert (Ln : (0 < length (const_order N steps))%nat).
+  { unfold const_order, steps. rewrite length_map, repeat_length. pose proof (Nat.pow_nonzero 2 (Z.to_nat s)). lia. }
+  unfold segment_run in Hr. fold steps in Hr.
+  destruct (run_approximate _ _ _ _ _ _ Hr) as [b [A [B0 Bm]]].
+  destruct (ball_run_correct (CR := CR) d (pE (E := E) d (scale_rhs o rhs)) w _ _ (const_order N steps) b (y t0) W En
+    Ln A ltac:(rewrite B0; exact Ha)) as [Y [[_ B] U]].
+  specialize (B _ (le_n _)). rewrite Bm in B.
+  rewrite step_time_end, const_order_snd in *.
+  assert (Z1 : y (vadd t0 (c_val o)) == Y (inject_Q (time steps))).
+  { transitivity (y (line t0 (c_val o) (inject_Q (time steps)))).
     - apply (deriv_proper_on _ _ _ Dy).
       + apply (D_proper _ _ L1), I, I1.
       + apply (D_proper _ _ (line_proper t0 (c_val o) _ _ T1)), I, I1.
@@ -177,7 +179,7 @@ Proof.
   intros i Hi u v. refine (inbE_proper w _ _ _ _ (B i Hi u v)). apply tuple_nth_proper; [symmetry; exact Z1|reflexivity].
 Qed.
 
-Theorem path_correct w N s os : (0 <= w)%Z -> (0 <= s)%Z -> forall t0 a r,
+Lemma path_correct w N s os : (0 <= w)%Z -> (0 <= s)%Z -> forall t0 a r,
   on_path D t0 os -> y t0 ∈[w] a -> path_run w N s rhs os a = Some r ->
   y (path_end t0 os) ∈[w] r.
 Proof.

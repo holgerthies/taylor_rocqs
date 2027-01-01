@@ -54,9 +54,12 @@ Proof.
   exact (mul_le_compat_pos Hi HX).
 Qed.
 
-Theorem lie_deriv_l1_bounded (F : H[J, A]^idx_dim) q r r' M K :
-  (0 <= r')%Q -> (r' < r)%Q -> (0 <= M)%Q ->
-  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) r' M) -> l1_bounded q r K ->
+Lemma lie_deriv_l1_bounded (F : H[J, A]^idx_dim) q r r' M K :
+  (0 <= r')%Q ->
+  (r' < r)%Q ->
+  (0 <= M)%Q ->
+  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) r' M) ->
+  l1_bounded q r K ->
   l1_bounded (lie_deriv F q) r' (M * (K / (r - r'))).
 Proof.
   intros Hr0 Hr1 HM HF Hq L HL.
@@ -76,8 +79,11 @@ Proof.
 Qed.
 
 Lemma lie_deriv_iter_l1_bounded (F : H[J, A]^idx_dim) q rho h M K k :
-  (0 < h)%Q -> (0 <= M)%Q -> (inject_Z (Z.of_nat k) * h <= rho)%Q ->
-  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
+  (0 < h)%Q ->
+  (0 <= M)%Q ->
+  (inject_Z (Z.of_nat k) * h <= rho)%Q ->
+  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) ->
+  l1_bounded q rho K ->
   l1_bounded (Nat.iter k (lie_deriv F) q) (rho - inject_Z (Z.of_nat k) * h) (K * (M / h) ^ Z.of_nat k).
 Proof.
   intros Hh HM Hk HF Hq; induction k as [|k IH].
@@ -102,8 +108,10 @@ Proof.
 Qed.
 
 Theorem taylor_coefficient_bound (F : H[J, A]^idx_dim) q rho M K n :
-  (0 < rho)%Q -> (0 <= M)%Q ->
-  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
+  (0 < rho)%Q ->
+  (0 <= M)%Q ->
+  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) ->
+  l1_bounded q rho K ->
   `|Nat.iter n (lie_deriv F) q idx0| <= inject_Q (K * (inject_Z (Z.of_nat n) * M / rho) ^ Z.of_nat n).
 Proof.
   intros Hrho HM HF Hq; apply l1_bounded_head.
@@ -218,8 +226,10 @@ Context {J : Type} `{IndexSet J}.
 Context {A : Type} `{NormedAlgebra (CR := CR) A}.
 
 Theorem taylor_map_l1_bounded (F : H[J, A]^idx_dim) q rho M K :
-  (0 < rho)%Q -> (0 < M)%Q ->
-  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) -> l1_bounded q rho K ->
+  (0 < rho)%Q ->
+  (0 < M)%Q ->
+  (forall i, (i < idx_dim)%nat -> l1_bounded (F\_i) rho M) ->
+  l1_bounded q rho K ->
   l1_bounded (fun n : nat => Nat.iter n (lie_deriv F) q idx0) (4 * rho / (27 * M)) (2 * K).
 Proof.
   intros Hrho HM HF Hq L HL.

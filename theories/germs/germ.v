@@ -398,7 +398,7 @@ Proof.
   unfold h; rewrite lsum_list_prod, <- !weighted_sum_terms; apply le_refl.
 Qed.
 
-Theorem bilinear_l1_bounded (f : J -> E1) (g : J -> E2) r A B :
+Lemma bilinear_l1_bounded (f : J -> E1) (g : J -> E2) r A B :
   l1_bounded f r A -> l1_bounded g r B -> (0 <= r)%Q -> l1_bounded (bilinear_product f g) r (A * B).
 Proof.
   intros Hf Hg Hr L HL.
@@ -428,7 +428,7 @@ Proof.
   rewrite ntimes_vscale, ntimes_inject. reflexivity.
 Qed.
 
-Theorem hurwitz_mul_l1_bounded (f g : J -> E) r A B :
+Lemma hurwitz_mul_l1_bounded (f g : J -> E) r A B :
   l1_bounded f r A -> l1_bounded g r B -> (0 <= r)%Q -> l1_bounded (hurwitz_mul f g) r (A * B).
 Proof.
   intros Hf Hg Hr. apply (l1_bounded_ext (bilinear_product mul f g)).
@@ -492,7 +492,9 @@ Definition series_shift (i : nat) (f : J -> E) : J -> E :=
   fun a => if Nat.ltb i idx_dim then f (idx_add a (idx_unit i)) else 0%V.
 
 Lemma cauchy_estimate (q : J -> E) r r' (Ls : nat -> list J) :
-  (0 <= r')%Q -> (r' <= r)%Q -> (forall i, NoDup (Ls i)) ->
+  (0 <= r')%Q ->
+  (r' <= r)%Q ->
+  (forall i, NoDup (Ls i)) ->
   inject_Q (r - r') * lsum (fun i => weighted_sum (series_shift i q) r' (Ls i)) (seq 0 idx_dim)
   <= weighted_sum q r (cauchy_support Ls).
 Proof.

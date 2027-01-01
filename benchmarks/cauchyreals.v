@@ -2,7 +2,10 @@
    so they do not compute inside Rocq.
    This file contains a copy of those ended with Defined instead of Qed, so that limits compute.
    Apart from that, all proofs are exact copies from the standard library
-   https://github.com/rocq-prover/stdlib/tree/V9.2.0/theories/Reals/Cauchy *)
+   https://github.com/rocq-prover/stdlib/tree/V9.2.0/theories/Reals/Cauchy
+
+   Copyright INRIA, CNRS and contributors. This file is distributed under the terms of the
+   GNU Lesser General Public License Version 2.1, unlike the rest of the repository. *)
 
 From Stdlib Require Import ZArith QArith Qpower Qabs Lqa Lia.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals QExtra ConstructiveCauchyReals ConstructiveCauchyRealsMult ConstructiveCauchyAbs ConstructiveRcomplete.

@@ -72,7 +72,7 @@ Proof.
   all: typeclasses eauto.
 Qed.
 
-Theorem polynomial_solution_component (F : P^d) (y0 : K^d) i : (i < d)%nat ->
+Lemma polynomial_solution_component (F : P^d) (y0 : K^d) i : (i < d)%nat ->
   pdiff 0 (taylor_map (lie_deriv F) (eval_at y0) (poly_comp1 i))
     == taylor_map (lie_deriv F) (eval_at y0) (F\_i)
   /\ hhead (taylor_map (lie_deriv F) (eval_at y0) (poly_comp1 i)) == y0\_i.

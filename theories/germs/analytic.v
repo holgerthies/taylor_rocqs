@@ -351,7 +351,8 @@ End Expansion.
 (** * Germs are analytic *)
 Theorem germ_analytic `{CR : ConstructiveReals} {J : Type} `{IndexSet J} {K : Type} `{NormedAlgebra (CR := CR) K}
   {E : Type} `{BanachSpace (CR := CR) E} `{!NormedModule (CR := CR) K E} (f : germ (J := J) (E := E)) (F : K ^ idx_dim -> E) :
-  (forall x Hx, F x == germ_eval f x Hx) -> analytic_on (in_half_radius f) F.
+  (forall x Hx, F x == germ_eval f x Hx) ->
+  analytic_on (in_half_radius f) F.
 Proof.
   intros HF c Hc. exists (germ_expansion f c Hc). intros x Hx Dx. rewrite (HF x Dx). apply germ_eval_expansion.
   intros i Hi. rewrite vsub_nth, alg_add by exact Hi. apply vadd_vsub.

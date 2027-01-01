@@ -96,7 +96,7 @@ Proof.
   all: first [apply lie_deriv_derivation | typeclasses eauto].
 Qed.
 
-Theorem power_series_solution_component (F : P^d) i : (i < d)%nat ->
+Lemma power_series_solution_component (F : P^d) i : (i < d)%nat ->
   pdiff 0 (taylor_map (lie_deriv F) hurwitz_const (hurwitz_var i))
     == taylor_map (lie_deriv F) hurwitz_const (F\_i)
   /\ hhead (taylor_map (lie_deriv F) hurwitz_const (hurwitz_var i)) == 0.
@@ -344,7 +344,10 @@ Proof.
     rewrite mulC, msum_mult. apply msum_ext; intros b. ring.
 Qed.
 
-Lemma chain_rule_unique phi psi : chain_rule phi -> chain_rule psi -> forall g, phi g == psi g.
+Lemma chain_rule_unique phi psi :
+  chain_rule phi ->
+  chain_rule psi ->
+  forall g, phi g == psi g.
 Proof.
   intros [P0 PS] [Q0 QS].
   assert (A : forall n k g, (k <= n)%nat -> phi g k == psi g k).

@@ -116,7 +116,10 @@ Proof.
   apply (le_div _ _ (abs (u - w)) k); auto. apply (deriv_diff_bound f f' a b e d D); auto.
 Qed.
 
-Lemma deriv_cont_end f f' a b (D : is_derivative f f' a b) h e : Qlt 0 h -> Qlt 0 e -> inject_Q h <= b - a ->
+Lemma deriv_cont_end f f' a b (D : is_derivative f f' a b) h e :
+  Qlt 0 h ->
+  Qlt 0 e ->
+  inject_Q h <= b - a ->
   {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> b - x <= inject_Q c -> `|f' x - f' b| <= inject_Q e}.
 Proof.
   intros Hh He Lab.
@@ -306,8 +309,11 @@ Proof.
 Qed.
 
 Theorem ode_glue (F : E -> E) (F_proper : forall u w, u == w -> F u == F w) (y1 y2 : R -> E) a b c :
-  CRlt CR a b -> CRlt CR b c ->
-  ode_solution F a b y1 -> ode_solution F b c y2 -> y1 b == y2 b ->
+  CRlt CR a b ->
+  CRlt CR b c ->
+  ode_solution F a b y1 ->
+  ode_solution F b c y2 ->
+  y1 b == y2 b ->
   ode_solution F a c (glue y1 y2 a b c) *
   ((forall t, in_interval a b t -> glue y1 y2 a b c t == y1 t) /\
    (forall t, in_interval b c t -> glue y1 y2 a b c t == y2 t)).
@@ -353,7 +359,8 @@ Defined.
 
 (* solutions on [t_k, t_(k+1)] through the points y_k, y_(k+1) give one solution on [t_0, t_n] *)
 Theorem ode_glue_steps (F : E -> E) (F_proper : forall u w, u == w -> F u == F w) (t : nat -> R) (y : nat -> E) n :
-  (0 < n)%nat -> (forall k, (k < n)%nat -> CRlt CR (t k) (t (S k))) ->
+  (0 < n)%nat ->
+  (forall k, (k < n)%nat -> CRlt CR (t k) (t (S k))) ->
   (forall k, (k < n)%nat -> { u : R -> E & ode_solution F (t k) (t (S k)) u * ((u (t k) == y k) * (u (t (S k)) == y (S k))) }) ->
   { z : R -> E & ode_solution F (t 0%nat) (t n) z * (forall k, (k <= n)%nat -> z (t k) == y k) }.
 Proof.

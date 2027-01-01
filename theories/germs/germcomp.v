@@ -517,7 +517,7 @@ Proof.
     apply le_refl.
 Qed.
 
-Theorem comp_l1_bounded g rho K : (m <= rho)%Q -> l1_bounded g rho K -> l1_bounded (hcomp (d := d) y g) s K.
+Lemma comp_l1_bounded g rho K : (m <= rho)%Q -> l1_bounded g rho K -> l1_bounded (hcomp (d := d) y g) s K.
 Proof.
   intros Hmr Hg L HL.
   set (N := S (list_max L)).
@@ -644,7 +644,7 @@ Proof.
     + rewrite (germ_eval_add _ _ _ H1 H2), Ev1, Ev2. reflexivity.
 Qed.
 
-Theorem comp_eval (g : germ (J := multi_index d) (E := E)) Hx (h : G) Hh : (m <= germ_radius g / 2)%Q ->
+Lemma comp_eval (g : germ (J := multi_index d) (E := E)) Hx (h : G) Hh : (m <= germ_radius g / 2)%Q ->
   (forall n, germ_coeffs h n == comp (germ_coeffs g) n) -> germ_eval h (time_point t) Hh == germ_eval g v Hx.
 Proof.
   intros Hg Ec. apply (germ_eval_unique _ _ _ _ (germ_bound g)). intros N.
@@ -695,7 +695,8 @@ Definition germ_comp : germ (J := nat) (E := E) := {|
   germ_radius_pos := Hs;
   germ_l1 := comp_l1_bounded yc s m (Qlt_le_weak _ _ Hs) Hm germs_l1 _ _ _ Hmr (germ_bounded g) |}.
 
-Theorem germ_eval_comp (t : Time) Ht (v : E ^ d) Hv : (m <= germ_radius g / 2)%Q ->
+Lemma germ_eval_comp (t : Time) Ht (v : E ^ d) Hv :
+  (m <= germ_radius g / 2)%Q ->
   (forall j, (j < d)%nat -> germ_coeffs (y j) 0%nat == 0) ->
   (forall j Hyt, (j < d)%nat -> tuple_nth j v 0%V == germ_eval (y j) (time_point t) Hyt) ->
   germ_eval germ_comp (time_point t) Ht == germ_eval g v Hv.
@@ -731,8 +732,9 @@ Proof.
   rewrite <- germ_partial_tterm. apply HN, HNN.
 Qed.
 
-Theorem germ_eval_derivative (f f' : G) (F F' : K -> E) :
-  (forall n, germ_coeffs f' n == germ_coeffs f (S n)) -> (germ_radius f' <= germ_radius f)%Q ->
+Lemma germ_eval_derivative (f f' : G) (F F' : K -> E) :
+  (forall n, germ_coeffs f' n == germ_coeffs f (S n)) ->
+  (germ_radius f' <= germ_radius f)%Q ->
   (forall t Hx, `|t| <= inject_Q (germ_radius f' / 2) -> F t == germ_eval f (time_point t) Hx) ->
   (forall t Hx, `|t| <= inject_Q (germ_radius f' / 2) -> F' t == germ_eval f' (time_point t) Hx) ->
   is_derivative_on (fun t => `|t| <= inject_Q (germ_radius f' / 2)) F F'.

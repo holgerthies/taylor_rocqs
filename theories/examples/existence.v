@@ -9,7 +9,6 @@
          reaches T; the solution is tan t
      blow_exists : the same for y' = t^2 + y^2, y(0) = 0, as the system x0' = 1, x1' =
          x0^2 + x1^2
-     is_solution D T y == y solves the problem D on [0, T]
      run_solution : there is a solution on [0, T] if the run reaches T
 *)
 From Stdlib Require Import ZArith QArith List Lia.
@@ -84,16 +83,14 @@ End Blowup.
 (** * Any real problem *)
 #[local] Existing Instances CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps CR_semiRing CR_ring | 0.
 
-Definition is_solution {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) (y : BR -> BR^(S d)) : Type :=
-  ivp_solution (poly_field (@pA d ivp)) (inject_Q 0) (start D) (inject_Q T) y.
-
 Section Run.
 Context {Bt : Type} `{PB : BallType Qr Bt} `{BO : !BallOps Bt} `{CB : !CoeffBall Qr Bt} `{BA : !BallApprox BR Bt} `{TB : !ToBall Bt}.
 Context `{BS : !BallSound (CR := BRealConstructive) (E := BR) (Bt := Bt)} `{AS : !ApproxSound (CR := BRealConstructive) (E := BR) (Bt := Bt)}
   `{CS : !CoeffsSound (CR := BRealConstructive) (E := BR) (Bt := Bt) (C := Qr)} `{TS : !ToBallSound Bt}.
 
 Theorem run_solution {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) Nmax k wmax :
-  reaches T (snd (choose_steps (Bt := Bt) D T Nmax k wmax)) = true -> { y & is_solution D T y }.
+  reaches T (snd (choose_steps (Bt := Bt) D T Nmax k wmax)) = true ->
+  { y & is_solution D T y }.
 Proof.
   intros [L HT]%reaches_spec. destruct (trajectory_correct (Bt := Bt) D T Nmax k wmax L) as [y [[[X _] _] _]].
   exists y. refine (ivp_solution_change _ _ _ _ _ _ _ _ _ _ _ X); try reflexivity. apply archimedean.Qle, HT.

@@ -371,7 +371,7 @@ Qed.
 Theorem local_solution_correct : ode_solution_on (fun t => `|t| <= inject_Q (tmax rho rhs_boundQ)) (poly_field p) (fun t => y0 + Y t).
 Proof.
   apply (snd (ode_solution_on_components p _ _)). intros i Hi.
-  pose proof (ode_local_solution rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 Y HY i ltac:(lia)
+  pose proof (ode_local_solution_component rhs_series rho rhs_boundQ rho_pos rhs_boundQ_pos rhs_series_l1 Y HY i ltac:(lia)
     (fun t => (tuple_nth i shifted_rhs 0).[Y t]) (fun t Hx _ => symmetry (F_germ_eval i _ (Y t) Hx))) as D.
   apply (is_derivative_on_vadd_const _ (y0\_i)) in D.
   refine (is_derivative_on_ext _ _ _ _ _ _ _ D).
@@ -410,7 +410,7 @@ Proof.
   rewrite Z, vsub_diag, norm_vzero. apply inject_Q_nonneg, Qlt_le_weak, He.
 Qed.
 
-Theorem local_solution_components i (Hi : (i < S d)%nat) :
+Lemma local_solution_components i (Hi : (i < S d)%nat) :
   is_derivative (fun t => (local_solution t) \_ i) (fun t => (p\_i).[local_solution t]) (- max_step) max_step.
 Proof.
   pose proof (fst (ode_solution_on_components p _ _) (local_solution_correct (Time := R) sol sol_germ) i ltac:(lia)) as D.
@@ -422,6 +422,14 @@ Proof.
   apply (snd (ode_solution_components p _ _ _)). intros i Hi.
   refine (is_derivative_ext _ _ _ _ _ _ _ _ (local_solution_components i ltac:(lia))); intros t _; reflexivity.
 Defined.
+
+Lemma local_solution_ivp h : h <= max_step -> ivp_solution (poly_field p) 0 y0 h local_solution.
+Proof.
+  intros Hh. split.
+  - unfold local_solution. rewrite sol_zero. apply add0.
+  - refine (solution_restrict _ _ _ _ _ _ _ Hh local_solution_correct_real).
+    setoid_replace (0 : R) with (- 0 : R) by ring. apply le_opp, max_step_nonneg.
+Qed.
 End Solver.
 
 Lemma sol_radius_indep `{CR : ConstructiveReals} {E : Type} `{NormedAlgebra (CR := CR) E} `{!BanachSpace (CR := CR) E}
@@ -517,7 +525,8 @@ Hypothesis HY : forall t, `|t| <= inject_Q (tmax rho (rhs_boundQ d p y rho)) -> 
   tuple_nth j (Y t) vzero == germ_eval (ygerm _ rho _ rho_pos (rhs_boundQ_pos d p y rho) (rhs_series_l1 d p y rho) j Hj) (time_point t) Hx.
 
 Lemma taylor_error (sc : nat -> E -> E) (Hsc : forall k c, (sc k c == ![k] *: c)%V) t (Ht : `|t| <= inject_Q (tmax rho (rhs_boundQ d p y rho))) N q :
-  `|t| * rate_bound d p y rho <= q -> (1 + 1) * q <= 1 ->
+  `|t| * rate_bound d p y rho <= q ->
+  (1 + 1) * q <= 1 ->
   `|y\_i + tuple_nth i (Y t) 0 - taylor_value_with act sc (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y t|
     <= (1 + 1) * inject_Q rho * npow q (S N).
 Proof.

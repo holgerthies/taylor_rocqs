@@ -108,12 +108,6 @@ Defined.
 Notation "- x" := (opp x) : algebra_scope.
 Infix "-" := minus : algebra_scope.
 
-(* Class Field `{A_Ring : Ring} := { *)
-(*       inv : forall {x}, (not (x == zero)) -> A; *)
-(*       mulI : forall x (p : (not (x == zero))), mul (inv p) x == one; *)
-(*       distinct_0_1 : (not (zero == one)) *)
-(*     }. *)
-
 Lemma sum_S_fun `{RawRing} (f : nat -> A) n : (sum f ( S n)) == f 0%nat + (sum (fun n => (f (S n))) n).
 Proof.
   unfold sum.
@@ -159,15 +153,6 @@ Lemma ring_eq_plus_eq : forall x y x' y', x == x' -> y == y' -> x + y == x' + y'
 Proof.
   intros x y _ _ <- <-;ring.
 Qed.
-
-(* Lemma double_sum_S_inner' f f' g m k :  sum (fun i => (sum (fun j => f j * f i * g i) (S m))) k ==  sum (fun i => (sum (fun j => f j * f i * g i) m)) k + sum (fun i => f m * f i * g i) k. *)
-(* Proof. *)
-(*   induction k. *)
-(*   unfold sum;simpl;ring. *)
-(*   rewrite !sum_S. *)
-(*   rewrite !IHk. *)
-(*   ring. *)
-(* Qed. *)
 
 Lemma sum_backwards f n : sum f n == sum (fun j => f (n-(S j))%nat) n.
 Proof.
@@ -431,40 +416,6 @@ Qed.
 
 Notation "D[ i ] f" := (pdiff i f) (at level 4) : algebra_scope.
 Notation "Dx[ x ] f" := (derive_rec f x) (at level 4) : algebra_scope.
-(* Notation "D[ i ]n f" := (nth_derivative i f n) (at level 4) : algebra_scope. *)
-
-(* Class TotalOrder {A} `{Setoid A}:= { *)
-(*       le : A -> A -> Prop; *)
-(*       le_proper :: Proper (equiv ==> equiv ==> equiv) le; *)
-(*       le_refl : forall x, le x x; *)
-(*       le_anti_sym : forall x y, le x y -> le y x -> x == y; *)
-(*       le_trans : forall x y z, le x y -> le y z -> le x z; *)
-(*       le_total : forall x y, le x y \/ le y x *)
-(*  }. *)
-
-(*    Infix "<=" := le. *)
-
-(*   Class TotallyOrderedField `{R_Field :Field} `{R_TotalOrder : TotalOrder (A := A) (H:=H)} := { *)
-(*       le_plus_compat : forall x y z, le x y -> le (add x z) (add y z); *)
-(*       mul_pos_pos : forall x y, le zero x -> le zero y -> le zero (mul x y) *)
-(*     }. *)
-
-(* Section Norm. *)
-(*   Context `{A: Type} `{B : Type}. *)
-(*   Context `{semiRingA : SemiRing A}. *)
-(*   Context `{TotallyOrderedFieldB : TotallyOrderedField B}. *)
-(*   Class NormedSemiRing := { *)
-(*     norm : A -> B ; *)
-(*     norm_proper :: Proper (SetoidClass.equiv ==> SetoidClass.equiv) norm; *)
-(*     norm_nonneg : forall x, 0 <= norm x; *)
-(*     norm_zero : forall x,  norm x == 0 <-> x == 0; *)
-(*     norm_triangle : forall x y, norm (x+y) <= norm x + norm y; *)
-(*     norm_mult : forall x y, norm (x*y) <= norm x * norm y; *)
-(*   }. *)
-
-(* End Norm. *)
-
-(* Notation "|| x ||" := (norm x) (at level 2). *)
 
 Section RingTheory.
 Context `{A_Ring : Ring }.
@@ -521,9 +472,6 @@ Proof.
  rewrite IHm.
  ring.
 Qed.
-
-Lemma npow_one n : npow 1 n == 1.
-Proof. induction n as [|n IH]; simpl; [reflexivity|]. rewrite IH. ring. Qed.
 
 Lemma ComRingTheory  : ring_theory 0 1 add mul minus opp  equiv.
 Proof.

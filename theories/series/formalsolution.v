@@ -47,8 +47,11 @@ Proof.
   - apply sum_zero; intros i _; rewrite pdiff_one; apply mul0.
 Qed.
 
-Lemma lie_deriv_variable (F : P^d) v i : (i < d)%nat -> pdiff i v == 1 ->
-  (forall j, (j < d)%nat -> j <> i -> pdiff j v == 0) -> lie_deriv F v == F\_i.
+Lemma lie_deriv_variable (F : P^d) v i :
+  (i < d)%nat ->
+  pdiff i v == 1 ->
+  (forall j, (j < d)%nat -> j <> i -> pdiff j v == 0) ->
+  lie_deriv F v == F\_i.
 Proof.
   intros Hi H1 H0. unfold lie_deriv. rewrite (sum_single _ i); auto.
   - rewrite H1; ring.
@@ -125,13 +128,6 @@ Fixpoint taylor_list (p : X) (n : nat) : list X :=
 Lemma taylor_list_length p n : length (taylor_list p n) = S n.
 Proof. induction n; simpl; auto. Qed.
 
-Lemma taylor_list_skipn p n N : (N <= n)%nat -> skipn (n - N) (taylor_list p n) = taylor_list p N.
-Proof.
-  intros L. replace n with (N + (n - N))%nat at 2 by lia.
-  induction (n - N)%nat as [|k IH]; [simpl; f_equal; lia|].
-  replace (N + S k)%nat with (S (N + k)) by lia. simpl. auto.
-Qed.
-
 Lemma taylor_list_nth p n k q : (k <= n)%nat -> nth (n - k) (taylor_list p n) q = Nat.iter k D p.
 Proof.
   revert k; induction n; intros k Hk.
@@ -157,13 +153,6 @@ Proof.
   rewrite length_map, taylor_list_length. replace (S n - S k)%nat with (n - k)%nat by lia.
   rewrite (nth_indep _ c (eps p)) by (rewrite length_map, taylor_list_length; lia).
   rewrite map_nth. f_equal. apply taylor_list_nth; exact Hk.
-Qed.
-
-Lemma taylor_list_rel {X Y} (D : X -> X) (E : Y -> Y) (Rel : X -> Y -> Prop) p q n :
-  (forall a b, Rel a b -> Rel (D a) (E b)) -> Rel p q -> Forall2 Rel (taylor_list D p n) (taylor_list E q n).
-Proof.
-  intros HD Hpq. induction n; simpl; constructor; auto.
-  apply HD. destruct IHn; simpl; auto.
 Qed.
 
 Section FormalSolution.
@@ -218,7 +207,8 @@ Proof.
 Qed.
 
 Theorem formal_solution_unique phi :
-  formal_solution phi -> forall p, phi p == taylor_map p.
+  formal_solution phi ->
+  forall p, phi p == taylor_map p.
 Proof.
   intros [_ Hderiv Hhead] p n; revert p; induction n; intros p.
   - apply Hhead.

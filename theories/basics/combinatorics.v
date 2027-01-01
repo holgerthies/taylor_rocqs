@@ -71,31 +71,6 @@ Context `{SemiRing} `{He : @EmbedNat A _ _}.
 Context `{invSn : (Sn_invertible (A := A) (H:=_) (R_rawRing := _) (H0 := H0))}.
 Add Ring TRing: (ComSemiRingTheory (A := A)). 
 
-Lemma fact_invfact n : [n]! * ![n] == 1. 
-Proof.
-  induction n.
-  simpl.
-  ring.
-  simpl.
-  rewrite embNat_S.
-  ring_simplify.
-  rewrite mulC.
-  rewrite (mulC (embNat  _)).
-  rewrite <-!(mulA ![n]).
-  rewrite (mulC ![n]).
-  rewrite IHn.
-  ring_simplify.
-  rewrite mulA.
-  rewrite IHn.
-  ring_simplify.
-  setoid_replace (embNat n * inv_Sn n + inv_Sn n ) with (ntimes (S n) 1 * inv_Sn n).
-  rewrite inv_Sn_spec;reflexivity.
-  rewrite <-ntimes_spec.
-  rewrite mulC, <-ntimes_mult.
-  setoid_rewrite mul1.
-  simpl;ring.
-Qed.
-
 Lemma ntimes_invfact n x : ntimes (S n) (inv_factorial (S n) * x) == (inv_factorial n * x).
 Proof.
   rewrite !ntimes_mult.

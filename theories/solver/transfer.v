@@ -61,14 +61,6 @@ Proof.
   intros F Rx. induction F; simpl; auto.
 Qed.
 
-Lemma sum_rel f g n : (forall i, (i < n)%nat -> R (f i) (g i)) -> R (sum f n) (sum g n).
-Proof.
-  intros F. unfold sum.
-  assert (G : forall i, In i (seq 0 n) -> R (f i) (g i)) by (intros i Hi; apply in_seq in Hi; apply F; lia).
-  clear F. induction (seq 0 n); simpl; auto.
-  apply Radd; [apply G; left|apply IHl; intros; apply G; right]; auto.
-Qed.
-
 End Transfer.
 
 Fixpoint mrel {X Y : Type} (R : X -> Y -> Prop) (n : nat) : @mpoly X n -> @mpoly Y n -> Prop :=
@@ -111,7 +103,10 @@ Qed.
 Lemma const_to_mpoly_rel n x y : R x y -> mrel R n (const_to_mpoly n x) (const_to_mpoly n y).
 Proof. intros. induction n; simpl; auto. Qed.
 
-Lemma eval_tuple_rel n (p : @mpoly X n) q t u : mrel R n p q -> trel R t u -> R (eval_tuple p t) (eval_tuple q u).
+Lemma eval_tuple_rel n (p : @mpoly X n) q t u :
+  mrel R n p q ->
+  trel R t u ->
+  R (eval_tuple p t) (eval_tuple q u).
 Proof.
   revert p q. induction n; intros p q Hp Ht; simpl; auto.
   destruct (destruct_tuple_cons t) as [x [t' ->]].

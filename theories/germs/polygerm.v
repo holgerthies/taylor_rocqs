@@ -237,8 +237,10 @@ Lemma derivatives_coeff (q : @mpoly E (S d)) a :
   T q a == ntimes (idx_fact a) (poly_coeff q (to_tuple (S d) a)).
 Proof. unfold derivatives, eval_at. apply poly_deriv_coeff. Qed.
 
-Lemma derivatives_l1 (w : R) (rho : Q) (q : @mpoly E (S d)) L : 0 <= w ->
-  (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> NoDup L ->
+Lemma derivatives_l1 (w : R) (rho : Q) (q : @mpoly E (S d)) L :
+  0 <= w ->
+  (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) ->
+  NoDup L ->
   weighted_sum (T q) rho L <= mpoly_norm (S d) w q.
 Proof.
   intros Hw0 Hw HL.
@@ -254,7 +256,7 @@ Proof.
   rewrite (mulC (inject_Q k) x), mulA, <- archimedean.Qmult, Eq, <- Hw; apply le_refl.
 Qed.
 
-Theorem poly_iter_bound (fs : (@mpoly E (S d))^(S d)) j w rho M n : (j < S d)%nat -> (0 < rho)%Q -> 0 <= w ->
+Lemma poly_iter_bound (fs : (@mpoly E (S d))^(S d)) j w rho M n : (j < S d)%nat -> (0 < rho)%Q -> 0 <= w ->
   (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= M)%Q ->
   mpoly_vec_norm w fs <= inject_Q M ->
   `|(Nat.iter (S n) (lie_deriv fs) (poly_comp1 j)).[0%alg]|
@@ -277,8 +279,12 @@ Proof.
     eapply le_trans; [apply mpoly_vec_norm_nth, Hj|exact HF].
 Qed.
 
-Corollary poly_coeff_rate (fs : (@mpoly E (S d))^(S d)) j w rho q n : (j < S d)%nat -> (0 < rho)%Q -> 0 <= w ->
-  (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) -> (0 <= q)%Q ->
+Corollary poly_coeff_rate (fs : (@mpoly E (S d))^(S d)) j w rho q n :
+  (j < S d)%nat ->
+  (0 < rho)%Q ->
+  0 <= w ->
+  (forall n, npow w n == inject_Q (rho ^ Z.of_nat n)) ->
+  (0 <= q)%Q ->
   mpoly_vec_norm w fs <= inject_Q q ->
   `|![n] *: (Nat.iter n (lie_deriv fs) (poly_comp1 j)).[0%alg]| <= inject_Q rho * npow (inject_Q (Qmake 27 8 * q / rho)) n.
 Proof.
@@ -344,7 +350,7 @@ Qed.
 
 Definition poly_solution_comp (i : nat) : H[nat, K] := taup (poly_comp1 i).
 
-Theorem taylor_map_poly_comp p : taup p == hcomp poly_solution_comp (expand p).
+Lemma taylor_map_poly_comp p : taup p == hcomp poly_solution_comp (expand p).
 Proof.
   rewrite taylor_map_expand, (taylor_map_comp (tuple_map expand F) (expand p)).
   apply hcomp_pdiff_ext. intros i Hi.
@@ -353,7 +359,7 @@ Proof.
   rewrite (tuple_map_nth expand F i 0 0) by exact Hi. symmetry. apply taylor_map_expand.
 Qed.
 
-Theorem polynomial_formal_ivp i : (i < d)%nat ->
+Lemma polynomial_formal_ivp i : (i < d)%nat ->
   pdiff 0 (poly_solution_comp i) == hcomp poly_solution_comp (expand (F\_i))
   /\ hhead (poly_solution_comp i) == y0\_i.
 Proof.
@@ -582,8 +588,9 @@ Proof.
     unfold h; rewrite (coeff_outside (S d) q B a) by (unfold B; lia || exact Ha); ring.
 Qed.
 
-Theorem poly_germ_eval (g : germ (J := multi_index (S d)) (E := E)) q :
-  (forall a, germ_coeffs g a == T q a) -> forall (x : E^(S d)) Hx, germ_eval g x Hx == q.[x].
+Lemma poly_germ_eval (g : germ (J := multi_index (S d)) (E := E)) q :
+  (forall a, germ_coeffs g a == T q a) ->
+  forall (x : E^(S d)) Hx, germ_eval g x Hx == q.[x].
 Proof.
   intros Hg x Hx. set (N0 := S (S d * pbound (S d) q)).
   set (v := germ_eval g x Hx). set (M := germ_bound g).

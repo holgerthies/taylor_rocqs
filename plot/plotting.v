@@ -48,7 +48,7 @@ Let F := ball_rhs w d ivp.(ivp_rhs).
 Fixpoint segment_points Fo Do o (n : nat) (p : GQ * cball^(S d)) : list (GQ * cball^(S d)) :=
   match n with O => [] | S n' =>
     match run w Fo Do (const_order N [s]) (snd p) with None => [] | Some y =>
-      let h := Qmake 1 (Z.to_pos (Z.shiftl 1 s)) in
+      let h := step_length s in
       let p' := (mkGQ (Qred (gre (fst p) + gre o * h)) (Qred (gim (fst p) + gim o * h)), y) in
       p' :: segment_points Fo Do o n' p' end end.
 
@@ -76,7 +76,7 @@ Declare ML Module "taylor_plot.plugin".
 
 (* the row that digits_fast n x prints *)
 Definition digits_row (n : nat) (x : BReal) : list (list Z) :=
-  let '(a, b) := digits n x in [[Z.of_nat n; Qnum a; Qnum b]].
+  let '(a, b) := digits n x in [[Z.of_nat (S n); Qnum a; Qnum b]].
 
 (** * Other pictures *)
 
