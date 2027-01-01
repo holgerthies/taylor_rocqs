@@ -1,30 +1,55 @@
--I .
--R . TR
-plot_plugin.mlpack
-g_plot_plugin.mlg
-plot.v
-tuple.v
-algebra.v
-archimedean.v
-combinatorics.v
-functions.v
-polynomial.v
-abstractpowerseries.v
-ode.v
-odebounds.v
-realanalytic.v
-pivp.v
-coqrationals.v
-coqreals.v
-examples.v
-interval.v
-interval_string.v
-iode.v
-polyrel.v
-taylor_correct.v
-iode_correct.v
-demo_prelude.v
-# example (benchmarks) can take a long time
-# so its better to run/compile them separately
-# cauchyreal_examples.v
-# interval_examples.v
+-R theories TR
+
+theories/basics/tuple.v
+theories/basics/algebra.v
+theories/basics/archimedean.v
+theories/basics/combinatorics.v
+theories/basics/powers.v
+theories/polynomials/polynomial.v
+theories/polynomials/mpolynomial.v
+theories/polynomials/polydiff.v
+theories/series/multiindex.v
+theories/series/hurwitz.v
+theories/series/formalsolution.v
+theories/series/hurwitzcomp.v
+theories/analysis/normedspace.v
+theories/analysis/complex.v
+theories/analysis/derivative.v
+theories/analysis/powerseries.v
+theories/analysis/odesolution.v
+theories/analysis/polyode.v
+theories/germs/germ.v
+theories/germs/germeval.v
+theories/germs/solutionbounds.v
+theories/germs/polygerm.v
+theories/germs/germcomp.v
+theories/germs/analytic.v
+theories/germs/germode.v
+theories/balls/ball.v
+theories/balls/arithmetic.v
+theories/balls/ballreals.v
+theories/balls/rounding.v
+theories/balls/complexball.v
+theories/solver/polyivp.v
+theories/solver/transfer.v
+theories/solver/taylorcoeffs.v
+theories/solver/coefficients.v
+theories/solver/polystep.v
+theories/solver/trajectory.v
+theories/solver/ballstep.v
+theories/solver/ballsolver.v
+theories/solver/real_solver.v
+theories/solver/correctness.v
+theories/solver/complextime.v
+theories/solver/stepbounds.v
+theories/solver/error.v
+theories/solver/reach.v
+theories/solver/complex_solver.v
+theories/solver/streaming.v
+theories/solver/output.v
+theories/solver/intballs.v
+theories/examples/testsystems.v
+theories/examples/existence.v
+
+# The files in examples/ are compiled separately: the benchmarks take a long
+# time, and some of the files in examples/ start the plotting script.  See the README.

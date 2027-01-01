@@ -1,0 +1,35 @@
+opam-version: "2.0"
+synopsis: "A Taylor-series solver for analytic ODEs, verified in Rocq"
+description: """
+A Rocq formalization of a constructive Taylor-series method for multivariate
+analytic ordinary differential equations: the solver, its correctness proof,
+and two ways of running it - exact reals and ball arithmetic.
+
+Installs the library under the logical directory TR.
+"""
+maintainer: "Holger Thies <info@holgerthies.com>"
+authors: "Holger Thies"
+license: "MIT"
+homepage: "https://github.com/holgerthies/taylor_rocqs"
+bug-reports: "https://github.com/holgerthies/taylor_rocqs/issues"
+dev-repo: "git+https://github.com/holgerthies/taylor_rocqs.git"
+
+depends: [
+  "rocq-core" {>= "9.2" & < "9.3~"}
+  "rocq-stdlib" {>= "9.2" & < "9.3~"}
+]
+
+build: [
+  ["rocq" "makefile" "-f" "_CoqProject" "-o" "Makefile"]
+  [make "-j%{jobs}%"]
+]
+install: [make "install"]
+
+tags: [
+  "keyword:ordinary differential equations"
+  "keyword:analytic functions"
+  "keyword:Taylor series"
+  "keyword:exact real arithmetic"
+  "keyword:ball arithmetic"
+  "logpath:TR"
+]

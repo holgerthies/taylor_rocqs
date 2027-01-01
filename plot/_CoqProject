@@ -1,0 +1,9 @@
+-I src
+-R ../theories TR
+-R . TRPlot
+CAMLPKGS = "-package rocq-runtime.plugins.extraction"
+
+src/META.taylor_plot
+src/taylor_plot.mlpack
+src/g_taylor_plot.mlg
+plotting.v
