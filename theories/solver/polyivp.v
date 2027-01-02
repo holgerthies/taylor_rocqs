@@ -30,7 +30,7 @@ Context {K : Type} `{K_rawRing : RawRing (A := K)}.
 Context {d : nat}.
 
 Definition poly_lie_deriv (F : (@mpoly K d)^d) (p : @mpoly K d) : @mpoly K d :=
-  sum (fun j => tuple_nth j F 0 * poly_pdiff j p) d.
+  sum (fun j => F\_j * poly_pdiff j p) d.
 End RawPolynomialLieDerivative.
 
 Section PolynomialLieDerivative.
@@ -104,10 +104,10 @@ Proof.
   rewrite IH by (simpl in Hk; lia). f_equal. lia.
 Qed.
 
-(* the coefficients sc n (P_n(y)) for l = [P_N, ..., P_0]; with sc n c = c / n! these are the
+(* the coefficients sc n (P_n(y)) for l = [P_N, ..., P_0]. With sc n c = c / n! these are the
    coefficients of T_N *)
 Definition taylor_coeffs_with (sc : nat -> A -> A) {d} (l : list (@mpoly A (S d))) (y : A^(S d)) : @poly A :=
-  scale_coeffs sc 0 (rev' (map (fun q => eval_tuple q y) l)).
+  scale_coeffs sc 0 (rev' (map (fun q => q.[y]) l)).
 
 Definition taylor_value_with {K : Type} (act : K -> A -> A) (sc : nat -> A -> A) {d}
   (l : list (@mpoly A (S d))) (y : A^(S d)) (t : K) : A :=
@@ -121,8 +121,8 @@ Lemma taylor_coeffs_with_nth sc {d} (l : list (@mpoly A (S d))) y k :
 Proof.
   intros Hk. unfold taylor_coeffs_with, rev'. rewrite <- rev_alt.
   rewrite scale_coeffs_nth by (rewrite length_rev, length_map; exact Hk).
-  rewrite <- map_rev, (nth_indep _ _ ((fun q => eval_tuple q y) 0)) by (rewrite length_map, length_rev; exact Hk).
-  rewrite (map_nth (fun q => eval_tuple q y)). reflexivity.
+  rewrite <- map_rev, (nth_indep _ _ ((fun q => q.[y]) 0)) by (rewrite length_map, length_rev; exact Hk).
+  rewrite (map_nth (fun q => q.[y])). reflexivity.
 Qed.
 End TaylorGeneric.
 
@@ -210,7 +210,7 @@ Record APIVP {C : Type} {d : nat} := {
 }.
 Arguments Build_APIVP {C d} & ivp_rhs ivp_y0.
 
-(* the polynomials of an expression, with the coefficients mapped by inj; x - y is
+(* the polynomials of an expression, with the coefficients mapped by inj. Here x - y is
    x + (-1) y with -1 in C *)
 Section MakeIVP.
 Context {C : Type} `{C_opp : RawRingWithOpp (A := C)} {A : Type} `{A_rawRing : RawRing (A := A)} (inj : C -> A).

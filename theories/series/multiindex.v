@@ -9,7 +9,7 @@
          coefficient C(a, b)
      mi_of_degree n == the multi-indices of degree n
      wsum l g == the sum of k * g(b, c) over the decompositions (b, c, k) in l
-     IndexSet J == J is in bijection with N^d for some d (idx_dim); the operations
+     IndexSet J == J is in bijection with N^d for some d (idx_dim). The operations
          idx_add, splits, degree, idx_fact, of_degree and idx_unit are those of N^d
 
    Instances:

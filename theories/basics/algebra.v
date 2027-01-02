@@ -58,7 +58,7 @@ Infix "*" := mul : algebra_scope.
 Notation "1" := one : algebra_scope.
 Notation "0" := zero : algebra_scope.
 
-Notation "x \_ i" := (tuple_nth i x 0) (at level 2).
+Notation "x \_ i" := (tuple_nth i x 0) (at level 2) : algebra_scope.
  
 Class SemiRing `{R_rawRing : RawRing}   := {
 
@@ -544,7 +544,7 @@ destruct VectorRawRing.
 reflexivity.
 Qed.
 
-Lemma vec0_nth {m} : forall i,  tuple_nth i (0 : A^m) 0 = 0.
+Lemma vec0_nth {m} : forall i,  (0 : A^m)\_i = 0.
 Proof.
 induction m.
 intros.
@@ -559,7 +559,7 @@ rewrite tuple_nth_cons_tl.
 apply IHm.
 Qed.
 
-Lemma vec1_nth {m} : forall i,  (i < m) -> tuple_nth i (1 : A^m) 0 = 1.
+Lemma vec1_nth {m} : forall i,  (i < m) -> (1 : A^m)\_i = 1.
 Proof.
 induction m; try lia.
 intros.
@@ -571,7 +571,7 @@ rewrite tuple_nth_cons_tl.
 apply IHm;lia.
 Qed.
 
-Lemma vec_plus_spec {m}  (x y : A^m) : forall i, i < m -> tuple_nth i (x+y) 0 == tuple_nth i x 0 + tuple_nth i y 0.
+Lemma vec_plus_spec {m}  (x y : A^m) : forall i, i < m -> (x+y)\_i == x\_i + y\_i.
 Proof.
 induction m;try lia.
 intros.
@@ -587,7 +587,7 @@ rewrite IHm;try lia.
 reflexivity.
 Qed.
 
-Lemma vec_mult_spec {m}  (x y : A^m) : forall i, i < m -> tuple_nth i (x*y) 0 == tuple_nth i x 0 * tuple_nth i y 0.
+Lemma vec_mult_spec {m}  (x y : A^m) : forall i, i < m -> (x*y)\_i == x\_i * y\_i.
 Proof.
 induction m;try lia.
 intros.
@@ -605,7 +605,7 @@ Qed.
 
 Definition scalar_mult {m} (x : A) (y : A^m) := tuple_map (mul x) y. 
 
-Lemma scalar_mult_spec {m} x y : forall i, i<m -> tuple_nth i (@scalar_mult m x y) 0 == x * (tuple_nth i y 0).
+Lemma scalar_mult_spec {m} x y : forall i, i<m -> (@scalar_mult m x y)\_i == x * y\_i.
 Proof.
   intros.
   unfold scalar_mult.
@@ -695,7 +695,7 @@ Context `{PartialDifferentialRing}.
 
 Definition pdiff_tuple {m} (i : nat) (y : A^m)  :  A^m := tuple_map (pdiff i) y.
 
-Lemma pdiff_tuple_nth {m}  (x : A^m) n : forall i, i < m -> tuple_nth i (pdiff_tuple n x) 0 == pdiff n (tuple_nth i x 0).
+Lemma pdiff_tuple_nth {m}  (x : A^m) n : forall i, i < m -> (pdiff_tuple n x)\_i == pdiff n x\_i.
 Proof.
  intros.
  unfold pdiff_tuple.

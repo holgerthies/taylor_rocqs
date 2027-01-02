@@ -79,7 +79,7 @@ Lemma end_bounded (Y : R -> E^(S d)) (T B : Q) w N pre y_balls : (0 <= w)%Z ->
   bounded_by (CR := CR) (E := E) w b (B + bt_diam w b) (bt_diam w b).
 Proof.
   intros w0 [Y0 DY] HB HT Hbrun i Hi b. unfold brun in Hbrun.
-  assert (Yb : inbE w (tuple_nth i (Y (inject_Q (time pre))) zero) (tuple_nth i y_balls (bt_zero w))).
+  assert (Yb : inbE w (Y (inject_Q (time pre)))\_i (tuple_nth i y_balls (bt_zero w))).
   { destruct pre as [|s pre'].
     - cbn [run] in Hbrun. injection Hbrun as <-. change (time nil) with 0%Q.
       refine (inbE_proper w _ _ _ _ (y0_inb D w w0 i Hi zero (bt_zero w))).
@@ -96,21 +96,21 @@ Proof.
       pose proof (U Y (pair Y0 (solution_restrict _ _ _ _ _ _ (le_refl _) L DY)) _ I) as UY.
       refine (inbE_proper w _ _ _ _ X). apply tuple_nth_proper; [symmetry; exact UY|reflexivity]. }
   assert (I : in_interval (inject_Q 0) (inject_Q T) (inject_Q (time pre) : CRcarrier CR)) by (split; apply Qle; [apply time_nonneg|exact HT]).
-  specialize (HB _ I i ltac:(lia)).
+  specialize (HB _ I i ltac:(lia)). rewrite (tuple_nth_indep _ i vzero zero) in HB by lia.
   fold b in Yb. pose proof (bound_nonneg _ _ HB). pose proof (bound_nonneg _ _ (inbE_diam w _ _ b w0 Yb Yb)).
   split; [lra|]. split; [|split; [auto|apply Qle_refl]]. intros x Hx.
-  rewrite Qplus, addC. rewrite (vadd_vsub x (tuple_nth i (Y (inject_Q (time pre))) zero)).
+  rewrite Qplus, addC. rewrite (vadd_vsub x (Y (inject_Q (time pre)))\_i).
   apply (le_trans _ _ _ (norm_triangle _ _)). exact (le_le_plus_le _ _ _ _ (inbE_diam w _ _ b w0 Hx Yb) HB).
 Qed.
 End EndPoints.
 
-Lemma time_snoc pre s : Qeq (time (pre ++ cons s nil)) (time pre + (step_length s)).
+Lemma time_snoc pre s : (time (pre ++ cons s nil) == time pre + (step_length s))%Q.
 Proof. unfold time. rewrite !Qred_correct, fold_left_app. reflexivity. Qed.
 
 Local Notation e2 k := (inject_Z (Z.shiftl 1 k)).
 
-Lemma time_step w s tn l : (0 <= s <= w)%Z -> Qeq (tn # Z.to_pos (Z.shiftl 1 w)) (time l) ->
-  Qeq (tn + Z.shiftl 1 (w - s) # Z.to_pos (Z.shiftl 1 w)) (time (l ++ (s :: nil))).
+Lemma time_step w s tn l : (0 <= s <= w)%Z -> (tn # Z.to_pos (Z.shiftl 1 w) == time l)%Q ->
+  (tn + Z.shiftl 1 (w - s) # Z.to_pos (Z.shiftl 1 w) == time (l ++ (s :: nil)))%Q.
 Proof.
   intros Hs Tn. rewrite time_snoc, <- Tn.
   assert (Ew : Z.shiftl 1 w = (Z.shiftl 1 (w - s) * Z.shiftl 1 s)%Z) by (rewrite !Z.shiftl_1_l, <- Z.pow_add_r by lia; f_equal; lia).
@@ -126,7 +126,7 @@ Context {C : Type} `{RawRingWithOpp (A := C)} {E Bt : Type} `{CB : CoeffBall C B
 Context {d : nat} {ivp : APIVP (C := C) (d := S d)} (D : ivp_data (E := E) ivp) (T : Q).
 
 Lemma steps_before w N j : forall k l tn y,
-  Qeq (tn # Z.to_pos (Z.shiftl 1 w)) (time (map fst (rev l))) ->
+  (tn # Z.to_pos (Z.shiftl 1 w) == time (map fst (rev l)))%Q ->
   (forall m, (m < length l)%nat -> time (map fst (firstn m (rev l))) <= T) ->
   let l' := snd (approx_run_aux (ivp := ivp) T w N j k l tn y) in
   forall m, (m < length l')%nat -> time (map fst (firstn m l')) <= T.
@@ -170,21 +170,21 @@ Proof. intros t0. unfold diam_bound. pose proof (Qmult_le_l' _ _ _ eta0 (qpow_ge
 Lemma growth t h : 0 <= t <= T -> 0 <= h -> (1 + (a + 1) * h) * qpow (1 + t) n <= qpow (1 + t + h) n.
 Proof.
   intros [t0 tT] h0. set (x := h / (1 + t)).
-  assert (Ex : Qeq (x * (1 + t)) h) by (unfold x; field; lra).
+  assert (Ex : (x * (1 + t) == h)%Q) by (unfold x; field; lra).
   assert (x0 : 0 <= x) by (apply Qle_shift_div_l; lra).
-  assert (E : Qeq (1 + t + h) ((1 + t) * (1 + x))) by (rewrite <- Ex at 1; ring).
+  assert (E : (1 + t + h == (1 + t) * (1 + x))%Q) by (rewrite <- Ex at 1; ring).
   rewrite (qpow_eq _ _ n E), qpow_mul, Qmult_comm. apply Qmult_le_l'; [apply qpow_nonneg; lra|].
   apply (Qle_trans _ (1 + inject_Z (Z.of_nat n) * x)); [|apply bernoulli, x0].
   assert ((a + 1) * (1 + t) <= inject_Z (Z.of_nat n)) by (apply (Qle_trans _ ((a + 1) * (T + 1))); [apply Qmult_le_l'; lra|exact Hn]).
   assert ((a + 1) * (1 + t) * x <= inject_Z (Z.of_nat n) * x) by (apply Qmult_le_compat_r; assumption).
-  assert (Qeq ((a + 1) * h) ((a + 1) * (1 + t) * x)) by (rewrite <- Ex at 1; ring). lra.
+  assert ((a + 1) * h == (a + 1) * (1 + t) * x)%Q by (rewrite <- Ex at 1; ring). lra.
 Qed.
 
-Lemma gronwall_step t h t' d d' : 0 <= t <= T -> 0 <= h -> Qeq t' (t + h) ->
+Lemma gronwall_step t h t' d d' : 0 <= t <= T -> 0 <= h -> (t' == t + h)%Q ->
   d <= diam_bound t -> d' <= (1 + a * h) * d + eta * h -> d' <= diam_bound t'.
 Proof.
   intros t0 h0 Et Hd Hd'. pose proof (growth t h t0 h0) as Gr. pose proof (qpow_ge1 t (proj1 t0)) as Q1'.
-  assert (E : Qeq (1 + t + h) (1 + t')) by (rewrite Et; ring). rewrite (qpow_eq _ _ n E) in Gr.
+  assert (E : (1 + t + h == 1 + t')%Q) by (rewrite Et; ring). rewrite (qpow_eq _ _ n E) in Gr.
   assert (x0 : 0 <= a * h) by (apply Qmult_le_0_compat; assumption).
   assert (X := Qmult_le_l' _ _ (1 + a * h) ltac:(lra) Hd). unfold diam_bound in *.
   set (q := qpow (1 + t) n) in *. set (q' := qpow (1 + t') n) in *.
@@ -309,8 +309,8 @@ Proof.
   intros t0 tT He. pose proof eta_nonneg. pose proof (ulp_p g g0) as Up.
   assert (eta * qpow (1 + t) n <= eta * qpow (2 + Qabs T) n) by (apply Qmult_le_l'; [assumption|apply qpow_mono; lra]).
   pose proof (Qmult_le_compat_r _ _ (ulp g) He ltac:(discriminate)) as X.
-  assert (Qeq (eps * e2 g * ulp g) eps) by (transitivity (eps * (ulp g * e2 g)); [ring|rewrite Up; ring]).
-  assert (Qeq (2 * (C0 * qpow (2 + Qabs T) n) * ulp g) (2 * (eta * qpow (2 + Qabs T) n))) by (unfold eta; ring).
+  assert (eps * e2 g * ulp g == eps)%Q by (transitivity (eps * (ulp g * e2 g)); [ring|rewrite Up; ring]).
+  assert (2 * (C0 * qpow (2 + Qabs T) n) * ulp g == 2 * (eta * qpow (2 + Qabs T) n))%Q by (unfold eta; ring).
   unfold diam_bound. lra.
 Qed.
 
@@ -366,7 +366,7 @@ Proof.
     assert (X : c * ulp w * e2 (s + g) <= c * ulp w * e2 w) by (apply Qmult_le_l'; [apply Qmult_le_0_compat; [lra|discriminate]|assumption]).
     rewrite <- (Qmult_assoc c (ulp w) (e2 w)), (ulp_p w w_nonneg) in X. lra. }
   apply (Qmult_le_r _ _ (e2 (s + g))); [apply e2_pos; pose proof g0; lia|].
-  assert (Heq : Qeq (eta * h * e2 (s + g)) C0).
+  assert (Heq : (eta * h * e2 (s + g) == C0)%Q).
   { rewrite shiftl_add by (exact s0 || exact g0). pose proof (ulp_p g g0) as Up.
     transitivity (C0 * (ulp g * e2 g) * (h * e2 s)); [unfold eta; ring|rewrite Up, hs; ring]. }
   rewrite Heq. unfold C0, K. lra.
@@ -406,14 +406,14 @@ Lemma error_invariant_steps steps : forall y, srun (ivp := ivp) w N j steps (bal
 Proof.
   induction steps as [|s steps IH] using rev_ind; intros y Hrun Tl.
   - injection Hrun as <-. pose proof (e2_pos w w_nonneg) as Ew. pose proof I0_nonneg as i0.
-    intros i Hi. unfold ball_y0. rewrite (tuple_map_nth _ _ _ _ (tuple_nth i (start D) zero)) by auto.
+    intros i Hi. unfold ball_y0. rewrite (tuple_map_nth _ _ _ _ (start D)\_i) by auto.
     apply (Qle_trans _ (I0 * ulp w)).
     { change (time nil) with 0 in Tl.
       assert (In : in_interval (inject_Q 0) (inject_Q T) (inject_Q 0 : CRcarrier CR)) by (split; [apply le_refl|apply Qle; exact Tl]).
-      pose proof (HB _ In i ltac:(lia)) as Bi.
-      assert (Sb : CRle CR (norm (tuple_nth i (start D) zero)) (inject_Q (Qabs B))).
-      { apply (le_trans _ (norm (tuple_nth i (Y (inject_Q 0)) zero))).
-        - assert (E0 : SetoidClass.equiv (tuple_nth i (start D) zero) (tuple_nth i (Y (inject_Q 0)) zero)) by (apply tuple_nth_proper; [symmetry; exact (fst HY)|reflexivity]).
+      pose proof (HB _ In i ltac:(lia)) as Bi. rewrite (tuple_nth_indep _ i vzero zero) in Bi by lia.
+      assert (Sb : CRle CR (norm (start D)\_i) (inject_Q (Qabs B))).
+      { apply (le_trans _ (norm (Y (inject_Q 0))\_i)).
+        - assert (E0 : SetoidClass.equiv (start D)\_i (Y (inject_Q 0))\_i) by (apply tuple_nth_proper; [symmetry; exact (fst HY)|reflexivity]).
           rewrite E0. apply le_refl.
         - apply (le_trans _ _ _ Bi). apply Qle, Qle_Qabs. }
       rewrite (tuple_nth_indep (start D) i _ zero) by auto.
@@ -513,8 +513,8 @@ Proof.
   assert (He : C0 * ulp g <= eta).
   { assert (X : C0 / eta <= e2 g) by (apply (Qle_trans _ _ _ G1), e2_mono; lia).
     apply (Qmult_le_compat_r _ _ (eta * ulp g)) in X; [|apply Qmult_le_0_compat; [lra|discriminate]].
-    assert (E1 : Qeq (C0 / eta * (eta * ulp g)) (C0 * ulp g)) by (field; lra).
-    assert (E2 : Qeq (e2 g * (eta * ulp g)) eta).
+    assert (E1 : (C0 / eta * (eta * ulp g) == C0 * ulp g)%Q) by (field; lra).
+    assert (E2 : (e2 g * (eta * ulp g) == eta)%Q).
     { transitivity (eta * (ulp g * e2 g)); [ring|]. rewrite (ulp_p g g0). ring. }
     lra. }
   exists g, (Lx + g + g)%Z. split; [exact g0|]. intros w k Hw l i Hi.
@@ -543,7 +543,7 @@ Proof.
   intros steps y Hrun T0 Tl. apply (diam_small w g N j ltac:(lia) j0 N1 NN ltac:(lia) ltac:(lia) Gb steps y eps Hrun T0 Tl).
   assert (X : 2 * (C0 * qpow (2 + Qabs T) n) / eps <= e2 g) by (apply (Qle_trans _ _ _ J4), e2_mono; lia).
   apply (Qmult_le_compat_r _ _ eps) in X; [|lra]. rewrite (Qmult_comm eps).
-  assert (Qeq (2 * (C0 * qpow (2 + Qabs T) n) / eps * eps) (2 * (C0 * qpow (2 + Qabs T) n))) by (field; lra). lra.
+  assert (2 * (C0 * qpow (2 + Qabs T) n) / eps * eps == 2 * (C0 * qpow (2 + Qabs T) n))%Q by (field; lra). lra.
 Qed.
 
 Lemma run_extends_bounded : exists c0, forall w N j, (1 <= N <= Nmax)%nat -> (0 <= j)%Z -> (c0 <= (j + 2) * Z.of_nat N)%Z -> (c0 + j <= w)%Z ->
@@ -578,7 +578,7 @@ Lemma bounded_solution (Y : R -> E^(S d)) (T : Q) :
 Proof.
   intros HY.
   destruct (differentiable_bounded _ _ _ _ (snd HY)) as [B [_ HB]].
-  exists B. intros t It i Hi. rewrite (tuple_nth_default (Y t) i zero (vzero (CR := CR))) by lia.
+  exists B. intros t It i Hi.
   assert (Hi' : (i < S d)%nat) by lia.
   exact (CRle_trans _ _ _ (norm_le_max_norm (CR := CR) (Y t) i Hi') (HB t It)).
 Qed.

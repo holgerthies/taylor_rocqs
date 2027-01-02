@@ -77,7 +77,7 @@ Local Open Scope Q_scope.
 Lemma Pq : Zpos P = Z.shiftl 1 w.
 Proof. apply (P_spec w w0). Qed.
 
-Lemma Qmake_add a b : Qeq ((a + b)%Z # P) ((a # P) + (b # P)).
+Lemma Qmake_add a b : (((a + b)%Z # P) == (a # P) + (b # P))%Q.
 Proof. unfold Qeq, QArith_base.Qplus. simpl. rewrite ?Pos2Z.inj_mul. ring. Qed.
 
 Lemma shr_round X : 0 <= (X # (P * P)) - (shr w X # P) <= 1 # P.
@@ -115,7 +115,7 @@ Lemma norm_center b : `|ccenter w b| == inject_Q (cn b # P).
 Proof.
   change (abs (inject_Q (cr b # P)) + abs (inject_Q (ci b # P)) == inject_Q (cn b # P)).
   rewrite !abs_inject_Q, <- Qplus. apply injectQ_proper. unfold cn.
-  change (Qeq (Qabs (cr b # P) + Qabs (ci b # P)) ((Z.abs (cr b) + Z.abs (ci b))%Z # P)).
+  change (Qabs (cr b # P) + Qabs (ci b # P) == ((Z.abs (cr b) + Z.abs (ci b))%Z # P))%Q.
   unfold Qeq. simpl. rewrite ?Pos2Z.inj_mul. ring.
 Qed.
 
@@ -137,7 +137,7 @@ Proof.
   split; [simpl; lia|]. assert (Z : 1 - ccenter w (cb_one w) == 0).
   { pose proof (Pq w w0) as Hp.
     split; cbn [re im minus add opp zero one cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_one cr ci].
-    - rewrite (injectQ_proper (Z.shiftl 1 w # P) 1%Q) by (change (Qeq (Z.shiftl 1%Z w # P) 1%Q); unfold Qeq; cbn [Qnum Qden]; rewrite Hp; lia). rewrite Q1; ring.
+    - rewrite (injectQ_proper (Z.shiftl 1 w # P) 1%Q) by (change ((Z.shiftl 1%Z w # P) == 1)%Q; unfold Qeq; cbn [Qnum Qden]; rewrite Hp; lia). rewrite Q1; ring.
     - rewrite (injectQ_proper (0%Z # P) 0%Q) by reflexivity; rewrite Q0; ring. }
   rewrite Z. cbn [norm cx_normed_space cnorm re im zero cx_rawRing].
   assert (N : abs (0 : R) + abs 0 == inject_Q 0%Q) by (rewrite <- (Q0 : inject_Q 0%Q == (0 : R)), abs_inject_Q, <- Qplus; reflexivity).
@@ -179,11 +179,11 @@ Proof.
   assert (Hr : `|(ca * cb - cm)%alg| == inject_Q (Qabs ((Xr # (P * P)) - (shr w Xr # P)) + Qabs ((Xi # (P * P)) - (shr w Xi # P)))%Q).
   { cbn [norm cx_normed_space cnorm].
     rewrite Qplus, <- !abs_inject_Q. apply add_proper; apply abs_proper.
-    - assert (Q1 : Qeq ((Xr # (P * P)) - (shr w Xr # P))%Q ((cr a # P) * (cr b # P) - (ci a # P) * (ci b # P) - (shr w Xr # P))%Q)
+    - assert (Q1 : ((Xr # (P * P)) - (shr w Xr # P) == (cr a # P) * (cr b # P) - (ci a # P) * (ci b # P) - (shr w Xr # P))%Q)
         by (unfold Qeq, Xr; simpl; rewrite ?Pos2Z.inj_mul; ring).
       rewrite (injectQ_proper _ _ Q1), !inject_Q_minus, !Qmult.
       cbn [re im minus add mul opp cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_mul cr ci] in *. unfold ca, cb, cm. cbn [ccenter cb_mul cr ci re im]. unfold Xr. ring.
-    - assert (Q2 : Qeq ((Xi # (P * P)) - (shr w Xi # P))%Q ((cr a # P) * (ci b # P) + (ci a # P) * (cr b # P) - (shr w Xi # P))%Q)
+    - assert (Q2 : ((Xi # (P * P)) - (shr w Xi # P) == (cr a # P) * (ci b # P) + (ci a # P) * (cr b # P) - (shr w Xi # P))%Q)
         by (unfold Qeq, Xi; simpl; rewrite ?Pos2Z.inj_mul; ring).
       rewrite (injectQ_proper _ _ Q2), !inject_Q_minus, Qplus, !Qmult.
       cbn [re im minus add mul opp cx_rawRing cx_rawRingWithOpp cx_opp ccenter cb_mul cr ci] in *. unfold ca, cb, cm. cbn [ccenter cb_mul cr ci re im]. unfold Xi. ring. }
@@ -192,9 +192,9 @@ Proof.
   pose proof (shr_round_abs w w0 Xr) as R1. pose proof (shr_round_abs w w0 Xi) as R2.
   set (Y := (cn a * ce b + cn b * ce a + ce a * ce b)%Z).
   pose proof (shr_up_round w w0 Y) as U.
-  assert (EY : Qeq ((ce a # P) * (ce b # P) + (cn a # P) * (ce b # P) + (cn b # P) * (ce a # P))%Q (Y # (P * P))%Q)
+  assert (EY : ((ce a # P) * (ce b # P) + (cn a # P) * (ce b # P) + (cn b # P) * (ce a # P) == Y # (P * P))%Q)
     by (unfold Qeq, Y; simpl; rewrite ?Pos2Z.inj_mul; ring).
-  assert (E2 : Qeq ((shr_up w Y + 2)%Z # P)%Q ((shr_up w Y # P) + (1 # P) + (1 # P))%Q)
+  assert (E2 : (((shr_up w Y + 2)%Z # P) == (shr_up w Y # P) + (1 # P) + (1 # P))%Q)
     by (unfold Qeq; simpl; rewrite ?Pos2Z.inj_mul; ring).
   cbn [ce cb_mul]. fold Y. rewrite E2. rewrite EY. lra.
 Qed.

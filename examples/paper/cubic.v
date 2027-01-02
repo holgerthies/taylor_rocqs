@@ -19,7 +19,7 @@ Definition below := [0.5 +i -0.5; 1 +i 0].
 (* 40 bits, order 12, 2^8 steps per segment *)
 Goal True.
 plot_fast (paths cubic 40 12 8 [above; below]).
-(* the same inside Rocq, as in the paper, takes about 30 seconds *)
+(* the same inside Rocq, as in the paper *)
 (* plot (paths cubic 40 12 8 [above; below]). *)
 exact I.
 Qed.

@@ -2,7 +2,7 @@
    Normed spaces, Banach spaces and normed algebras over the constructive reals
 
    Structures:
-     VectorSpace E, NormedSpace E == (normed) vector spaces over the reals; the norm is
+     VectorSpace E, NormedSpace E == (normed) vector spaces over the reals. The norm is
          written `|x|
      BanachSpace E == a normed space in which fast Cauchy sequences have limits
      NormedAlgebra E == a commutative semiring that is a normed space with a
@@ -103,6 +103,7 @@ Declare Scope vec_scope.
 Delimit Scope vec_scope with V.
 Notation "x == y" := (equiv x y) : vec_scope.
 Notation "0" := vzero : vec_scope.
+Notation "x \_ i" := (tuple_nth i x vzero) (at level 2) : vec_scope.
 Notation "x + y" := (vadd x y) : vec_scope.
 Notation "- x" := (vopp x) : vec_scope.
 Notation "x - y" := (vsub x y) : vec_scope.
@@ -138,9 +139,9 @@ Context {E : Type} `{NormedSpace (CR := CR) E}.
 
 Lemma vscale_zero (x : E) : (0 *: x)%V == 0%V.
 Proof.
-  assert (Hd : vscale 0 x == vadd (vscale 0 x) (vscale 0 x))
+  assert (Hd : (0 *: x)%V == (0 *: x + 0 *: x)%V)
     by (rewrite <- vscale_addl; apply vscale_proper; [ring|reflexivity]).
-  transitivity (vadd (vadd (vscale 0 x) (vscale 0 x)) (vopp (vscale 0 x))).
+  transitivity (0 *: x + 0 *: x + - (0 *: x))%V.
   - rewrite vaddA, vaddI, vadd0; reflexivity.
   - rewrite <- Hd; apply vaddI.
 Qed.
@@ -152,10 +153,10 @@ Qed.
 
 Lemma vopp_scale (x : E) : (- x)%V == (opp 1 *: x)%V.
 Proof.
-  assert (Hi : vadd x (vscale (opp 1) x) == vzero).
+  assert (Hi : (x + (opp 1) *: x)%V == vzero).
   { rewrite <- (vscale1 x) at 1; rewrite <- vscale_addl, <- (vscale_zero x).
     apply vscale_proper; [ring|reflexivity]. }
-  rewrite <- (vadd0 (vopp x)), <- Hi, <- vaddA, (vaddC (vopp x) x), vaddI, vaddC, vadd0.
+  rewrite <- (vadd0 (- x)%V), <- Hi, <- vaddA, (vaddC (- x)%V x), vaddI, vaddC, vadd0.
   reflexivity.
 Qed.
 
@@ -164,7 +165,7 @@ Proof.
   assert (Ha : abs (opp 1) == 1).
   { assert (E1 : opp 1 == 0 - 1) by ring; assert (E2 : 1 - 0 == 1) by ring.
     rewrite E1, abs_minus_sym, E2, abs_pos; [reflexivity|apply le_0_1]. }
-  assert (Hn : `|vopp x| == `|x|) by (rewrite vopp_scale, norm_scale, Ha; ring).
+  assert (Hn : `|- x| == `|x|) by (rewrite vopp_scale, norm_scale, Ha; ring).
   assert (H2 : 0 <= `|x| + `|x|).
   { rewrite <- norm_vzero, <- (vaddI x); eapply le_trans; [apply norm_triangle|].
     rewrite Hn; apply le_refl. }
@@ -250,8 +251,8 @@ Proof. apply vaddI. Qed.
 
 Lemma vscale_vzero a : (a *: (0 : E) == 0)%V.
 Proof.
-  transitivity (vscale a (vscale 0 (vzero : E))); [rewrite vscale_zero; reflexivity|].
-  rewrite <- vscale_mul; transitivity (vscale 0 (vzero : E)); [apply vscale_proper; [ring|reflexivity]|apply vscale_zero].
+  transitivity (a *: (0 *: (vzero : E)))%V; [rewrite vscale_zero; reflexivity|].
+  rewrite <- vscale_mul; transitivity (0 *: (vzero : E))%V; [apply vscale_proper; [ring|reflexivity]|apply vscale_zero].
 Qed.
 
 Lemma vopp_vadd (u w : E) : (- (u + w) == - u + - w)%V.
@@ -263,7 +264,7 @@ Proof. rewrite !vopp_scale, <- !vscale_mul; apply vscale_proper; [ring|reflexivi
 Lemma vsub_vadd (u1 u2 w1 w2 : E) : (u1 + u2 - (w1 + w2) == u1 - w1 + (u2 - w2))%V.
 Proof.
   unfold vsub; rewrite vopp_vadd, !vaddA; apply vadd_proper; [reflexivity|].
-  rewrite <- !vaddA, (vaddC u2 (vopp w1)); reflexivity.
+  rewrite <- !vaddA, (vaddC u2 (- w1)%V); reflexivity.
 Qed.
 
 Lemma vopp_vzero : (- (0 : E) == 0)%V.
@@ -277,7 +278,7 @@ Qed.
 
 Lemma vopp_vopp (u : E) : (- (- u) == u)%V.
 Proof.
-  rewrite !vopp_scale, <- vscale_mul. transitivity (vscale 1 u); [apply vscale_proper; [ring|reflexivity]|apply vscale1].
+  rewrite !vopp_scale, <- vscale_mul. transitivity (1 *: u)%V; [apply vscale_proper; [ring|reflexivity]|apply vscale1].
 Qed.
 
 Lemma vscale_vsub a (u w : E) : (a *: (u - w) == a *: u - a *: w)%V.
@@ -293,11 +294,11 @@ Lemma vopp_vsub (u w : E) : (- (u - w) == w - u)%V.
 Proof. unfold vsub; rewrite vopp_vadd, vopp_vopp, vaddC; reflexivity. Qed.
 
 Lemma norm_vsub_sym (u w : E) : `|u - w| == `|w - u|.
-Proof. rewrite <- (norm_vopp (vsub w u)). apply norm_proper. symmetry. apply vopp_vsub. Qed.
+Proof. rewrite <- (norm_vopp (w - u)%V). apply norm_proper. symmetry. apply vopp_vsub. Qed.
 
 Lemma vsub_eq (u w : E) : `|u - w| <= 0 -> u == w.
 Proof.
-  intros Z. assert (N0 : `|vsub u w| == 0) by (apply le_anti_sym; [exact Z|apply norm_nonneg]).
+  intros Z. assert (N0 : `|u - w| == 0) by (apply le_anti_sym; [exact Z|apply norm_nonneg]).
   rewrite (vadd_vsub u w), (norm_zero _ N0); apply vadd0_l.
 Qed.
 
@@ -345,7 +346,7 @@ Context {E : Type} `{E_vs : VectorSpace (CR := CR) E}.
 
 Definition tuple_zero d : E^d := proj1_sig (seq_to_tuple (def := 0%V) (fun _ => 0%V) d).
 
-Lemma tuple_zero_nth d i : (i < d)%nat -> tuple_nth i (tuple_zero d) 0%V = 0%V.
+Lemma tuple_zero_nth d i : (i < d)%nat -> ((tuple_zero d)\_i)%V = 0%V.
 Proof. intros Hi. unfold tuple_zero. destruct seq_to_tuple as [t T]. simpl. apply T, Hi. Qed.
 
 Ltac pointwise := apply (tuple_nth_ext' _ _ vzero vzero); intros i Hi;
@@ -372,16 +373,16 @@ Defined.
 Lemma vzero_nth {d} i : (i < d)%nat -> tuple_nth i (0%V : E^d) 0%V = 0%V.
 Proof. apply tuple_zero_nth. Qed.
 
-Lemma vadd_nth {d} (x y : E^d) i : (i < d)%nat -> (tuple_nth i (x + y) 0 = tuple_nth i x 0 + tuple_nth i y 0)%V.
+Lemma vadd_nth {d} (x y : E^d) i : (i < d)%nat -> ((x + y)\_i = x\_i + y\_i)%V.
 Proof. apply tuple_map2_nth. Qed.
 
-Lemma vopp_nth {d} (x : E^d) i : (i < d)%nat -> (tuple_nth i (- x) 0 = - tuple_nth i x 0)%V.
+Lemma vopp_nth {d} (x : E^d) i : (i < d)%nat -> ((- x)\_i = - x\_i)%V.
 Proof. apply tuple_map_nth. Qed.
 
-Lemma vscale_nth {d} a (x : E^d) i : (i < d)%nat -> (tuple_nth i (a *: x) 0 = a *: tuple_nth i x 0)%V.
+Lemma vscale_nth {d} a (x : E^d) i : (i < d)%nat -> ((a *: x)\_i = a *: x\_i)%V.
 Proof. apply tuple_map_nth. Qed.
 
-Lemma vsub_nth {d} (x y : E^d) i : (i < d)%nat -> (tuple_nth i (x - y) 0 = tuple_nth i x 0 - tuple_nth i y 0)%V.
+Lemma vsub_nth {d} (x y : E^d) i : (i < d)%nat -> ((x - y)\_i = x\_i - y\_i)%V.
 Proof. intros Hi. unfold vsub at 1. rewrite vadd_nth, vopp_nth by exact Hi. reflexivity. Qed.
 End TupleSpace.
 
@@ -393,13 +394,13 @@ Definition max_norm {d} (x : E^d) : R := fold_right max 0 (map norm (proj1_sig x
 Lemma max_norm_nonneg {d} (x : E^d) : 0 <= max_norm x.
 Proof. apply fold_max_nonneg. Qed.
 
-Lemma norm_le_max_norm {d} (x : E^d) i : (i < d)%nat -> `|tuple_nth i x 0| <= max_norm x.
+Lemma norm_le_max_norm {d} (x : E^d) i : (i < d)%nat -> `|x\_i| <= max_norm x.
 Proof.
   intros Hi. apply fold_max_ub. rewrite tuple_nth_list. apply in_map, nth_In.
   destruct x as [l P]; simpl; lia.
 Qed.
 
-Lemma max_norm_lub {d} (x : E^d) c : 0 <= c -> (forall i, (i < d)%nat -> `|tuple_nth i x 0| <= c) -> max_norm x <= c.
+Lemma max_norm_lub {d} (x : E^d) c : 0 <= c -> (forall i, (i < d)%nat -> `|x\_i| <= c) -> max_norm x <= c.
 Proof.
   intros C Hc. apply fold_max_lub; [exact C|]. intros y Y.
   apply in_map_iff in Y. destruct Y as [z [<- Z]].
@@ -452,7 +453,7 @@ Qed.
 
 Lemma component_fast {d} (xn : nat -> E^d) i : (i < d)%nat ->
   (forall n, `|xn (S n) - xn n| <= npow inv2 (S n)) ->
-  forall n, `|tuple_nth i (xn (S n)) 0 - tuple_nth i (xn n) 0| <= npow inv2 (S n).
+  forall n, `|(xn (S n))\_i - (xn n)\_i| <= npow inv2 (S n).
 Proof.
   intros Hi F n. rewrite <- vsub_nth by exact Hi.
   apply (le_trans _ _ _ (norm_le_max_norm _ i Hi)). apply F.
@@ -465,7 +466,7 @@ Proof.
               | left Hi => proj1_sig (limit _ (component_fast xn i Hi F))
               | right _ => vzero end).
   destruct (seq_to_tuple (def := vzero) c d) as [x X].
-  exists x. intros n. apply (max_norm_lub (vsub x (xn n))); [apply npow_pos, inv_Sn_pos|].
+  exists x. intros n. apply (max_norm_lub (x - xn n)%V); [apply npow_pos, inv_Sn_pos|].
   intros i Hi. rewrite vsub_nth, X by auto. unfold c.
   destruct (lt_dec i d) as [Hi'|]; [|lia].
   apply (proj2_sig (limit _ (component_fast xn i Hi' F))).
@@ -549,13 +550,13 @@ Defined.
 Proof.
   constructor; intros.
   - apply (tuple_nth_ext' _ _ 0 0); intros i Hi. rewrite vec_plus_spec by auto.
-    rewrite (tuple_nth_default (vadd x y) i 0 vzero Hi), vadd_nth by exact Hi.
+    rewrite (tuple_nth_default (x + y)%V i 0 vzero Hi), vadd_nth by exact Hi.
     rewrite (tuple_nth_default x i vzero 0 Hi), (tuple_nth_default y i vzero 0 Hi). apply alg_add.
   - apply (tuple_nth_ext' _ _ 0 0); intros i Hi. rewrite vec0_nth.
     rewrite (tuple_nth_default (vzero : E^d) i 0 vzero Hi), vzero_nth by exact Hi. apply alg_zero.
   - apply (tuple_nth_ext' _ _ 0 0); intros i Hi.
     rewrite vec_mult_spec by auto.
-    rewrite (tuple_nth_default (vscale a x) i 0 vzero Hi), (tuple_nth_default (vscale a (x * y)) i 0 vzero Hi), !vscale_nth by exact Hi.
+    rewrite (tuple_nth_default (a *: x)%V i 0 vzero Hi), (tuple_nth_default (a *: (x * y)%alg)%V i 0 vzero Hi), !vscale_nth by exact Hi.
     rewrite (tuple_nth_default x i vzero 0 Hi), (tuple_nth_default (x * y) i vzero 0 Hi), vec_mult_spec by exact Hi.
     apply alg_scale_mul.
   - apply max_norm_lub; [apply mul_pos_pos; apply max_norm_nonneg|].
@@ -610,7 +611,7 @@ End AlgebraModule.
 Section TupleModule.
 Context {A E : Type} `{NormedAlgebra A} `{NormedSpace (CR := CR) E} `{!NormedModule A E}.
 
-Lemma act_nth {d} a (x : E^d) i : (i < d)%nat -> (tuple_nth i (tuple_map (act a) x) 0 = a · tuple_nth i x 0)%V.
+Lemma act_nth {d} a (x : E^d) i : (i < d)%nat -> ((tuple_map (act a) x)\_i = a · x\_i)%V.
 Proof. apply tuple_map_nth. Qed.
 
 #[global] Instance tuple_module d : NormedModule A (E^d).
@@ -640,7 +641,7 @@ Add Ring ARingM : (ComSemiRingTheory (A := A)).
 
 Lemma act_vscale_r a r (x : E) : (a · (r *: x) == r *: (a · x))%V.
 Proof.
-  transitivity (act a (act (vscale r 1) x)).
+  transitivity (a · ((r *: 1%alg) · x))%V.
   - apply act_proper; [reflexivity|]. rewrite act_vscale_l, act_one. reflexivity.
   - rewrite <- act_mul, mul_vscale_r, <- act_vscale_l. apply act_proper; [|reflexivity].
     apply vscale_proper; [reflexivity|ring].
@@ -648,7 +649,7 @@ Qed.
 
 Lemma act_vzero_r a : (a · (0 : E) == 0)%V.
 Proof.
-  transitivity (act a (vscale 0 (vzero : E))); [apply act_proper; [reflexivity|symmetry; apply vscale_zero]|].
+  transitivity (a · (0 *: (vzero : E)))%V; [apply act_proper; [reflexivity|symmetry; apply vscale_zero]|].
   rewrite act_vscale_r. apply vscale_zero.
 Qed.
 
@@ -661,7 +662,7 @@ Proof. rewrite !vopp_scale. apply act_vscale_r. Qed.
 Lemma act_vsub_l a b (x : E) : ((a - b) · x == a · x - b · x)%V.
 Proof. unfold vsub. rewrite act_vadd_l, act_vopp_l. reflexivity. Qed.
 
-Lemma act_zero (e : E) : act (0 : A) e == 0%V.
+Lemma act_zero (e : E) : ((0 : A)%alg · e)%V == 0%V.
 Proof. rewrite alg_zero, <- (vscale_zero (0%V : A)), act_vscale_l. apply vscale_zero. Qed.
 
 Lemma act_vsub_r a (x y : E) : (a · (x - y) == a · x - a · y)%V.
@@ -679,7 +680,7 @@ Lemma act_approx (P Q C P' Q' C' : E) h :
   (P - Q - h · C ==
   P - P' - (Q - Q') - h · (C - C') + (P' - Q' - h · C'))%V.
 Proof.
-  transitivity (vsub (vsub (vadd (vsub P P') P') (vadd (vsub Q Q') Q')) (act h (vadd (vsub C C') C'))).
+  transitivity (P - P' + P' - (Q - Q' + Q') - h · (C - C' + C'))%V.
   { rewrite <- !vadd_vsub; reflexivity. }
   rewrite act_vadd_r, !vsub_vadd; reflexivity.
 Qed.
@@ -722,7 +723,7 @@ Lemma act_pow_real {E : Type} `{NormedSpace (CR := CR) E} (t : R) n (y : E) :
   (act_pow (NormedModule0 := scalar_module) t n y == npow t n *: y)%V.
 Proof.
   induction n as [|n IH]; simpl; [symmetry; apply vscale1|].
-  change (vscale t (act_pow (NormedModule0 := scalar_module) t n y) == vscale (t * npow t n) y).
+  change ((t *: act_pow (NormedModule0 := scalar_module) t n y)%V == ((t * npow t n) *: y)%V).
   rewrite IH, vscale_mul; reflexivity.
 Qed.
 

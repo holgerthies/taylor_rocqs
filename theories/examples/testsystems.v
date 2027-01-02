@@ -1,6 +1,6 @@
 (* The initial value problems of the examples and benchmarks.  An IVP is a tuple of polynomials
    in vx, vy, vz (the first three variables) with the tuple of initial values.  The systems in
-   the usual notation, and where they come from, are listed in benchmarks/SYSTEMS.md; A1 to E5
+   the usual notation, and where they come from, are listed in benchmarks/SYSTEMS.md. A1 to E5
    are the names in DETEST.
 
    Right-hand sides that are not polynomial are rewritten with additional variables, which come
@@ -91,7 +91,7 @@ Definition square_ivp : APIVP (C := Qr) :=
 (* A2: y' = - y^3 / 2 *)
 Definition a2_ivp : APIVP (C := Qr) := {| ivp_rhs := t((-1#2)%Q * vx * vx * vx); ivp_y0 := t(1%Q) |}.
 
-(* CUBIC: y' = y^3, y(0) = 1, with solution 1 / sqrt (1 - 2 t), for complex time t; the
+(* CUBIC: y' = y^3, y(0) = 1, with solution 1 / sqrt (1 - 2 t), for complex time t. The
    solution has a branch point at t = 1/2 *)
 Definition cubic_ivp : APIVP (C := GQ) :=
   {| ivp_rhs := t(vx * vx * vx);
@@ -145,9 +145,7 @@ Definition coupled_vanderpol (mu x0 y0 : Q) : APIVP (C := Qr) :=
 Definition cvdp1_ivp := coupled_vanderpol 1 (7#5) (12#5).
 Definition cvdp2_ivp := coupled_vanderpol 2 (17#10) (12#5).
 
-(* CVDP3: the version of 2025 (Geretti et al., 2025) with the coupling b, here for b = 3 and
-   from another point of its initial set, as the two oscillators are equal from the centre;
-   until time 7 *)
+(* CVDP3: the version of Geretti et al. (2025) for b = 3, from another point of its initial set *)
 Definition cvdp3_ivp : APIVP (C := Qr) :=
   let x1 := PVar 0 in let y1 := PVar 1 in let x2 := PVar 2 in let y2 := PVar 3 in
   {| ivp_rhs := t(y1; (1%Q - x1 * x1) * y1 + 3%Q * (x2 - x1) - x1;
@@ -332,11 +330,9 @@ Definition b5_ivp : APIVP (C := Qr) :=
 Definition e4_ivp : APIVP (C := Qr) :=
   {| ivp_rhs := t(vy; (4#125)%Q - (2#5)%Q * vy * vy); ivp_y0 := t(30%Q; 0%Q) |}.
 
-(* QUAD: a quadrotor with a controller that lifts it to height 1, until time 5.  The variables
-   are the position x, y, z, the velocity u, v, w, the roll and pitch angles phi and theta, and
-   the angular rates p, q, r.  To make the system polynomial, the sines and cosines of phi,
-   theta and the yaw angle psi, and e = 1 / cos theta are variables as well.  The arguments are
-   the initial angular rates; they are 0 in the reports, so that the quadrotor only rises. *)
+(* QUAD: a quadrotor with a controller that lifts it to height 1.  The variables are the position,
+   the velocity, the angles phi and theta, the angular rates, the sines and cosines of phi, theta
+   and psi, and 1 / cos theta.  The arguments are the initial angular rates. *)
 Definition quadrotor (p0 q0 r0 : Q) : APIVP (C := Qr) :=
   let z := PVar 2 in let u := PVar 3 in let v := PVar 4 in let w := PVar 5 in
   let phi := PVar 6 in let theta := PVar 7 in let p := PVar 8 in let q := PVar 9 in let r := PVar 10 in
@@ -383,11 +379,21 @@ Definition vdpback_ivp : APIVP (C := Qr) :=
   {| ivp_rhs := t(- vy; vx - (1%Q - vx * vx) * vy); ivp_y0 := t(2%Q; 2%Q) |}.
 
 (* HEATBLOW: the heat equation with a quadratic source, u_t = u_xx + u^2, with 9 points *)
-Definition heatblow_ivp : APIVP (C := Qr) (d := 9) :=
-  {| ivp_rhs := exist _ (map (fun i => let l := (-2)%Q * PVar i + PVar i * PVar i in
-         let l := match i with O => l | S j => PVar j + l end in
-         if Nat.eqb i 8 then l else l + PVar (S i)) (seq 0 9)) eq_refl;
-     ivp_y0 := exist _ (map (fun i => toQr (Qred (Z.of_nat (S i * (9 - i)) # 25))) (seq 0 9)) eq_refl |}.
+Definition heatblow_ivp : APIVP (C := Qr) :=
+  let y1 := PVar 0 in let y2 := PVar 1 in let y3 := PVar 2 in
+  let y4 := PVar 3 in let y5 := PVar 4 in let y6 := PVar 5 in
+  let y7 := PVar 6 in let y8 := PVar 7 in let y9 := PVar 8 in
+  {| ivp_rhs := t(     (-2)%Q * y1 + y1 * y1  + y2;
+                  y1 + ((-2)%Q * y2 + y2 * y2) + y3;
+                  y2 + ((-2)%Q * y3 + y3 * y3) + y4;
+                  y3 + ((-2)%Q * y4 + y4 * y4) + y5;
+                  y4 + ((-2)%Q * y5 + y5 * y5) + y6;
+                  y5 + ((-2)%Q * y6 + y6 * y6) + y7;
+                  y6 + ((-2)%Q * y7 + y7 * y7) + y8;
+                  y7 + ((-2)%Q * y8 + y8 * y8) + y9;
+                  y8 + ((-2)%Q * y9 + y9 * y9));
+     ivp_y0 := t((9#25)%Q; (16#25)%Q; (21#25)%Q; (24#25)%Q; 1%Q;
+                 (24#25)%Q; (21#25)%Q; (16#25)%Q; (9#25)%Q) |}.
 
 (** * Constants *)
 

@@ -73,6 +73,8 @@ Fixpoint eval_tuple {R} `{R_rawRing : RawRing (A:=R)} {n} : @mpoly R n -> @tuple
   | S n' => fun p t => let (hd, T) := destruct_tuple_cons t in let (tl, _) := T in eval_tuple (p.{hd}) tl
   end.
 
+Notation "p .[ x ]" := (eval_tuple p x) (at level 1, left associativity).
+
 #[global] Instance pmeval_proper {R} `{R_semiRing : SemiRing (A:=R)} n t : (Proper  (SetoidClass.equiv ==> SetoidClass.equiv) (fun p => eval_tuple (n := n) p t)).
 Proof.
   intros a b H0.
@@ -115,7 +117,7 @@ Proof.
   induction n;simpl;reflexivity.
 Defined.
 
-Lemma mpoly_add_spec {R} `{R_semiRing : SemiRing (A:=R)}  {n} (p1 p2 : (@mpoly R n)) x : eval_tuple (p1 + p2) x == eval_tuple p1 x +eval_tuple p2 x.
+Lemma mpoly_add_spec {R} `{R_semiRing : SemiRing (A:=R)}  {n} (p1 p2 : (@mpoly R n)) x : (p1 + p2).[x] == p1.[x] +p2.[x].
 Proof.
   revert x.
   induction n;intros;simpl; try ring; try reflexivity.
@@ -127,7 +129,7 @@ Proof.
   apply add_proper;rewrite pmeval_proper;try apply const_to_mpoly_spec;reflexivity.
 Qed.
 
-Lemma mpoly_mul_spec {R} `{R_semiRing : SemiRing (A:=R)}  {n} (p1 p2 : (@mpoly R n)) x : eval_tuple (p1 * p2) x == eval_tuple p1 x * eval_tuple p2 x.
+Lemma mpoly_mul_spec {R} `{R_semiRing : SemiRing (A:=R)}  {n} (p1 p2 : (@mpoly R n)) x : (p1 * p2).[x] == p1.[x] * p2.[x].
 Proof.
   revert x.
   induction n;intros;simpl; try ring; try reflexivity.
@@ -138,7 +140,7 @@ Proof.
   apply mul_proper;rewrite pmeval_proper;try apply const_to_mpoly_spec;reflexivity.
 Qed.
 
-Lemma zero_poly_eval {R} `{R_rawRing : RawRing (A:=R)}  {n} (x : @tuple n R)  : eval_tuple 0 x = 0.
+Lemma zero_poly_eval {R} `{R_rawRing : RawRing (A:=R)}  {n} (x : @tuple n R)  : 0.[x] = 0.
 Proof.
   revert x.
   induction n;intros;simpl; try ring;try reflexivity.
@@ -146,7 +148,7 @@ Proof.
   rewrite IHn;reflexivity.
 Qed.
 
-Lemma const_to_mpoly_eval  {R} `{R_semiRing : SemiRing (A:=R)}  (n :nat) (a : R) x : eval_tuple (const_to_mpoly n a) x == a.
+Lemma const_to_mpoly_eval  {R} `{R_semiRing : SemiRing (A:=R)}  (n :nat) (a : R) x : (const_to_mpoly n a).[x] == a.
 Proof.
   revert a x.
   induction n;intros;simpl;try reflexivity.
@@ -162,7 +164,7 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma eval_tuple_cons_simpl {R} `{R_rawRing : RawRing (A:=R)} {m}  (p : @mpoly R (S m)) hd (tl : R^m) : eval_tuple (p : mpoly (S m)) (tuple_cons hd tl) = eval_tuple (eval_mpoly p hd) tl.
+Lemma eval_tuple_cons_simpl {R} `{R_rawRing : RawRing (A:=R)} {m}  (p : @mpoly R (S m)) hd (tl : R^m) : (p : mpoly (S m)).[tuple_cons hd tl] = (eval_mpoly p hd).[tl].
 Proof.
   simpl.
   destruct (destruct_tuple_cons (tuple_cons hd tl)) as [h0 [t0 P0]]. 
@@ -170,7 +172,7 @@ Proof.
   destruct P0 as [-> ->]. 
   reflexivity.
 Qed.
-Lemma eval_tuple_cons {R} `{R_semiRing : SemiRing (A:=R)} {m} (p0 : @mpoly R m) (p : @mpoly R (S m)) hd (tl : R^m) : eval_tuple ((p0 :: p) : mpoly (S m)) (tuple_cons hd tl) == eval_tuple p0 tl + hd * (eval_tuple p (tuple_cons hd tl)).
+Lemma eval_tuple_cons {R} `{R_semiRing : SemiRing (A:=R)} {m} (p0 : @mpoly R m) (p : @mpoly R (S m)) hd (tl : R^m) : ((p0 :: p) : mpoly (S m)).[tuple_cons hd tl] == p0.[tl] + hd * p.[tuple_cons hd tl].
 Proof.
   simpl.
    destruct (destruct_tuple_cons (tuple_cons hd tl)) as [h0 [t0 P0]]. 
@@ -189,7 +191,6 @@ Proof.
   rewrite H0.
   reflexivity.
 Qed.
-Notation "p .[ x ]" := (eval_tuple  p x) (at level 1, left associativity).
 
 Section MultiPolyComposition.
 Context `{R_semiRing : SemiRing }.
@@ -208,6 +209,7 @@ Proof.
   pose proof (to_mmpoly m p).
   apply (eval_tuple (n:=n) X qs).
 Defined.
+Local Infix "∘" := mpoly_composition (at level 40, left associativity) : algebra_scope.
 
 Definition eval_tuple_rec {n m} (ps : @tuple n (@mpoly A m)) (xs : @tuple m A) : @tuple n A.
 Proof.
@@ -215,7 +217,7 @@ Proof.
   exists [];simpl;reflexivity.
   destruct (destruct_tuple_cons ps) as [hd [tl P]].
   specialize (IHn tl).
-  apply (tuple_cons (eval_tuple hd xs) IHn).
+  apply (tuple_cons hd.[xs] IHn).
 Defined.
 
 Add Ring RRing: ComSemiRingTheory.
@@ -406,7 +408,7 @@ Opaque to_mmpoly. simpl. Transparent to_mmpoly.
     apply IHa.
 Qed.
 
-Lemma mpoly_composition_cons {n m}  (p0 : @mpoly A n) (p : @mpoly A (S n)) (q0 : @mpoly A m) (qs : @tuple n (@mpoly A m)) : mpoly_composition (p0 :: p : (@mpoly A (S n))) (tuple_cons q0 qs) == mpoly_composition p0 qs + q0 * mpoly_composition p (tuple_cons q0 qs).
+Lemma mpoly_composition_cons {n m}  (p0 : @mpoly A n) (p : @mpoly A (S n)) (q0 : @mpoly A m) (qs : @tuple n (@mpoly A m)) : (p0 :: p : (@mpoly A (S n))) ∘ (tuple_cons q0 qs) == (p0 ∘ qs) + q0 * (p ∘ (tuple_cons q0 qs)).
 Proof.
   unfold mpoly_composition.
   rewrite to_mmpoly_cons.
@@ -414,7 +416,7 @@ Proof.
   reflexivity.
 Qed.
 
-Definition eval_tuple_rec_cons {n m} p0 (ps : @tuple n (@mpoly A m)) (xs : @tuple m A) : eval_tuple_rec (tuple_cons p0 ps) xs = tuple_cons (eval_tuple p0 xs) (eval_tuple_rec ps xs).
+Definition eval_tuple_rec_cons {n m} p0 (ps : @tuple n (@mpoly A m)) (xs : @tuple m A) : eval_tuple_rec (tuple_cons p0 ps) xs = tuple_cons p0.[xs] (eval_tuple_rec ps xs).
 Proof.
   simpl.
   destruct (destruct_tuple_cons (tuple_cons p0 ps)) as [hd [tl P]].
@@ -423,7 +425,7 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma mpoly_composition_spec {n m} (p : @mpoly A n) (qs : @tuple n (@mpoly A m)) xs : eval_tuple (mpoly_composition p qs) xs == eval_tuple p (eval_tuple_rec qs xs). 
+Lemma mpoly_composition_spec {n m} (p : @mpoly A n) (qs : @tuple n (@mpoly A m)) xs : (p ∘ qs).[xs] == p.[eval_tuple_rec qs xs]. 
 Proof.
 induction n.
 - simpl.
@@ -453,6 +455,7 @@ induction n.
 Qed.
 
 End MultiPolyComposition.
+Infix "∘" := mpoly_composition (at level 40, left associativity) : algebra_scope.
 
 Section Composition.
 
@@ -481,7 +484,7 @@ Proof.
   reflexivity.
 Defined.
 
-Lemma poly_comp1_composition {m n} (f : @tuple n (mpoly (S m))) (i : nat) : mpoly_composition (poly_comp1 i) f == tuple_nth i f 0.
+Lemma poly_comp1_composition {m n} (f : @tuple n (mpoly (S m))) (i : nat) : poly_comp1 i ∘ f == f\_i.
 Proof.
   generalize dependent m.
   generalize dependent n.
@@ -525,7 +528,7 @@ Proof.
     reflexivity.
 Qed.
 
-Lemma poly_composition_plus_comp : forall {m n} x y (z :@tuple m (mpoly (S n))) , mpoly_composition (x+y) z == (mpoly_composition x z) + (mpoly_composition y z).
+Lemma poly_composition_plus_comp : forall {m n} x y (z :@tuple m (mpoly (S n))) , (x+y) ∘ z == (x ∘ z) + (y ∘ z).
 Proof.
   intros.
   induction m.
@@ -609,7 +612,7 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma poly_composition_mult_comp : forall {m n} x y (z :@tuple m (mpoly (S n))) , mpoly_composition (x*y) z == (mpoly_composition x z) * (mpoly_composition y z).
+Lemma poly_composition_mult_comp : forall {m n} x y (z :@tuple m (mpoly (S n))) , (x*y) ∘ z == (x ∘ z) * (y ∘ z).
 Proof.
   intros.
   induction m.
@@ -641,7 +644,7 @@ Proof.
       rewrite !(mpoly_composition_cons).
       rewrite <-mult_coefficients_single_list.
       rewrite !IHm.
-      rewrite (mulC _ (mpoly_composition a t)), distrL.
+      rewrite (mulC _ (a ∘ t)), distrL.
       apply ring_eq_plus_eq;try reflexivity.
       rewrite <-mulA, (mulC _ z0).
       rewrite mulA.
@@ -673,7 +676,7 @@ Lemma poly_id_spec {m} hd (tl : A^m) :   ([0; 1] : mpoly (S m)) .[ tuple_cons hd
   rewrite H1;reflexivity.
 Qed.
 
-Lemma eval_tuple_emb {m} (p : mpoly m) hd (tl : A^m) : eval_tuple ([p] : mpoly (S m)) (tuple_cons hd tl) == eval_tuple p tl.
+Lemma eval_tuple_emb {m} (p : mpoly m) hd (tl : A^m) : ([p] : mpoly (S m)).[tuple_cons hd tl] == p.[tl].
 Proof.
   simpl.
   destruct (destruct_tuple_cons (tuple_cons hd tl)) as [h0 [t0 P0]].
@@ -692,7 +695,7 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma poly_comp1_eval {m} :forall x n,  (@poly_comp1 m n) .[ x] == tuple_nth n x 0.
+Lemma poly_comp1_eval {m} :forall x n,  (@poly_comp1 m n) .[ x] == x\_n.
 Proof.
   intros.
   generalize dependent m.
@@ -713,7 +716,7 @@ Proof.
     apply IHn.
 Qed.
 
-Lemma composition_zero :forall {m n} (x : mpoly m) (y : @tuple m (mpoly (S n))) , x == 0 -> mpoly_composition x y == 0.
+Lemma composition_zero :forall {m n} (x : mpoly m) (y : @tuple m (mpoly (S n))) , x == 0 -> x ∘ y == 0.
 Proof.
   intros.
   unfold mpoly_composition.
@@ -721,7 +724,7 @@ Proof.
   rewrite zero_poly_eval; reflexivity.
 Qed.
 
-Lemma mpoly_comp_cons0 : forall {m n} (x : mpoly (S m)) y0 (y : @tuple m (mpoly (S n))), mpoly_composition (0:: x : mpoly (S m)) (tuple_cons y0 y) == y0 * (mpoly_composition x (tuple_cons y0 y)).
+Lemma mpoly_comp_cons0 : forall {m n} (x : mpoly (S m)) y0 (y : @tuple m (mpoly (S n))), (0:: x : mpoly (S m)) ∘ (tuple_cons y0 y) == y0 * (x ∘ (tuple_cons y0 y)).
 Proof.
   intros.
   rewrite mpoly_composition_cons.
@@ -731,7 +734,7 @@ Qed.
 Definition shift_mpoly {d e} (p : (@mpoly A (S d))^e ) (y0 : A^(S d)) : (@mpoly A (S d))^e.
 Proof.
  destruct (seq_to_tuple (def := 0) (fun i => (poly_comp1  (m:=(S d)) i) + (const_to_mpoly (S d) y0\_i)) (S d)). 
- apply (tuple_map (fun p => mpoly_composition p x) p).
+ apply (tuple_map (fun p => p ∘ x) p).
 Defined.
 
 End Composition.

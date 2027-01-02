@@ -4,7 +4,7 @@
 
    1. Natural numbers (binary N): exponential generating functions of integer sequences.
    2. Integers (binary Z): systems with negative coefficients, e.g. the Lorenz system.
-   3. Polynomials N[a]: a symbolic parameter; the coefficients are polynomials in a. *)
+   3. Polynomials N[a]: a symbolic parameter, where the coefficients are polynomials in a. *)
 From Stdlib Require Import List NArith ZArith Lia.
 From Stdlib Require Import Setoid Classes.SetoidClass.
 Import ListNotations.
@@ -37,7 +37,7 @@ End Problems.
 (** 1. Natural numbers *)
 (* Increasing trees: for phi(y) = sum_k phi_k y^k, where phi_k is the number of shapes of a
    node with k children, T' = phi(T), T(0) = 0 is solved by the exponential generating
-   function of the increasing trees; its n-th coefficient is the number of trees with n nodes. *)
+   function of the increasing trees. Its n-th coefficient is the number of trees with n nodes. *)
 Definition increasing_trees (phi : @mpoly N 1) (n : nat) : list N := coeffs t(phi) t(0%N) 0 n.
 (* phi(y) = (1 + y)^2:  binary increasing trees, n! *)
 Definition binary : @mpoly N 1 := (c 1 + x 0) * (c 1 + x 0).
@@ -94,7 +94,7 @@ Time Eval vm_compute in bitsN (increasing_trees binary 200).
 
 (* The first 100 tangent numbers (coefficients of tan up to order 199), checked against an
    independent computation: the Seidel-Entringer-Arnold (boustrophedon) triangle, whose
-   n-th row ends with the zigzag number E_n; for odd n, E_n is a tangent number. *)
+   n-th row ends with the zigzag number E_n. For odd n, E_n is a tangent number. *)
 Fixpoint partial_sums (acc : N) (l : list N) : list N :=
   match l with nil => nil | v :: l' => (acc + v)%N :: partial_sums (acc + v)%N l' end.
 Fixpoint zigzag_rows (n : nat) : list (list N) :=

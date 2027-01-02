@@ -47,7 +47,7 @@ Hypothesis (y0 : y 0 == t(1)).
 Lemma cubic_start_in : y 0 ∈[42] cubic_start.
 Proof.
   intros i Hi a b. assert (i = 0)%nat as -> by lia.
-  apply (inbE_proper 42 (vscale (inject_Q (1 # 1)) (c_val (mkGQ 1 0)))); [|apply c_ball_inb; discriminate].
+  apply (inbE_proper 42 (inject_Q (1 # 1) *: c_val (mkGQ 1 0))%V); [|apply c_ball_inb; discriminate].
   rewrite (tuple_nth_proper 0 _ _ y0 a a (reflexivity a)). simpl. split; simpl; rewrite ?Q0, ?Q1; ring.
 Qed.
 
@@ -61,10 +61,10 @@ Proof.
   destruct (X 0%nat ltac:(lia) 0 (bt_zero 42)) as [_ B].
   change (tuple_nth 0 t(b) (bt_zero 42)) with b in B.
   assert (Ey : y (path_end 0 os) == y 1) by (apply (deriv_proper_on _ _ _ Dy); [exact De|apply (D_proper _ _ E), De|exact E]).
-  rewrite <- (tuple_nth_proper 0 _ _ Ey 0 0 (reflexivity _)).
-  set (y1 := tuple_nth 0 (y (path_end 0 os)) 0) in *.
+  rewrite <- (tuple_nth_proper 0 _ _ Ey vzero vzero (reflexivity _)).
+  set (y1 := ((y (path_end 0 os))\_0)%V) in *.
   refine (le_trans _ _ _ (norm_vsub_triangle (CR := CR) (E := C) y1 (ccenter 42 b) (c_val z)) _).
-  assert (Nc : `|vsub (ccenter 42 b) (c_val z)| ==
+  assert (Nc : `|ccenter 42 b - c_val z| ==
     inject_Q (Qabs.Qabs ((cr b # 2 ^ 42) - gre z) + Qabs.Qabs ((ci b # 2 ^ 42) - gim z))%Q).
   { rewrite archimedean.Qplus, <- !abs_inject_Q, !inject_Q_minus. reflexivity. }
   rewrite Nc. apply (le_trans _ (inject_Q (ce b # 2 ^ 42) + inject_Q (Qabs.Qabs ((cr b # 2 ^ 42) - gre z) + Qabs.Qabs ((ci b # 2 ^ 42) - gim z))%Q)).

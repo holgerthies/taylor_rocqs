@@ -250,7 +250,7 @@ Proof.
   rewrite <- ntimes_embed, (abs_pos (embNat _)) by (rewrite embNatQ, <- Q0; apply Qle; unfold QArith_base.Qle; simpl; lia).
   pose proof (idx_fact_pos a) as Hf; rewrite embNatQ.
   set (k := inject_Z (Z.of_nat (idx_fact a))); set (x := `|poly_coeff q _|).
-  assert (Eq : QArith_base.Qeq (k * (rho ^ Z.of_nat (degree a) / k)) (rho ^ Z.of_nat (degree a))).
+  assert (Eq : (k * (rho ^ Z.of_nat (degree a) / k) == rho ^ Z.of_nat (degree a))%Q).
   { unfold k; field; clear k x; revert Hf; generalize (idx_fact a); intros n Hn Hz.
     unfold QArith_base.Qeq in Hz; simpl in Hz; lia. }
   rewrite (mulC (inject_Q k) x), mulA, <- archimedean.Qmult, Eq, <- Hw; apply le_refl.
@@ -272,7 +272,7 @@ Proof.
   rewrite It, <- (derivatives_idx0 (eval_at 0) (ev_hom := Hev) (S d)), (derivatives_iter (eval_at 0) (S d) fs (fs\_j) n idx0).
   pose proof (taylor_coefficient_bound (J := multi_index (S d)) (tuple_map T fs) (T (fs\_j)) rho M M n) as B.
   apply B; [exact Hr|exact HM| |].
-  - intros i Hi L HL; change (tuple_nth i (tuple_map T fs) 0) with ((tuple_map T fs)\_i).
+  - intros i Hi L HL; change (tuple_map T fs)\_i with ((tuple_map T fs)\_i).
     rewrite (tuple_map_nth T fs i 0 0) by exact Hi.
     eapply le_trans; [apply (derivatives_l1 w); [exact Hw0|exact Hw|exact HL]|]; eapply le_trans; [apply mpoly_vec_norm_nth, Hi|exact HF].
   - intros L HL; eapply le_trans; [apply (derivatives_l1 w); [exact Hw0|exact Hw|exact HL]|].
@@ -492,7 +492,7 @@ Proof.
   rewrite mulC, lsum_mul_l. apply lsum_ext; intros b _.
   change (to_tuple (S e) (i, b)) with (tuple_cons i (to_tuple e b)); rewrite poly_coeff_cons.
   cbn [monomial_value fst snd]; rewrite tuple_nth_cons_hd.
-  rewrite (monomial_value_ext e (fun j => tuple_nth (S j) (tuple_cons hd tl) 0) (fun j => tuple_nth j tl 0) b)
+  rewrite (monomial_value_ext e (fun j => (tuple_cons hd tl)\_(S j)) (fun j => tl\_j) b)
     by (intros j _; rewrite tuple_nth_cons_tl; reflexivity).
   rewrite <- !mulA, (mulC (npow hd i)); reflexivity.
 Qed.
@@ -540,7 +540,7 @@ Local Notation T := (derivatives (eval_at (0 : E^(S d))) (S d)).
 Lemma act_mono_value e f a (y : E) : act_mono e f a y == monomial_value e f a * y.
 Proof.
   assert (P : forall k n (z : E), act_pow k n z == npow k n * z).
-  { intros k n z. induction n as [|n IHn]; simpl; [ring|]. change (act k (act_pow k n z)) with (k * act_pow k n z).
+  { intros k n z. induction n as [|n IHn]; simpl; [ring|]. change (k · act_pow k n z)%V with (k * act_pow k n z).
     rewrite IHn; ring. }
   revert f y; induction e as [|e IH]; intros f y; simpl; [ring|].
   rewrite P, IH; ring.
@@ -552,7 +552,7 @@ Lemma poly_term (c : multi_index (S d) -> E) (q : @mpoly E (S d)) (x : E^(S d)) 
 Proof.
   intros Hc. unfold germ_term; cbn [to_mi idx_dim multi_index_IndexSet].
   rewrite act_mono_value, Hc, derivatives_coeff.
-  rewrite (monomial_value_ext (S d) _ (fun i => tuple_nth i x 0) a) by (intros i Hi; apply (tuple_nth_ext2 x x); [reflexivity|exact Hi]).
+  rewrite (monomial_value_ext (S d) _ (fun i => x\_i) a) by (intros i Hi; apply (tuple_nth_ext2 x x); [reflexivity|exact Hi]).
   assert (F : inv_idx_fact (J := multi_index (S d)) a * ntimes (idx_fact a) 1 == (1 : R)).
   { rewrite <- ntimes_embed. rewrite inv_idx_fact_eq, embNatQ, <- archimedean.Qmult, <- Q1; apply injectQ_proper.
     rewrite Qmult_comm; apply Qmult_inv_r. pose proof (idx_fact_pos a) as P.
@@ -574,7 +574,7 @@ Lemma poly_germ_partial (g : germ (J := multi_index (S d)) (E := E)) q :
   germ_partial g x N == q.[x].
 Proof.
   intros Hg x N HN; set (B := pbound (S d) q).
-  set (h a := poly_coeff q (to_tuple (S d) a) * monomial_value (S d) (fun i => tuple_nth i x 0) a).
+  set (h a := poly_coeff q (to_tuple (S d) a) * monomial_value (S d) (fun i => x\_i) a).
   transitivity (lsum h (flat_map of_degree (seq 0 N))).
   { unfold germ_partial, germ_block. rewrite vsum_list_lsum, lsum_flat_map.
     apply lsum_ext; intros n _. rewrite vsum_list_lsum. apply lsum_ext; intros a _. apply poly_term, Hg. }
@@ -594,7 +594,7 @@ Lemma poly_germ_eval (g : germ (J := multi_index (S d)) (E := E)) q :
 Proof.
   intros Hg x Hx. set (N0 := S (S d * pbound (S d) q)).
   set (v := germ_eval g x Hx). set (M := germ_bound g).
-  assert (A : `|vsub v (q.[x])| <= 0).
+  assert (A : `|v - (q.[x])| <= 0).
   { apply le_of_inv2; intros m. set (k := Z.to_nat (Qceiling M)).
     pose proof (germ_eval_spec g x Hx (k + m + N0)) as S.
     rewrite (poly_germ_partial g q Hg x (k + m + N0)) in S by (unfold N0; lia).
@@ -605,8 +605,8 @@ Proof.
     - rewrite npow_plus, (mulC (npow inv2 k)), mulA.
       rewrite <- (mul1 (npow (inv2 : R) m)) at 2.
       apply mul_le_compat_pos; [apply npow_pos, inv2_pos|apply inv2_ceiling]. }
-  assert (Z : vsub v (q.[x]) == vzero) by (apply norm_zero, le_anti_sym; [exact A|apply norm_nonneg]).
-  transitivity (vadd (vsub v (q.[x])) (q.[x])).
+  assert (Z : (v - (q.[x]))%V == vzero) by (apply norm_zero, le_anti_sym; [exact A|apply norm_nonneg]).
+  transitivity (v - (q.[x]) + (q.[x]))%V.
   - unfold vsub. rewrite vaddA, (vaddC (vopp _)), vaddI, vadd0. reflexivity.
   - rewrite Z, vaddC, vadd0. reflexivity.
 Qed.

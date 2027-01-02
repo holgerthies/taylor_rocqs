@@ -89,7 +89,7 @@ Fixpoint run_time (t0 : R) k : R :=
   end.
 
 Definition run_valid n : Prop :=
-  forall k, (k < n)%nat -> Qlt 0 (h k) /\ inject_Q (h k) <= max_step d p (exact_run k) (rho k).
+  forall k, (k < n)%nat -> (0 < h k)%Q /\ inject_Q (h k) <= max_step d p (exact_run k) (rho k).
 
 Lemma run_time_le n t0 : run_valid n -> forall m, (m <= n)%nat -> forall k, (k <= m)%nat -> run_time t0 k <= run_time t0 m.
 Proof.

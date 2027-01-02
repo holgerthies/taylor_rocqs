@@ -10,7 +10,7 @@
      next_coeff x n s == the coefficient of order n of the expression s, where x are the
          coefficients of order n of the variables
      taylor_table sc inj rhs N y == the coefficients of orders 0, ..., N at y, each as a
-         list over the variables; sc n divides by n + 1
+         list over the variables, where sc n divides by n + 1
      column i l == the coefficients of the variable i
 
    Main results:
@@ -185,7 +185,7 @@ Lemma coeff_mul (F G : H[nat, E]) n : coeff (F * G) n == sum (fun k => coeff F k
 Proof.
   unfold coeff. rewrite hurwitz_mul_nat.
   assert (S1 : forall (a : CRcarrier CR) (f : nat -> E) m, (a *: sum f m == sum (fun k => a *: f k) m)%V).
-  { intros a f m. induction m as [|m IH]; [change (sum f 0) with (0 : E); change (sum (fun k => vscale a (f k)) 0) with (0 : E); rewrite alg_zero; apply vscale_vzero|].
+  { intros a f m. induction m as [|m IH]; [change (sum f 0) with (0 : E); change (sum (fun k => (a *: f k)%V) 0) with (0 : E); rewrite alg_zero; apply vscale_vzero|].
     rewrite !sum_S, !alg_add, vscale_addr, IH. reflexivity. }
   rewrite S1. apply sum_ext. intros k Hk.
   rewrite ntimes_vscale, <- vscale_mul, mul_vscale_r, alg_scale_mul, <- vscale_mul.
@@ -218,7 +218,7 @@ Proof.
 Qed.
 
 (* s is the state of an expression with the value F, after the coefficients of orders
-   below n; Y are the values of the variables *)
+   below n. Y are the values of the variables *)
 Variable Y : nat -> H[nat, E].
 Inductive valid (n : nat) : state E -> H[nat, E] -> Prop :=
 | valid_const c F : F 0%nat == c -> (forall k, F (S k) == 0) -> valid n (SConst c) F
@@ -338,7 +338,7 @@ Proof.
       change ([poly_comp1 k : @mpoly E m] == (0 : @mpoly E (S m))). rewrite (IH k) by lia. rewrite <- (const_to_mpoly_zero m). exact (const_to_mpoly_zero (S m)). }
     pose proof (hom_proper (f := phi) _ _ Z n) as E1. pose proof (hom_zero (f := phi) n) as E2.
     unfold Y. etransitivity; [exact E1|exact E2]. }
-  assert (T := coeffs_from_correct Y (d := S d) (fun i => phi (tuple_nth i p 0)) sc sc_spec
+  assert (T := coeffs_from_correct Y (d := S d) (fun i => phi p\_i) sc sc_spec
     ltac:(intros k n Hk; rewrite <- (pdiff0_nat (Y k) n); exact (proj1 (polynomial_solution_component p y k Hk) n)) Var N 0
     (map (init_state inj) (proj1_sig rhs)) (proj1_sig y)).
   specialize (T ltac:(rewrite length_map; exact (proj2_sig rhs)) (proj2_sig y)).
@@ -351,7 +351,7 @@ Proof.
     replace (S N - S k)%nat with (N - k)%nat by lia. rewrite taylor_list_nth by lia. reflexivity. }
   rewrite Tc. apply T; clear T Tc.
   - intros k Hk. rewrite (nth_indep _ _ (init_state inj (PVar 0))), (map_nth (init_state inj)) by (rewrite length_map, (proj2_sig rhs); exact Hk).
-    assert (Pk : tuple_nth k p 0 = make_poly inj (S d) (tuple_nth k rhs (PVar 0))) by (apply tuple_map_nth; exact Hk).
+    assert (Pk : p\_k = make_poly inj (S d) (tuple_nth k rhs (PVar 0))) by (apply tuple_map_nth; exact Hk).
     assert (Nk : nth k (proj1_sig rhs) (PVar 0) = tuple_nth k rhs (PVar 0)) by (destruct rhs; reflexivity).
     rewrite Pk, Nk.
     apply (init_state_valid Y inj phi); [|reflexivity].
@@ -362,7 +362,7 @@ Proof.
     rewrite L0, (iter_zero (lie_deriv p)). unfold eval_at. rewrite zero_poly_eval. reflexivity.
   - intros k. destruct (Nat.lt_ge_cases k (S d)) as [Hk|Hk].
     + unfold coeff. change (![0] : CRcarrier CR) with (1 : CRcarrier CR). rewrite vscale1. symmetry.
-      assert (Ny : nth k (proj1_sig y) 0 = tuple_nth k y 0) by (destruct y; reflexivity). rewrite Ny.
+      assert (Ny : nth k (proj1_sig y) 0 = y\_k) by (destruct y; reflexivity). rewrite Ny.
       apply (proj2 (polynomial_solution_component p y k Hk)).
     + rewrite nth_overflow by (rewrite (proj2_sig y); exact Hk). unfold coeff. rewrite Var, alg_zero by exact Hk. symmetry. apply vscale_vzero.
 Qed.

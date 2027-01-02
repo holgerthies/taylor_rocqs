@@ -8,8 +8,8 @@
      trajectory D T Nmax k wmax == the times and points after each step, until time T, with
          orders at most Nmax, at most k steps and precision at most wmax
      endpoint D T Nmax k wmax == only the last time and point
-     endpoint_at D T Nmax k wmax == the same, but exactly at the time T instead of after it
-     reaches T steps == the steps reach T; can be checked by native_compute
+     endpoint_at D T Nmax k wmax == the same, but as close to T as possible with smaller last steps
+     reaches T steps == the steps reach T, which can be checked by native_compute
      point D Nmax wp steps i == component i of the point after the steps
      z == the exact solution after the steps, over the ball reals
 
@@ -76,9 +76,8 @@ Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp
 Definition small w (b : ball) n :=
   Qle_bool (Qmake (e b) (Z.to_pos (Z.shiftl 1 w))) (2 ^ (n - 2)).
 
-(* the run at the first precision w, w raised by the factor 3/2 at most fuel times,
-   after which all radii are <= 2^(n-2).  The Taylor order grows with w and is not bounded by
-   Nmax, as the steps are fixed and only a higher order makes the result more precise *)
+(* the run at the first precision at which all radii are <= 2^(n-2), where the precision w is
+   raised by the factor 3/2 at most fuel times *)
 Fixpoint approx steps (n w : Z) (fuel : nat) : option (Z * Bt^(S d)) :=
   match brun (Bt := Bt) D w (order (Z.to_nat w) w) steps with
   | Some r =>
@@ -106,7 +105,7 @@ Context {d : nat} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp
 Definition pA : (@mpoly BR (S d))^(S d) := pE (E := BR) d ivp.(ivp_rhs).
 
 Lemma start_rational : start D = rational_start ivp ->
-  forall i, (i < S d)%nat -> tuple_nth i (start D) 0 == inject_Q (qr (tuple_nth i ivp.(ivp_y0) (mkQr 0))).
+  forall i, (i < S d)%nat -> (start D)\_i == inject_Q (qr (tuple_nth i ivp.(ivp_y0) (mkQr 0))).
 Proof.
   intros E i Hi. unfold rational_start in *. rewrite E.
   rewrite (tuple_nth_indep _ i 0 (c_val (mkQr 0))) by auto.
@@ -133,9 +132,8 @@ Qed.
 
 Definition zi i := tuple_nth i z (inject_Q 0).
 
-(* ball k of component i: the ball of the run at the first precision w >= k at which
-   all radii are <= 2^(w-k-2) (approx), rounded to precision k; if there is none, a ball
-   of the framework value itself *)
+(* ball k of component i: the ball of the first run with radii <= 2^(w-k-2), rounded to
+   precision k, or a ball of the framework value if there is none *)
 Definition point_ball i (k : N) : ball :=
   match approx D steps (- Z.of_N k) (20 + Z.of_N k) 10 with
   | Some (w, r) => let b := to_ball (tuple_nth i r (bt_zero w)) in
@@ -166,8 +164,7 @@ Proof.
 Qed.
 
 Lemma point_ball_overlap i (Hi : (i < S d)%nat) rc (E : brun (Bt := Bt) D (Z.of_nat wp) (order Nmax (Z.of_nat wp)) steps = Some rc) k l :
-  QArith_base.Qle (Qabs (ball_center k (point_ball i k) - ball_center l (point_ball i l)))
-    (ball_radius k (point_ball i k) + ball_radius l (point_ball i l)).
+  (Qabs (ball_center k (point_ball i k) - ball_center l (point_ball i l)) <= ball_radius k (point_ball i k) + ball_radius l (point_ball i l))%Q.
 Proof. apply overlap_of. exists (toC (zi i)). apply point_ball_in; auto. rewrite E. discriminate. Qed.
 
 (* the record is built from lemmas about point_ball only, so that native_compute, which
@@ -215,13 +212,12 @@ Definition endpoint {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := B
   : Q * list BReal :=
   let '(w, steps) := choose_steps (Bt := Bt) D T Nmax k wmax in (time steps, map (point D Nmax (Z.to_nat w) steps) (List.seq 0 (S d))).
 
-(* the steps, and then smaller ones of size 2^-s for s <= w, as long as they end before T;
-   together they end exactly at T if T is a multiple of 2^-w *)
+(* the steps that fit into [0, T], followed by smaller ones of size 2^-s for s <= w that still fit *)
 Definition steps_to (T : Q) (w : nat) (steps : list Z) : list Z :=
   snd (fold_left (fun '(r, l) s => let h := step_length s in
     if Qle_bool h r then (Qred (r - h), l ++ [s]) else (r, l)) (steps ++ map Z.of_nat (List.seq 0 (S w))) (T, [])).
 
-(* as endpoint, but it ends exactly at T, unless a smaller step fails, which the time shows *)
+(* as endpoint, but with the steps of steps_to, if they succeed *)
 Definition endpoint_at {d} {ivp : APIVP (C := Qr) (d := S d)} (D : ivp_data (E := BR) ivp) (T : Q) (Nmax k : nat) (wmax : Z)
   : Q * list BReal :=
   let '(w, steps) := choose_steps (Bt := Bt) D T Nmax k wmax in

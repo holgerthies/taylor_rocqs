@@ -28,7 +28,7 @@ Proof. intros Hi. exact (tuple_map_nth (fun q => q.[x]) p i 0 0 Hi). Qed.
 Lemma poly_field_proper {A} `{SemiRing A} {d} (p : (@mpoly A d)^d) x y : x == y -> poly_field p x == poly_field p y.
 Proof.
   intros Exy. apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite !poly_field_nth by exact Hi.
-  apply (pmeval_proper2 (R := A) d (tuple_nth i p 0) (tuple_nth i p 0)); [reflexivity|exact Exy].
+  apply (pmeval_proper2 (R := A) d p\_i p\_i); [reflexivity|exact Exy].
 Qed.
 
 Lemma ode_solution_on_components {K E} `{NormedAlgebra (CR := CR) K} `{NormedAlgebra (CR := CR) E} `{!NormedModule K E}

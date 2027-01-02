@@ -2,7 +2,7 @@
    Formal solutions of ODEs in differential semirings
 
    An ODE y' = F(y), y(0) = y0 is given by a differential semiring (R, D) and a
-   homomorphism eps : R -> K; for polynomials D is the Lie derivative and eps the
+   homomorphism eps : R -> K. For polynomials D is the Lie derivative and eps the
    evaluation at y0. A formal solution is a homomorphism from R to univariate Hurwitz
    series over K that commutes with the derivatives and whose constant term is eps.
 

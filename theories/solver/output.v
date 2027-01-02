@@ -6,7 +6,7 @@
      digits n x == an interval of width at most 10^-n for a computed real number x, with n+1 decimal digits
      decimal q == the same number as a decimal fraction, if its denominator is a power of two
      table D T Nmax k wmax m == the times and intervals for the solution after every m-th step
-         of solve, and at the end; a complex number gives two intervals, for the real and
+         of solve, and at the end. A complex number gives two intervals, for the real and
          the imaginary part
      solution D T Nmax k wmax == all points computed by solve, as the list of lists of integers that
          is drawn by plot (plot/plotting.v)
@@ -79,35 +79,35 @@ Definition read_points (l : list (list Z)) : list (Q * list (Q * Q)) :=
   | _ => [] end.
 
 (** * Rounding *)
-Lemma interval_below n a b : QArith_base.Qle (fst (interval n a b)) a.
+Lemma interval_below n a b : (fst (interval n a b) <= a)%Q.
 Proof.
   unfold interval. cbn [fst]. set (p := (10 ^ Pos.of_nat n)%positive). pose proof (Qfloor_le (a * (Zpos p # 1))) as F.
   set (f := Qfloor _) in *. unfold QArith_base.Qle, inject_Z, QArith_base.Qmult in *. cbn [Qnum Qden] in *. lia.
 Qed.
 
-Lemma interval_above n a b : QArith_base.Qle b (snd (interval n a b)).
+Lemma interval_above n a b : (b <= snd (interval n a b))%Q.
 Proof.
   unfold interval. cbn [snd]. set (p := (10 ^ Pos.of_nat n)%positive). pose proof (Qle_ceiling (b * (Zpos p # 1))) as F.
   set (f := Qceiling _) in *. unfold QArith_base.Qle, inject_Z, QArith_base.Qmult in *. cbn [Qnum Qden] in *. lia.
 Qed.
 
 (** * Times *)
-Lemma decimal_eq q : Qeq (decimal q) q.
+Lemma decimal_eq q : (decimal q == q)%Q.
 Proof.
   unfold decimal. set (k := Z.log2 _). destruct (Z.eqb_spec (Zpos (Qden q)) (2 ^ k)) as [E|]; [|reflexivity].
   assert (K : (0 <= k)%Z) by apply Z.log2_nonneg. unfold Qeq. cbn [Qnum Qden].
   rewrite Z2Pos.id by (apply Z.pow_pos_nonneg; lia). rewrite E. change 10%Z with (5 * 2)%Z. rewrite Z.pow_mul_l. ring.
 Qed.
 
-Lemma fold_time l : forall p q, Qeq p q -> Qeq (fold_left (fun t s => t + (step_length s))%Q l p)
-  (fold_left (fun t s => t + (step_length s))%Q l q).
+Lemma fold_time l : forall p q, (p == q)%Q ->
+  (fold_left (fun t s => t + step_length s) l p == fold_left (fun t s => t + step_length s) l q)%Q.
 Proof. induction l as [|a l IH]; intros p q Eq; [exact Eq|]. apply IH. rewrite Eq. reflexivity. Qed.
 
-Lemma time_firstn i steps : QArith_base.Qle 0 (time (firstn i steps)) /\ QArith_base.Qle (time (firstn i steps)) (time steps).
+Lemma time_firstn i steps : (0 <= time (firstn i steps))%Q /\ (time (firstn i steps) <= time steps)%Q.
 Proof.
-  assert (G : forall l q, QArith_base.Qle q (fold_left (fun t s => (t + (step_length s))%Q) l q)).
+  assert (G : forall l q, (q <= (fold_left (fun t s => (t + (step_length s))%Q) l q))%Q).
   { induction l as [|a l IH]; intros q; cbn [fold_left]; [apply Qle_refl|]. refine (Qle_trans _ _ _ _ (IH _)).
-    assert (QArith_base.Qle 0 (step_length a)) by discriminate. lra. }
+    assert (0 <= step_length a)%Q by discriminate. lra. }
   unfold time. rewrite !Qred_correct. split; [apply G|].
   rewrite <- (firstn_skipn i steps) at 2. rewrite fold_left_app. apply G.
 Qed.
@@ -142,7 +142,7 @@ Proof.
 Qed.
 End Within.
 
-Lemma digits_width n (x : BR) a b : digits n x = (a, b) -> QArith_base.Qle (b - a) (Qpower 10 (- Z.of_nat n)).
+Lemma digits_width n (x : BR) a b : digits n x = (a, b) -> (b - a <= Qpower 10 (- Z.of_nat n))%Q.
 Proof.
   unfold digits, interval. set (k := (4 * N.of_nat (S n))%N). pose proof (bs_e x k) as He.
   destruct (bs x k) as [c r]. cbn [e] in He. unfold ball_center, ball_radius. cbn [m e].
@@ -155,9 +155,9 @@ Proof.
   (* the rounded ends are less than 2 further apart than u and v *)
   assert (W : ((Qceiling v - Qfloor u - 2) * 2 * 16 ^ Z.of_nat n < Zpos p)%Z).
   { pose proof (Qlt_floor u) as F. pose proof (Qceiling_lt v) as G. set (f := Qfloor u) in *. set (g := Qceiling v) in *.
-    assert (D : Qeq (v - u) (2 * r * Zpos p # pw k)).
+    assert (D : (v - u == 2 * r * Zpos p # pw k)%Q).
     { unfold u, v, Qeq, Qminus, QArith_base.Qplus, QArith_base.Qmult, Qopp. cbn [Qnum Qden]. rewrite ?Pos2Z.inj_mul. ring. }
-    assert (L : QArith_base.Qlt (inject_Z (g - f - 2)) (2 * r * Zpos p # pw k)).
+    assert (L : (inject_Z (g - f - 2) < 2 * r * Zpos p # pw k)%Q).
     { rewrite <- D. unfold Z.sub in *. rewrite ?inject_Z_plus, ?inject_Z_opp in *. change (inject_Z 1) with 1%Q in *. change (inject_Z 2) with 2%Q.
       change (inject_Z (-1)) with (-1)%Q in *. lra. }
     unfold QArith_base.Qlt, inject_Z in L. cbn [Qnum Qden] in L. rewrite K in L. nia. }
@@ -174,7 +174,7 @@ Proof.
 Qed.
 
 Theorem digits_correct n (x : BR) I : digits n x = I ->
-  within x I /\ QArith_base.Qle (snd I - fst I) (Qpower 10 (- Z.of_nat n)).
+  within x I /\ (snd I - fst I <= Qpower 10 (- Z.of_nat n))%Q.
 Proof.
   intros <-. split; [|apply (digits_width n x), surjective_pairing].
   unfold digits. apply near_within. exact (proj2 (proj2 (inb_toC _ x _) (contains_toC x (4 * N.of_nat (S n))%N))).
@@ -331,5 +331,5 @@ Proof.
 Qed.
 End Table.
 
-(* archimedean.v makes these opaque for the proofs; compute needs them to evaluate initial values *)
+(* archimedean.v makes these opaque for the proofs, but compute needs them to evaluate initial values *)
 Global Transparent CR_setoid CR_rawRing CR_rawRingWithOpp CR_rawFieldOps.

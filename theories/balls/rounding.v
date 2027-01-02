@@ -83,7 +83,7 @@ End BoundedRounding.
 Lemma Qmult_le_l' u1 u2 u3 : 0 <= u3 -> u1 <= u2 -> u3 * u1 <= u3 * u2.
 Proof. intros. rewrite !(Qmult_comm u3). apply Qmult_le_compat_r; auto. Qed.
 
-Lemma Qmake_mul_p X P : (0 < P)%Z -> Qeq ((X # Z.to_pos P) * inject_Z P) (inject_Z X).
+Lemma Qmake_mul_p X P : (0 < P)%Z -> ((X # Z.to_pos P) * inject_Z P == inject_Z X)%Q.
 Proof.
   intros H. assert (E : Zpos (Z.to_pos P) = P) by (apply Z2Pos.id; lia). rewrite <- E at 2.
   unfold inject_Z, QArith_base.Qmult, Qeq. cbn [Qnum Qden]. rewrite ?Pos.mul_1_r, ?Pos2Z.inj_mul. nia.
@@ -100,13 +100,13 @@ Proof. rewrite Z.shiftl_1_l. apply Z.pow_pos_nonneg; lia. Qed.
 Lemma p_ge1 : 1 <= p.
 Proof. unfold p. change 1 with (inject_Z 1). rewrite <- Zle_Qle. pose proof shiftl_pos. lia. Qed.
 
-Lemma ulp_p : Qeq (ulp w * p) 1.
+Lemma ulp_p : (ulp w * p == 1)%Q.
 Proof. apply Qmake_mul_p, shiftl_pos. Qed.
 
 Lemma ulp_bounds : 0 < ulp w <= 1.
 Proof. split; [reflexivity|]. unfold ulp, QArith_base.Qle. cbn [Qnum Qden]. lia. Qed.
 
-Lemma size_ulp z : Qeq (z # Z.to_pos (Z.shiftl 1 w)) (inject_Z z * ulp w).
+Lemma size_ulp z : (z # Z.to_pos (Z.shiftl 1 w) == inject_Z z * ulp w)%Q.
 Proof. unfold ulp, Qeq, inject_Z, QArith_base.Qmult. cbn [Qnum Qden]. rewrite Pos.mul_1_l. ring. Qed.
 
 Lemma size_nonneg z : (0 <= z)%Z -> 0 <= z # Z.to_pos (Z.shiftl 1 w).
@@ -121,12 +121,12 @@ Proof.
   intros H Hc Hj K0 s0. rewrite Zle_Qle, inject_Z_plus, !inject_Z_mult in H. fold p in H. rewrite size_ulp.
   destruct ulp_bounds as [u0 _]. pose proof ulp_p as E. set (u := ulp w) in *.
   assert (H' : p * inject_Z z * (u * u) <= (inject_Z X + inject_Z j * p) * (u * u)) by (apply Qmult_le_compat_r; [exact H|nra]).
-  assert (E1 : Qeq (p * inject_Z z * (u * u)) (inject_Z z * u)) by (transitivity (inject_Z z * u * (u * p)); [ring|rewrite E; ring]).
-  assert (E2 : Qeq ((inject_Z X + inject_Z j * p) * (u * u)) (inject_Z X * u * u + inject_Z j * u))
+  assert (E1 : (p * inject_Z z * (u * u) == inject_Z z * u)%Q) by (transitivity (inject_Z z * u * (u * p)); [ring|rewrite E; ring]).
+  assert (E2 : ((inject_Z X + inject_Z j * p) * (u * u) == inject_Z X * u * u + inject_Z j * u)%Q)
     by (transitivity (inject_Z X * u * u + inject_Z j * u * (u * p)); [ring|rewrite E; ring]).
   assert (inject_Z j * u <= K * u) by (apply Qmult_le_compat_r; lra).
   assert (0 <= K * s * u) by (repeat apply Qmult_le_0_compat; lra).
-  assert (Qeq (K * (1 + s) * u) (K * u + K * s * u)) by ring. lra.
+  assert (K * (1 + s) * u == K * u + K * s * u)%Q by ring. lra.
 Qed.
 
 Lemma shr_abs x : (Z.shiftl 1 w * Z.abs (shr w x) <= Z.abs x + Z.shiftl 1 w)%Z.
@@ -188,7 +188,7 @@ Proof.
     unfold C, D, P; rewrite ?inject_Z_plus, ?inject_Z_mult, !(size_ulp w); apply Qle_lteq; right; ring.
 Qed.
 
-Lemma size_add w x y : Qeq ((x + y)%Z # Z.to_pos (Z.shiftl 1 w)) ((x # Z.to_pos (Z.shiftl 1 w)) + (y # Z.to_pos (Z.shiftl 1 w))).
+Lemma size_add w x y : (((x + y)%Z # Z.to_pos (Z.shiftl 1 w)) == (x # Z.to_pos (Z.shiftl 1 w)) + (y # Z.to_pos (Z.shiftl 1 w)))%Q.
 Proof. rewrite !size_ulp, inject_Z_plus. ring. Qed.
 
 Lemma size_le w x y : (x <= y)%Z -> x # Z.to_pos (Z.shiftl 1 w) <= y # Z.to_pos (Z.shiftl 1 w).
@@ -466,7 +466,7 @@ Proof.
   assert (B : Qabs (inject_Z f) <= Qabs q * p + 1).
   { apply Qabs_Qle_condition. destruct (Qlt_le_dec q 0) as [L|L]; [rewrite Qabs_neg by lra|rewrite Qabs_pos by lra]; split; nra. }
   assert (Qabs (inject_Z f) * ulp w <= (Qabs q * p + 1) * ulp w) by (apply Qmult_le_compat_r; lra).
-  assert (Qeq ((Qabs q * p + 1) * ulp w) (Qabs q + ulp w)) by (transitivity (Qabs q * (ulp w * p) + ulp w); [ring|rewrite E; ring]).
+  assert ((Qabs q * p + 1) * ulp w == Qabs q + ulp w)%Q by (transitivity (Qabs q * (ulp w * p) + ulp w); [ring|rewrite E; ring]).
   lra.
 Qed.
 

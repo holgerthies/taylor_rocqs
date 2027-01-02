@@ -71,7 +71,7 @@ Local Open Scope algebra_scope.
 Lemma abs_le_sub u v : u <= v -> abs (v - u) == v - u.
 Proof. intros. apply abs_pos. apply sub_nonneg. auto. Qed.
 
-Lemma le_div D c s k : Qlt 0 k -> inject_Q k <= s -> D * s <= c * s -> D <= c.
+Lemma le_div D c s k : (0 < k)%Q -> inject_Q k <= s -> D * s <= c * s -> D <= c.
 Proof.
   intros K Ks L. apply (le_cases D c); auto. intros C.
   assert (P : 0 <= D - c) by (apply sub_nonneg; auto).
@@ -102,13 +102,13 @@ Lemma deriv_diff_bound f f' a b e d (D : deriv_bound f f' a b e d) x y :
   `|f' y - f' x| * abs (y - x) <= (inject_Q e + inject_Q e) * abs (y - x).
 Proof.
   intros Hx Hy Hr. pose proof (deriv_bound_elim _ _ _ _ _ _ D) as D'.
-  rewrite (mulC (`|vsub (f' y) (f' x)|)), <- norm_scale, vscale_vsub, (vsub_split _ (vsub (f y) (f x))).
+  rewrite (mulC (`|f' y - f' x|)), <- norm_scale, vscale_vsub, (vsub_split _ (f y - f x)%V).
   apply (le_trans _ _ _ (norm_triangle _ _)).
   setoid_replace ((inject_Q e + inject_Q e) * abs (y - x)) with (inject_Q e * abs (y - x) + inject_Q e * abs (y - x)) by ring.
   apply le_le_plus_le; [rewrite norm_vsub_sym; apply (deriv_bound_swap f f' a b e d); auto|apply D'; auto].
 Qed.
 
-Lemma deriv_diff_le f f' a b e d (D : deriv_bound f f' a b e d) k u w : Qlt 0 k ->
+Lemma deriv_diff_le f f' a b e d (D : deriv_bound f f' a b e d) k u w : (0 < k)%Q ->
   in_interval a b u -> in_interval a b w -> inject_Q k <= abs (u - w) ->
   abs (u - w) <= inject_Q d -> `|f' u - f' w| <= inject_Q (e + e).
 Proof.
@@ -117,16 +117,16 @@ Proof.
 Qed.
 
 Lemma deriv_cont_end f f' a b (D : is_derivative f f' a b) h e :
-  Qlt 0 h ->
-  Qlt 0 e ->
+  (0 < h)%Q ->
+  (0 < e)%Q ->
   inject_Q h <= b - a ->
-  {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> b - x <= inject_Q c -> `|f' x - f' b| <= inject_Q e}.
+  {c : Q | (0 < c)%Q /\ forall x, in_interval a b x -> b - x <= inject_Q c -> `|f' x - f' b| <= inject_Q e}.
 Proof.
   intros Hh He Lab.
-  set (e' := (e * Qmake 1 4)%Q). assert (E' : Qlt 0 e') by (unfold e'; lra).
+  set (e' := (e * Qmake 1 4)%Q). assert (E' : (0 < e')%Q) by (unfold e'; lra).
   destruct (D e' E') as [d [Pd Dd]].
   set (h' := Qmin h d).
-  assert (P0 : Qlt 0 h') by (apply Q.min_glb_lt; auto).
+  assert (P0 : (0 < h')%Q) by (apply Q.min_glb_lt; auto).
   exists (h' * Qmake 1 2)%Q. split; [apply Qmult_lt_0_compat; [auto|reflexivity]|].
   intros x [X0 X1] Xb.
   assert (Hd : inject_Q h' <= inject_Q d) by (apply archimedean.Qle, Q.le_min_r).
@@ -158,14 +158,14 @@ Proof.
   rewrite (iq_eq e ((e' + e') + (e' + e'))) by (unfold e'; ring). rewrite archimedean.Qplus.
   apply le_le_plus_le; auto.
 Qed.
-Lemma deriv_cont_start f f' a b (D : is_derivative f f' a b) h e : Qlt 0 h -> Qlt 0 e -> inject_Q h <= b - a ->
-  {c : Q | Qlt 0 c /\ forall x, in_interval a b x -> x - a <= inject_Q c -> `|f' x - f' a| <= inject_Q e}.
+Lemma deriv_cont_start f f' a b (D : is_derivative f f' a b) h e : (0 < h)%Q -> (0 < e)%Q -> inject_Q h <= b - a ->
+  {c : Q | (0 < c)%Q /\ forall x, in_interval a b x -> x - a <= inject_Q c -> `|f' x - f' a| <= inject_Q e}.
 Proof.
   intros Hh He Lab.
-  set (e' := (e * Qmake 1 4)%Q). assert (E' : Qlt 0 e') by (unfold e'; lra).
+  set (e' := (e * Qmake 1 4)%Q). assert (E' : (0 < e')%Q) by (unfold e'; lra).
   destruct (D e' E') as [d [Pd Dd]].
   set (h' := Qmin h d).
-  assert (P0 : Qlt 0 h') by (apply Q.min_glb_lt; auto).
+  assert (P0 : (0 < h')%Q) by (apply Q.min_glb_lt; auto).
   exists (h' * Qmake 1 2)%Q. split; [apply Qmult_lt_0_compat; [auto|reflexivity]|].
   intros x [X0 X1] Xa.
   assert (Hd : inject_Q h' <= inject_Q d) by (apply archimedean.Qle, Q.le_min_r).
@@ -202,7 +202,7 @@ Lemma glue_split (fx fy fb gx gb : E) (s1 s2 : R) :
   (fy - fx - (s1 + s2) *: gx)%V ==
   (fb - fx - s1 *: gx + (fy - fb - s2 *: gb + s2 *: (gb - gx)))%V.
 Proof.
-  rewrite vscale_addl, (vsub_split fy fb fx), (vaddC (vsub fy fb)), vsub_vadd. apply vadd_proper; [reflexivity|].
+  rewrite vscale_addl, (vsub_split fy fb fx), (vaddC (fy - fb)%V), vsub_vadd. apply vadd_proper; [reflexivity|].
   rewrite vscale_vsub. apply vsub_split.
 Qed.
 
@@ -219,14 +219,14 @@ Proof.
 Qed.
 
 Lemma deriv_glue f f' a b c (Dl : is_derivative f f' a b) (Dr : is_derivative f f' b c) :
-  (forall e, Qlt 0 e -> {cl : Q | Qlt 0 cl /\
+  (forall e, (0 < e)%Q -> {cl : Q | (0 < cl)%Q /\
      forall x, in_interval a b x -> b - x <= inject_Q cl -> `|f' x - f' b| <= inject_Q e}) ->
-  (forall e, Qlt 0 e -> {cr : Q | Qlt 0 cr /\
+  (forall e, (0 < e)%Q -> {cr : Q | (0 < cr)%Q /\
      forall x, in_interval b c x -> x - b <= inject_Q cr -> `|f' x - f' b| <= inject_Q e}) ->
   is_derivative f f' a c.
 Proof.
   intros Cl' Cr' e He. set (e3 := (e * Qmake 1 3)%Q).
-  assert (E3 : Qlt 0 e3) by (unfold e3; lra).
+  assert (E3 : (0 < e3)%Q) by (unfold e3; lra).
   destruct (Dl e3 E3) as [dl [Pl Sl]]. destruct (Dr e3 E3) as [dr [Pr Sr]].
   destruct (Cl' e3 E3) as [cl [Pcl Cl]]. destruct (Cr' e3 E3) as [cr [Pcr Cr]].
   real_bound Sl. real_bound Sr.
@@ -245,7 +245,7 @@ Proof.
   assert (Sc : inject_Q e3 * abs (y - x) <= inject_Q e * abs (y - x)).
   { rewrite (mulC (inject_Q e3)), (mulC (inject_Q e)). apply mul_le_compat_pos; [apply abs_nonneg|].
     apply archimedean.Qle. unfold e3. lra. }
-  assert (Sp : vscale (y - x) (f' x) == vscale ((b - x) + (y - b)) (f' x)) by (apply vscale_proper; [ring|reflexivity]).
+  assert (Sp : ((y - x) *: f' x)%V == (((b - x) + (y - b)) *: f' x)%V) by (apply vscale_proper; [ring|reflexivity]).
   apply (le_cases x b); intros Xb; apply (le_cases y b); intros Yb.
   - apply (le_trans _ _ _ (Sl x y (conj X0 Xb) (conj Y0 Yb) R1)). exact Sc.
   -
@@ -286,7 +286,7 @@ Qed.
 Definition glue (y1 y2 : R -> E) (a b c t : R) : E :=
   (y1 (a + interval_proj (b - a) (t - a))%alg + y2 (b + interval_proj (c - b) (t - b))%alg - y1 b)%V.
 
-Lemma gap_lt (x y : R) (h : Q) : Qlt 0 h -> inject_Q h <= y - x -> CRlt CR x y.
+Lemma gap_lt (x y : R) (h : Q) : (0 < h)%Q -> inject_Q h <= y - x -> x < y.
 Proof.
   intros H0 L. apply (CRle_lt_trans _ (x + inject_Q 0)).
   - change (x <= x + inject_Q 0). rewrite Q0, add0. apply le_refl.
@@ -296,11 +296,11 @@ Proof.
       apply le_le_plus_le; [apply le_refl|exact L].
 Qed.
 
-Lemma lt_gap (x y : R) : CRlt CR x y -> {h : Q | Qlt 0 h /\ inject_Q h <= y - x}.
+Lemma lt_gap (x y : R) : x < y -> {h : Q | (0 < h)%Q /\ inject_Q h <= y - x}.
 Proof.
   intros L. destruct (CR_Q_dense CR x y L) as [q1 [X1 Y1]].
   destruct (CR_Q_dense CR x (CR_of_Q CR q1) X1) as [q0 [X0 Q01]].
-  assert (P : Qlt q0 q1) by (apply (lt_CR_of_Q CR); exact Q01).
+  assert (P : (q0 < q1)%Q) by (apply (lt_CR_of_Q CR); exact Q01).
   exists (q1 - q0)%Q. split; [lra|].
   assert (E1 : inject_Q (q1 - q0) == inject_Q q1 - inject_Q q0).
   { assert (E2 : inject_Q (q1 - q0) + inject_Q q0 == inject_Q q1) by (rewrite <- archimedean.Qplus; apply iq_eq; ring).
@@ -309,8 +309,8 @@ Proof.
 Qed.
 
 Theorem ode_glue (F : E -> E) (F_proper : forall u w, u == w -> F u == F w) (y1 y2 : R -> E) a b c :
-  CRlt CR a b ->
-  CRlt CR b c ->
+  a < b ->
+  b < c ->
   ode_solution F a b y1 ->
   ode_solution F b c y2 ->
   y1 b == y2 b ->
@@ -360,7 +360,7 @@ Defined.
 (* solutions on [t_k, t_(k+1)] through the points y_k, y_(k+1) give one solution on [t_0, t_n] *)
 Theorem ode_glue_steps (F : E -> E) (F_proper : forall u w, u == w -> F u == F w) (t : nat -> R) (y : nat -> E) n :
   (0 < n)%nat ->
-  (forall k, (k < n)%nat -> CRlt CR (t k) (t (S k))) ->
+  (forall k, (k < n)%nat -> t k < t (S k)) ->
   (forall k, (k < n)%nat -> { u : R -> E & ode_solution F (t k) (t (S k)) u * ((u (t k) == y k) * (u (t (S k)) == y (S k))) }) ->
   { z : R -> E & ode_solution F (t 0%nat) (t n) z * (forall k, (k <= n)%nat -> z (t k) == y k) }.
 Proof.
@@ -374,7 +374,7 @@ Proof.
     intros [|[|k]] K; [exact U0|exact U1|lia].
   - destruct IH as [z [Dz Pz]]; [intros k K; apply Lt; lia|intros k K; apply U; lia|intros m M; apply Mono; lia|].
     destruct (U (S n) ltac:(lia)) as [u [Du [U0 U1]]].
-    assert (L0 : CRlt CR (t 0%nat) (t (S n))) by (apply (CRle_lt_trans _ (t n)); [apply Mono; lia|apply Lt; lia]).
+    assert (L0 : (t 0%nat) < t (S n)) by (apply (CRle_lt_trans _ (t n)); [apply Mono; lia|apply Lt; lia]).
     destruct (ode_glue F F_proper z u _ _ _ L0 (Lt (S n) ltac:(lia)) Dz Du) as [D [GL GR]].
     { rewrite U0. apply Pz, le_n. }
     exists (glue z u (t 0%nat) (t (S n)) (t (S (S n)))). split; [exact D|]. intros k K.
@@ -446,7 +446,7 @@ Proof.
     - rewrite <- archimedean.Qmult. apply archimedean.Qle.
       assert (I1 : (1 / qN * qN == 1)%Q) by (field; lra). set (v := (1 / qN)%Q) in *. clearbody v. nra. }
   set (K := C + inject_Q eps).
-  assert (Main : forall j, (j <= N)%nat -> `|vsub (f (pt j)) (f x)| <= K * (inject_Q (q j) * (y - x))).
+  assert (Main : forall j, (j <= N)%nat -> `|f (pt j) - f x| <= K * (inject_Q (q j) * (y - x))).
   { induction j; intros J.
     - assert (Eq : pt 0%nat == x) by (unfold pt; rewrite (iq_eq _ _ qZ), Q0; ring).
       rewrite (deriv_proper _ _ _ _ D (pt 0%nat) x (Iab _ (Ipt 0%nat J)) (conj Ax Xb) Eq).
@@ -461,7 +461,7 @@ Proof.
       setoid_replace (K * ((inject_Q (q j) + inject_Q (1 / qN)) * (y - x)))
         with ((inject_Q eps * h + C * h) + K * (inject_Q (q j) * (y - x))) by (unfold K, h; ring).
       apply (le_trans _ _ _ (norm_vsub_triangle _ (f (pt j)) _)). apply le_le_plus_le; auto.
-      rewrite (vadd_vsub (vsub (f (pt (S j))) (f (pt j))) (vscale h (f' (pt j)))).
+      rewrite (vadd_vsub (f (pt (S j)) - f (pt j))%V (h *: f' (pt j))%V).
       apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le; auto.
       rewrite norm_scale, (abs_pos h h0), (mulC C). apply mul_le_compat_pos; auto. }
   specialize (Main N (Nat.le_refl N)).
@@ -580,7 +580,7 @@ Proof.
     assert (Is : in_interval a b s) by (split; [apply step_point; lra|apply (le_trans _ _ _ Hs (proj2 It))]).
     assert (TS : 0 <= t - s) by (apply sub_nonneg; auto).
     pose proof (Dk s t Is It ltac:(rewrite (abs_pos _ TS); exact Ht)) as M. rewrite (abs_pos _ TS), Q1 in M.
-    rewrite (vadd_vsub (w t) (w s)), (vadd_vsub (vsub (w t) (w s)) (vscale (t - s) (w' s))).
+    rewrite (vadd_vsub (w t) (w s)), (vadd_vsub (w t - w s)%V ((t - s) *: w' s)%V).
     apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le; [|apply le_refl].
     apply (le_trans _ _ _ (norm_triangle _ _)). apply le_le_plus_le.
     - apply (le_trans _ _ _ M). apply mul_le_compat_pos; [apply le_0_1|exact Ht].

@@ -52,9 +52,8 @@ Proof. unfold shr_up. pose proof (shr_spec (- x)). unfold shr in H. lia. Qed.
 
 (* QArith_base.Qle: archimedean.v redefines <= *)
 Lemma mul_round ma mb ea eb : (0 <= ea)%Z -> (0 <= eb)%Z ->
-  QArith_base.Qle (Qabs ((ma # P) * (mb # P) - (shr w (ma * mb) # P)) +
-   (Qabs (ma # P) * (eb # P) + Qabs (mb # P) * (ea # P) + (ea # P) * (eb # P)))
-   ((shr_up w (Z.abs ma * eb + Z.abs mb * ea + ea * eb) + 1) # P).
+  (Qabs ((ma # P) * (mb # P) - (shr w (ma * mb) # P)) +
+   (Qabs (ma # P) * (eb # P) + Qabs (mb # P) * (ea # P) + (ea # P) * (eb # P)) <= (shr_up w (Z.abs ma * eb + Z.abs mb * ea + ea * eb) + 1) # P)%Q.
 Proof.
   intros Ha Hb. destruct P_spec as [Hp Hp0].
   pose proof (shr_spec (ma * mb)) as [S1 S2].
@@ -64,7 +63,7 @@ Proof.
   rewrite Z.abs_eq by nia. assert (0 <= Z.abs ma)%Z by lia. assert (0 <= Z.abs mb)%Z by lia. nia.
 Qed.
 
-Lemma of_Q_round q : QArith_base.Qle (Qabs (q - (Qfloor (q * inject_Z (Z.shiftl 1 w)) # P))) (1 # P).
+Lemma of_Q_round q : (Qabs (q - (Qfloor (q * inject_Z (Z.shiftl 1 w)) # P)) <= 1 # P)%Q.
 Proof.
   destruct P_spec as [Hp Hp0]. destruct q as [a b].
   pose proof (Qfloor_le ((a # b) * inject_Z (Z.shiftl 1 w))) as F1.
@@ -94,7 +93,7 @@ Qed.
 Lemma inject_Q_minus a b : inject_Q (a - b) == inject_Q a - inject_Q b.
 Proof. unfold Qminus. rewrite Qplus, Qneg. reflexivity. Qed.
 
-Lemma near_weaken x c r c' r' : near x c r -> QArith_base.Qle (Qabs (c - c') + r) r' -> near x c' r'.
+Lemma near_weaken x c r c' r' : near x c r -> (Qabs (c - c') + r <= r')%Q -> near x c' r'.
 Proof.
   unfold near. intros N L.
   setoid_replace (x - inject_Q c') with ((x - inject_Q c) + (inject_Q c - inject_Q c')) by ring.
@@ -104,7 +103,7 @@ Proof.
   rewrite Qplus, (addC (inject_Q (Qabs _))). apply le_plus_compat. auto.
 Qed.
 
-Lemma near_inject_Q q c r : QArith_base.Qle (Qabs (q - c)) r -> near (inject_Q q) c r.
+Lemma near_inject_Q q c r : (Qabs (q - c) <= r)%Q -> near (inject_Q q) c r.
 Proof. intros L. unfold near. rewrite <- inject_Q_minus, abs_inject_Q. apply Qle; auto. Qed.
 
 Lemma near_add x y c1 c2 r1 r2 : near x c1 r1 -> near y c2 r2 -> near (x + y) (c1 + c2) (r1 + r2).
@@ -229,7 +228,7 @@ Add Ring RBRing: (ComRingTheory (A := R)).
 #[local] Obligation Tactic := idtac.
 
 (* a real ball is a pair (m, e) and contains the x with |x - m 2^-w| <= e 2^-w, see ball and
-   inb above; the proof obligations are proved after the lemmas below *)
+   inb above. The proof obligations are proved after the lemmas below *)
 #[global] Program Instance real_ball_sound : BallSound (E := R) (Bt := ball) := {|
   inbE := inb |}.
 
@@ -286,7 +285,7 @@ Qed.
 Lemma inb_one : inb w 1 (bone w).
 Proof.
   destruct (P_spec w w0) as [Hp _].  split; [simpl; lia|]. unfold near. rewrite <- Q1.
-  apply near_inject_Q. assert (E : Qeq (Z.shiftl 1 w # P) 1) by (unfold Qeq; cbn [Qnum Qden]; rewrite Hp; lia).
+  apply near_inject_Q. assert (E : (Z.shiftl 1 w # P == 1)%Q) by (unfold Qeq; cbn [Qnum Qden]; rewrite Hp; lia).
   simpl m. simpl e. rewrite E. unfold QArith_base.Qle. simpl. lia.
 Qed.
 

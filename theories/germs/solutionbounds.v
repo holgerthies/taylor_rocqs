@@ -99,8 +99,8 @@ Proof.
     eapply l1_bounded_bound_le; [|apply (lie_deriv_l1_bounded F _ (rho - inject_Z (Z.of_nat k) * h));
       [| |exact HM| |apply IH; lra]].
     + rewrite Hr, Qpow_S; apply Qle_lteq; right.
-      assert (Ed : QArith_base.Qeq (rho - inject_Z (Z.of_nat k) * h
-                                    - (rho - inject_Z (Z.of_nat k) * h - h)) h) by ring.
+      assert (Ed : (rho - inject_Z (Z.of_nat k) * h
+                                    - (rho - inject_Z (Z.of_nat k) * h - h) == h)%Q) by ring.
       rewrite Ed; field; intros E; rewrite E in Hh; apply (Qlt_irrefl 0); exact Hh.
     + rewrite Hr; lra.
     + rewrite Hr; lra.

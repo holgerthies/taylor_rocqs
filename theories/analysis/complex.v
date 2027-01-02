@@ -112,7 +112,7 @@ Proof.
   assert (Fi : fast_cauchy_neighboring (fun n => im (xn n))).
   { intros n. eapply le_trans; [|apply (F n)]. apply abs_le_sum_r. }
   destruct (has_limit _ Fr) as [a A]. destruct (has_limit _ Fi) as [b B].
-  exists (Cx a b). intros n. change (cnorm (vsub (Cx a b) (xn n)) <= npow inv2 n). unfold cnorm. simpl.
+  exists (Cx a b). intros n. change (cnorm (Cx a b - xn n)%V <= npow inv2 n). unfold cnorm. simpl.
   apply le_closed. intros eps Heps.
   set (m := (n + Z.to_nat (Qceiling (2 / eps)))%nat).
   assert (Tr : abs (re (xn m) - re (xn n)) + abs (im (xn m) - im (xn n)) <= npow inv2 n).
@@ -142,8 +142,8 @@ Proof.
     { unfold m. clear. induction n as [|n IH]; [apply Qle_refl|]. cbn [Nat.add two_pow].
       eapply Qle_trans; [|exact IH]. unfold QArith_base.Qle. simpl. lia. }
     set (h := 1 # two_pow (Z.to_nat (Qceiling (2 / eps)))) in *.
-    assert (Qeq (h * (2 / eps)) ((h + h) / eps)) by (field; lra).
-    rewrite H in T. assert (Qeq (h + h) ((h + h) / eps * eps)) by (field; lra).
+    assert (h * (2 / eps) == (h + h) / eps)%Q by (field; lra).
+    rewrite H in T. assert (h + h == (h + h) / eps * eps)%Q by (field; lra).
     assert ((h + h) / eps * eps <= 1 * eps)%Q by (apply Qmult_le_compat_r; lra). lra. }
   apply (le_trans _ ((abs (a - re (xn m)) + abs (b - im (xn m))) + (abs (re (xn m) - re (xn n)) + abs (im (xn m) - im (xn n))))).
   - setoid_replace (a + - re (xn n)) with ((a - re (xn m)) + (re (xn m) - re (xn n))) by ring.

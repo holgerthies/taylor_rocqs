@@ -9,7 +9,7 @@
      BallImpl Bt B == the type B represents the balls Bt: repr b is the ball for which b
          stands, abst is its inverse, and the operations agree with those of Bt
      impl_ops == the operations of B
-     iball, icball == real and complex balls over an Arithmetic; they are the balls of the
+     iball, icball == real and complex balls over an Arithmetic. They are the balls of the
          solver if there is an instance of Arithmetic
 
    Main results:

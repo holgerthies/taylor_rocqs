@@ -10,7 +10,7 @@
      contains v f == the real number v lies in every ball of f
      toC x == the value of x as a Cauchy real, the limit of the centers
      mkB f b == the BReal with the balls f and the bound 2^b
-     cadd, copp, cmul, cabs, cmax, cinv, climit == the operations on balls; cinv x is 1
+     cadd, copp, cmul, cabs, cmax, cinv, climit == the operations on balls, where cinv x is 1
          / max(1, x)
      gap x y k == ball k of x lies below ball k of y
      blt x y == x < y, a level k with a gap
@@ -30,7 +30,7 @@ Require Import algebra archimedean ball.
 Definition q (x : Z) (y : positive) := ({| Qnum := x; Qden := y |}).
 Notation RQ := (CRcarrier CRealConstructive).
 
-Lemma two_pow_Qpower n : Qeq (2 ^ Z.of_nat n) (Z.pos (two_pow n) # 1).
+Lemma two_pow_Qpower n : (2 ^ Z.of_nat n == Z.pos (two_pow n) # 1)%Q.
 Proof.
   induction n; [reflexivity|].
   rewrite Nat2Z.inj_succ, <- Z.add_1_r, Qpower_plus by (intro E; discriminate E).
@@ -44,7 +44,7 @@ Qed.
 
 (** * Real numbers as sequences of balls *)
 
-Lemma le_pow_log q : QArith_base.Qle q (2 ^ Z.log2_up (Qceiling q)).
+Lemma le_pow_log q : (q <= 2 ^ Z.log2_up (Qceiling q))%Q.
 Proof.
   apply (Qle_trans _ (QArith_base.inject_Z (Qceiling q))); [apply Qle_ceiling|].
   destruct (Z.lt_ge_cases 0 (Qceiling q)) as [L|L].
@@ -54,10 +54,10 @@ Proof.
   - rewrite Z.log2_up_eqn0 by lia. change (2 ^ 0)%Q with (QArith_base.inject_Z 1). rewrite <- Zle_Qle. lia.
 Qed.
 
-Lemma Qabs_self_le q r r' : QArith_base.Qle r r' -> QArith_base.Qle (Qabs (q - q) + r) r'.
-Proof. intros. assert (QArith_base.Qle (Qabs (q - q)) 0) by (apply Qabs_Qle_condition; lra). lra. Qed.
+Lemma Qabs_self_le q r r' : (r <= r')%Q -> (Qabs (q - q) + r <= r')%Q.
+Proof. intros. assert (Qabs (q - q) <= 0)%Q by (apply Qabs_Qle_condition; lra). lra. Qed.
 
-Lemma pow2_pos k : Qlt 0 (2 ^ k).
+Lemma pow2_pos k : (0 < 2 ^ k)%Q.
 Proof. apply Qpower_0_lt. reflexivity. Qed.
 
 Section Dist.
@@ -90,7 +90,7 @@ Proof. rewrite !pw_spec, N2Z.inj_add. apply Z.pow_add_r; lia. Qed.
 Lemma pw_mono k j : (k <= j)%N -> (Zpos (pw k) <= Zpos (pw j))%Z.
 Proof. intros H. rewrite !pw_spec. apply Z.pow_le_mono_r; lia. Qed.
 
-Lemma pw_Qpower k : Qeq (Qmake 1 (pw k)) (2 ^ (- Z.of_N k)).
+Lemma pw_Qpower k : (Qmake 1 (pw k) == 2 ^ (- Z.of_N k))%Q.
 Proof.
   change (2 : Q) with (QArith_base.inject_Z 2).
   rewrite Qpower_opp, <- Zpower_Qpower by lia. rewrite <- pw_spec. reflexivity.
@@ -105,12 +105,12 @@ Record BReal := mkBReal {
   bs_e : forall k, (0 <= e (bs k) <= 4)%Z;
   bs_exp : forall k, (Z.abs (m (bs k)) <= Zpos (pw bexp) * Zpos (pw k))%Z;
   bs_overlap : forall k l,
-    QArith_base.Qle (Qabs (ball_center k (bs k) - ball_center l (bs l))) (ball_radius k (bs k) + ball_radius l (bs l)) }.
+    (Qabs (ball_center k (bs k) - ball_center l (bs l)) <= ball_radius k (bs k) + ball_radius l (bs l))%Q }.
 
 Definition contains (v : RQ) (f : N -> ball) := forall k, inb (Z.of_N k) v (f k).
 
 Lemma overlap_of f : (exists v, contains v f) ->
-  forall k l, QArith_base.Qle (Qabs (ball_center k (f k) - ball_center l (f l))) (ball_radius k (f k) + ball_radius l (f l)).
+  forall k l, (Qabs (ball_center k (f k) - ball_center l (f l)) <= ball_radius k (f k) + ball_radius l (f l))%Q.
 Proof.
   intros [v C] k l. destruct (C k) as [_ N1]. destruct (C l) as [_ N2].
   apply (Qle_of (R := CRealConstructive)). exact (near_dist _ _ _ _ _ N1 N2).
@@ -198,7 +198,7 @@ End ToC.
 
 Definition pw_level (eps : Q) : N := Z.to_N (Z.log2_up (Qceiling (/ eps))).
 
-Lemma pw_level_spec eps : Qlt 0 eps -> QArith_base.Qle (1 # pw (pw_level eps)) eps.
+Lemma pw_level_spec eps : (0 < eps)%Q -> (1 # pw (pw_level eps) <= eps)%Q.
 Proof.
   intros E. unfold pw_level.
   pose proof (le_pow_log (/ eps)) as L.
@@ -210,22 +210,22 @@ Proof.
   apply (Qmult_le_l _ _ eps) in L; auto. rewrite Qmult_inv_r in L by (intros Z; rewrite Z in E; discriminate). lra.
 Qed.
 
-Definition small_pw eps (E : Qlt 0 eps) : { n | QArith_base.Qle (1 # pw n) eps } :=
+Definition small_pw eps (E : (0 < eps)%Q) : { n | (1 # pw n <= eps)%Q } :=
   exist _ (pw_level eps) (pw_level_spec eps E).
 
-Lemma pw_quarter n : Qeq (4 # pw (n + 4)) ((1 # pw n) * (1 # 4)).
+Lemma pw_quarter n : (4 # pw (n + 4) == (1 # pw n) * (1 # 4))%Q.
 Proof.
   unfold Qeq, QArith_base.Qmult. simpl Qnum; simpl Qden. rewrite Pos2Z.inj_mul, pw_add. change (Zpos (pw 4)) with 16%Z. lia.
 Qed.
 
-Lemma radius_le (x : BReal) k : QArith_base.Qle (ball_radius k (bs x k)) (4 # pw k).
+Lemma radius_le (x : BReal) k : (ball_radius k (bs x k) <= 4 # pw k)%Q.
 Proof. pose proof (bs_e x k). unfold QArith_base.Qle, ball_radius. simpl. nia. Qed.
 
 Section Values.
 Local Open Scope algebra_scope.
 Add Ring RQRing : (ComRingTheory (A := RQ)).
 
-Lemma near_closed (v : RQ) c r : (forall eps, Qlt 0 eps -> near v c (r + eps)) -> near v c r.
+Lemma near_closed (v : RQ) c r : (forall eps, (0 < eps)%Q -> near v c (r + eps)) -> near v c r.
 Proof.
   intros N. apply le_closed. intros eps E. rewrite <- archimedean.Qplus. apply N; auto.
 Qed.
@@ -258,7 +258,7 @@ Proof.
     destruct (small_pw (eps * (1 # 8))) as [k Hk]; [lra|].
     destruct (Cu k) as [_ Nu]. destruct (Cv k) as [_ Nv].
     apply (le_trans _ _ _ (near_twice _ _ _ _ Nu Nv)). apply archimedean.Qle.
-    assert (R : QArith_base.Qle (e (f k) # pw k) ((1 # pw k) * 4)).
+    assert (R : (e (f k) # pw k <= (1 # pw k) * 4)%Q).
     { pose proof (He k). unfold QArith_base.Qle, QArith_base.Qmult. simpl. nia. }
     change (Z.to_pos (Z.shiftl 1 (Z.of_N k))) with (pw k). lra. }
   assert (Z0 : abs (u - v) == 0) by (apply le_anti_sym; auto; apply abs_nonneg).
@@ -276,7 +276,7 @@ Lemma bound_of_value f v q b : (forall k, (e (f k) <= 4)%Z) -> contains v f -> a
 Proof.
   intros He C Hv Hb k. destruct (C k) as [_ N]. specialize (He k). unfold near in N.
   change (Z.to_pos (Z.shiftl 1 (Z.of_N k))) with (pw k) in N.
-  assert (H : QArith_base.Qle (Qabs (m (f k) # pw k)) ((e (f k) # pw k) + (q # 1))).
+  assert (H : (Qabs (m (f k) # pw k) <= (e (f k) # pw k) + (q # 1))%Q).
   { apply (Qle_of (R := CRealConstructive)). rewrite <- abs_inject_Q, archimedean.Qplus.
     setoid_replace (inject_Q (m (f k) # pw k) : RQ) with (- (v - inject_Q (m (f k) # pw k)) + v) by ring.
     apply (le_trans _ _ _ (abs_triangle _ _)). rewrite abs_opp. apply le_le_plus_le; auto. }
@@ -312,7 +312,7 @@ Qed.
 
 (* a size bound from ball 0 *)
 Lemma exp_of_ball0 f : (forall k, (0 <= e (f k) <= 4)%Z) ->
-  (forall k l, QArith_base.Qle (Qabs (ball_center k (f k) - ball_center l (f l))) (ball_radius k (f k) + ball_radius l (f l))) ->
+  (forall k l, (Qabs (ball_center k (f k) - ball_center l (f l)) <= ball_radius k (f k) + ball_radius l (f l))%Q) ->
   forall k, (Z.abs (m (f k)) <= Zpos (pw (Z.to_N (Z.log2_up (Z.abs (m (f 0%N)) + 8)))) * Zpos (pw k))%Z.
 Proof.
   intros He Ho k. specialize (Ho k 0%N). pose proof (He k). pose proof (He 0%N).
@@ -502,7 +502,7 @@ Lemma abs_ex x : exists v, contains v (fun k => babs (bs x k)).
 Proof. exists (abs (toC x)). apply abs_in. Qed.
 Definition cabs x : BReal := mkB _ _ (abs_e x) (abs_exp x) (abs_ex x).
 
-Lemma half_pw k a : Qeq (a # pw (k + 1)) ((a # pw k) * (1 # 2)).
+Lemma half_pw k a : (a # pw (k + 1) == (a # pw k) * (1 # 2))%Q.
 Proof.
   unfold Qeq, QArith_base.Qmult. cbn [Qnum Qden]. rewrite Pos2Z.inj_mul, pw_add. change (Zpos (pw 1)) with 2%Z. lia.
 Qed.
@@ -542,14 +542,14 @@ Proof.
   apply (near_weaken _ _ _ _ _ N).
   pose proof (of_Q_round (Z.of_N k) (N2Z.is_nonneg k) (seq c (- Z.of_N k - 1))) as R.
   change (Z.to_pos (Z.shiftl 1 (Z.of_N k))) with (pw k) in *.
-  assert (P : Qeq (2 ^ (- Z.of_N k - 1)) ((1 # pw k) * (1 # 2))).
+  assert (P : (2 ^ (- Z.of_N k - 1) == (1 # pw k) * (1 # 2))%Q).
   { replace (- Z.of_N k - 1)%Z with (- Z.of_N (k + 1))%Z by lia. rewrite <- pw_Qpower.
     unfold Qeq, QArith_base.Qmult. simpl Qnum; simpl Qden. rewrite Pos2Z.inj_mul, pw_add. change (Zpos (pw 1)) with 2%Z. lia. }
   rewrite P. cbn [m e ofC_ball of_Q].
-  assert (T : Qeq (2 # pw k) ((1 # pw k) + (1 # pw k))).
+  assert (T : (2 # pw k == (1 # pw k) + (1 # pw k))%Q).
   { unfold Qeq, QArith_base.Qplus. simpl Qnum; simpl Qden. rewrite Pos2Z.inj_mul. lia. }
   rewrite T. pose proof (Qle_refl (1 # pw k)). 
-  assert (QArith_base.Qle 0 (1 # pw k)) by (unfold QArith_base.Qle; simpl; lia). lra.
+  assert (0 <= 1 # pw k)%Q by (unfold QArith_base.Qle; simpl; lia). lra.
 Qed.
 End MoreOps.
 
@@ -602,16 +602,16 @@ Lemma inv_e y k : (0 <= e (invball y k) <= 4)%Z.
 Proof. simpl. lia. Qed.
 
 Lemma inv_near (Y I : RQ) c r : 1 <= Y -> Y * I == 1 -> 0 <= I -> near Y c r ->
-  QArith_base.Qle (1 # 2) c -> near I (/ c) (2 * r).
+  (1 # 2 <= c)%Q -> near I (/ c) (2 * r).
 Proof.
   intros Y1 YI I0 N C. unfold near in *.
-  assert (C0 : ~ Qeq c 0) by (intros Z; lra).
+  assert (C0 : ~ (c == 0)%Q) by (intros Z; lra).
   assert (IC : inject_Q (/ c) * inject_Q c == (1 : RQ)) by (apply injectQ_inv; auto).
   assert (I1 : I <= 1).
   { setoid_replace I with (I * 1) at 1 by ring. rewrite <- YI at 2. rewrite (mulC Y).
     apply mul_le_compat_pos; auto. }
-  assert (Ci : QArith_base.Qle 0 (/ c)) by (apply Qinv_le_0_compat; lra).
-  assert (Ci2 : QArith_base.Qle (/ c) 2).
+  assert (Ci : (0 <= / c)%Q) by (apply Qinv_le_0_compat; lra).
+  assert (Ci2 : (/ c <= 2)%Q).
   { apply (Qmult_le_r _ _ c); [lra|]. rewrite (Qmult_comm (/ c)), Qmult_inv_r by auto. lra. }
   setoid_replace (I - inject_Q (/ c)) with (I * (inject_Q (/ c) * (inject_Q c - Y))).
   2: { setoid_replace (I * (inject_Q (/ c) * (inject_Q c - Y))) with
@@ -625,7 +625,7 @@ Proof.
   - rewrite (mulC 1), mul1. apply (le_trans _ (inject_Q (/ c) * inject_Q r)).
     + apply mul_le_compat_pos; auto. rewrite <- Q0. apply archimedean.Qle. auto.
     + rewrite <- archimedean.Qmult. apply archimedean.Qle.
-      assert (R0 : QArith_base.Qle 0 r).
+      assert (R0 : (0 <= r)%Q).
       { apply (Qle_of (R := CRealConstructive)). apply (le_trans _ _ _ (abs_nonneg _) N). }
       apply Qmult_le_compat_r; auto.
 Qed.
@@ -637,12 +637,12 @@ Proof.
   change (Z.to_pos (Z.shiftl 1 (Z.of_N (k + 3)))) with (pw (k + 3)) in N.
   fold (ball_center (k + 3) (bs y (k + 3)%N)) (ball_radius (k + 3) (bs y (k + 3)%N)) in N.
   set (c := ball_center (k + 3) (bs y (k + 3)%N)) in *. set (r := ball_radius (k + 3) (bs y (k + 3)%N)) in *.
-  assert (R : QArith_base.Qle r ((1 # pw k) * (1 # 2))).
+  assert (R : (r <= (1 # pw k) * (1 # 2))%Q).
   { apply (Qle_trans _ _ _ (radius_le y (k + 3))). unfold QArith_base.Qle, QArith_base.Qmult. cbn [Qnum Qden].
     rewrite !Pos2Z.inj_mul, pw_add. change (Zpos (pw 3)) with 8%Z. pose proof (Pos2Z.is_pos (pw k)). nia. }
-  assert (P1 : QArith_base.Qle (1 # pw k) 1) by (unfold QArith_base.Qle; simpl; lia).
-  assert (C : QArith_base.Qle (1 # 2) c).
-  { assert (L : QArith_base.Qle 1 (c + r)).
+  assert (P1 : (1 # pw k <= 1)%Q) by (unfold QArith_base.Qle; simpl; lia).
+  assert (C : (1 # 2 <= c)%Q).
+  { assert (L : (1 <= c + r)%Q).
     { apply (Qle_of (R := CRealConstructive)).
       rewrite archimedean.Qplus, Q1. apply (le_trans _ _ _ Y1).
       apply (le_plus_compat _ _ (inject_Q c)) in N.
@@ -654,7 +654,7 @@ Proof.
   apply (near_weaken _ _ _ _ _ Ni).
   pose proof (of_Q_round (Z.of_N k) (N2Z.is_nonneg k) (/ c)) as O.
   change (Z.to_pos (Z.shiftl 1 (Z.of_N k))) with (pw k) in *. cbn [m e invball of_Q]. fold c.
-  assert (T : Qeq (2 # pw k) ((1 # pw k) + (1 # pw k))).
+  assert (T : (2 # pw k == (1 # pw k) + (1 # pw k))%Q).
   { unfold Qeq, QArith_base.Qplus. cbn [Qnum Qden]. rewrite Pos2Z.inj_mul. lia. }
   rewrite T. lra.
 Qed.
@@ -716,7 +716,7 @@ Proof.
   apply round_e; simpl; change (Zpos (pw 2)) with 4%Z; lia.
 Qed.
 
-Lemma pred_pw k : QArith_base.Qle (2 ^ (- Z.of_nat (pred (N.to_nat k)))) (8 # pw (k + 2)).
+Lemma pred_pw k : (2 ^ (- Z.of_nat (pred (N.to_nat k))) <= 8 # pw (k + 2))%Q.
 Proof.
   replace (Z.of_nat (pred (N.to_nat k))) with (Z.of_N (N.pred k)) by lia. rewrite <- pw_Qpower.
   unfold QArith_base.Qle. cbn [Qnum Qden]. rewrite pw_add. change (Zpos (pw 2)) with 4%Z.
@@ -757,13 +757,13 @@ Definition climit xn (H : exists L, forall n, abs (L - toC (xn n)) <= npow inv2 
   mkB _ _ (lim_e xn) (lim_exp xn H) (lim_ex xn H).
 
 (** * The instance of ConstructiveReals *)
-(* Every function that returns a level of a gap computes it from balls and rationals;
-   only find_gap, the field CRltEpsilon, searches k = 0, 1, 2, ... *)
+(* Every function that returns a level of a gap computes it from balls and rationals.
+   Only find_gap, the field CRltEpsilon, searches k = 0, 1, 2, ... *)
 
 Definition ball_upper (x : BReal) k : Q := (ball_center k (bs x k) + ball_radius k (bs x k))%Q.
 Definition ball_lower (x : BReal) k : Q := (ball_center k (bs x k) - ball_radius k (bs x k))%Q.
 
-Definition gap (x y : BReal) (k : N) : Prop := QArith_base.Qlt (ball_upper x k) (ball_lower y k).
+Definition gap (x y : BReal) (k : N) : Prop := (ball_upper x k < ball_lower y k)%Q.
 
 Definition gap_dec x y k : {gap x y k} + {~ gap x y k} :=
   match Qlt_le_dec (ball_upper x k) (ball_lower y k) with
@@ -818,45 +818,45 @@ Lemma ge_eq (a b : RQ) : a == b -> b <= a.
 Proof. intros E. rewrite E. apply le_refl. Qed.
 End Values.
 
-Lemma gap_sound x y k : gap x y k -> CRlt _ (toC x) (toC y).
+Lemma gap_sound x y k : gap x y k -> toC x < toC y.
 Proof.
   intros G. apply (CRle_lt_trans _ _ _ (toC_upper x k)).
   apply (CRlt_le_trans _ _ _ (CR_of_Q_lt _ _ _ G)). apply toC_lower.
 Qed.
 
-Definition blt_sound x y (H : blt x y) : CRlt _ (toC x) (toC y) := gap_sound x y (proj1_sig H) (proj2_sig H).
+Definition blt_sound x y (H : blt x y) : toC x < toC y := gap_sound x y (proj1_sig H) (proj2_sig H).
 
-Lemma radius_quarter x k : QArith_base.Qle (ball_radius k (bs x k)) (4 * (1 # pw k)).
+Lemma radius_quarter x k : (ball_radius k (bs x k) <= 4 * (1 # pw k))%Q.
 Proof.
   eapply Qle_trans; [apply radius_le|]. unfold QArith_base.Qle, QArith_base.Qmult. simpl. lia.
 Qed.
 
-Lemma Q_le_of q r (z : RQ) : CRle _ (CR_of_Q _ q) z -> CRle _ z (CR_of_Q _ r) -> QArith_base.Qle q r.
+Lemma Q_le_of q r (z : RQ) : CR_of_Q _ q <= z -> z <= CR_of_Q _ r -> (q <= r)%Q.
 Proof.
   intros A B. apply Qnot_lt_le. intros L. apply B. exact (CRlt_le_trans _ _ _ (CR_of_Q_lt _ _ _ L) A).
 Qed.
 
-Lemma lower_upper x k l : QArith_base.Qle (ball_lower x k) (ball_upper x l).
+Lemma lower_upper x k l : (ball_lower x k <= ball_upper x l)%Q.
 Proof. exact (Q_le_of _ _ _ (toC_lower x k) (toC_upper x l)). Qed.
 
-Lemma width_le x k : QArith_base.Qle (ball_upper x k - ball_lower x k) (8 * (1 # pw k)).
+Lemma width_le x k : (ball_upper x k - ball_lower x k <= 8 * (1 # pw k))%Q.
 Proof. pose proof (radius_quarter x k). unfold ball_upper, ball_lower. lra. Qed.
 
-Lemma gap_of x y (a b : Q) k : CRle _ (toC x) (CR_of_Q _ a) -> CRle _ (CR_of_Q _ b) (toC y) ->
-  QArith_base.Qlt a b -> QArith_base.Qle (1 # pw k) ((b - a) * (1 # 32)) -> gap x y k.
+Lemma gap_of x y (a b : Q) k : toC x <= CR_of_Q _ a -> CR_of_Q _ b <= toC y ->
+  (a < b)%Q -> (1 # pw k <= (b - a) * (1 # 32))%Q -> gap x y k.
 Proof.
   intros A B L K. pose proof (Q_le_of _ _ _ (toC_lower x k) A). pose proof (Q_le_of _ _ _ B (toC_upper y k)).
   pose proof (width_le x k). pose proof (width_le y k). unfold gap. lra.
 Qed.
 
-Lemma pos32 a b : QArith_base.Qlt a b -> QArith_base.Qlt 0 ((b - a) * (1 # 32)).
+Lemma pos32 a b : (a < b)%Q -> (0 < (b - a) * (1 # 32))%Q.
 Proof. intros. lra. Qed.
 
-Definition gap_by x y (a b : Q) (A : CRle _ (toC x) (CR_of_Q _ a)) (B : CRle _ (CR_of_Q _ b) (toC y))
-  (L : QArith_base.Qlt a b) : blt x y :=
+Definition gap_by x y (a b : Q) (A : toC x <= CR_of_Q _ a) (B : CR_of_Q _ b <= toC y)
+  (L : (a < b)%Q) : blt x y :=
   exist _ (pw_level ((b - a) * (1 # 32))) (gap_of x y a b _ A B L (pw_level_spec _ (pos32 a b L))).
 
-Lemma gap_complete x y : CRlt _ (toC x) (toC y) -> exists k, gap x y k.
+Lemma gap_complete x y : toC x < toC y -> exists k, gap x y k.
 Proof.
   intros H. destruct (CR_Q_dense _ _ _ H) as [q [X1 Y1]].
   destruct (CR_Q_dense _ _ _ X1) as [q0 [X0 Q0]]. destruct (CR_Q_dense _ _ _ Y1) as [q3 [Q3 Y3]].
@@ -868,7 +868,7 @@ Qed.
 Definition ble (x y : BReal) : Prop := blt y x -> False.
 Definition beq (x y : BReal) : Prop := ble y x /\ ble x y.
 
-Lemma ble_toC x y : ble x y <-> CRle _ (toC x) (toC y).
+Lemma ble_toC x y : ble x y <-> toC x <= toC y.
 Proof.
   split; intros H L.
   - destruct (gap_complete _ _ L) as [k G]. exact (H (exist _ k G)).
@@ -883,15 +883,15 @@ Proof.
   rewrite req_iff. split; intros [A B]; split; apply ble_toC || (apply (proj2 (ble_toC _ _))); auto.
 Qed.
 
-Lemma CRlt_eq (a a' b b' : RQ) : a == a' -> b == b' -> CRlt _ a b -> CRlt _ a' b'.
+Lemma CRlt_eq (a a' b b' : RQ) : a == a' -> b == b' -> a < b -> a' < b'.
 Proof.
   intros A B H. apply req_iff in A, B. destruct A as [A1 A2], B as [B1 B2]. exact (CRle_lt_trans _ _ _ A1 (CRlt_le_trans _ _ _ H B2)).
 Qed.
 
-Lemma lt_to x y (a b : RQ) : toC x == a -> toC y == b -> blt x y -> CRlt _ a b.
+Lemma lt_to x y (a b : RQ) : toC x == a -> toC y == b -> blt x y -> a < b.
 Proof. intros Ea Eb H. exact (CRlt_eq _ _ _ _ Ea Eb (blt_sound _ _ H)). Qed.
 
-Lemma trans_bound x y z k l : gap x y k -> gap y z l -> QArith_base.Qlt (ball_upper x k) (ball_lower z l).
+Lemma trans_bound x y z k l : gap x y k -> gap y z l -> (ball_upper x k < ball_lower z l)%Q.
 Proof. intros G1 G2. pose proof (lower_upper y k l). unfold gap in *. lra. Qed.
 
 Definition blt_trans x y z (H1 : blt x y) (H2 : blt y z) : blt x z :=
@@ -904,23 +904,22 @@ Proof. intros H1 H2. exact (CRlt_asym _ _ (blt_sound _ _ H1) (blt_sound _ _ H2))
 Definition gap_level x y k : N := pw_level ((ball_lower y k - ball_upper x k) * (1 # 16)).
 
 Lemma gap_level_width x y z k : gap x y k ->
-  QArith_base.Qle (ball_upper z (gap_level x y k) - ball_lower z (gap_level x y k))
-                  ((ball_lower y k - ball_upper x k) * (1 # 2)).
+  (ball_upper z (gap_level x y k) - ball_lower z (gap_level x y k) <= (ball_lower y k - ball_upper x k) * (1 # 2))%Q.
 Proof.
   intros G. unfold gap in G. pose proof (width_le z (gap_level x y k)).
   pose proof (pw_level_spec ((ball_lower y k - ball_upper x k) * (1 # 16))). unfold gap_level in *. lra.
 Qed.
 
 Lemma cotrans_left x y z k : gap x z k ->
-  QArith_base.Qlt ((ball_upper x k + ball_lower z k) * (1 # 2)) (ball_center (gap_level x z k) (bs y (gap_level x z k))) ->
-  QArith_base.Qlt (ball_upper x k) (ball_lower y (gap_level x z k)).
+  ((ball_upper x k + ball_lower z k) * (1 # 2) < ball_center (gap_level x z k) (bs y (gap_level x z k)))%Q ->
+  (ball_upper x k < ball_lower y (gap_level x z k))%Q.
 Proof.
   intros G C. pose proof (gap_level_width x z y k G). unfold gap, ball_upper, ball_lower in *. lra.
 Qed.
 
 Lemma cotrans_right x y z k : gap x z k ->
-  QArith_base.Qle (ball_center (gap_level x z k) (bs y (gap_level x z k))) ((ball_upper x k + ball_lower z k) * (1 # 2)) ->
-  QArith_base.Qlt (ball_upper y (gap_level x z k)) (ball_lower z k).
+  (ball_center (gap_level x z k) (bs y (gap_level x z k)) <= (ball_upper x k + ball_lower z k) * (1 # 2))%Q ->
+  (ball_upper y (gap_level x z k) < ball_lower z k)%Q.
 Proof.
   intros G C. pose proof (gap_level_width x z y k G). unfold gap, ball_upper, ball_lower in *. lra.
 Qed.
@@ -949,10 +948,10 @@ Defined.
 Section Q.
 Local Open Scope algebra_scope.
 
-Definition bQ_lt q r (H : QArith_base.Qlt q r) : blt (cinject_Q q) (cinject_Q r) :=
+Definition bQ_lt q r (H : (q < r)%Q) : blt (cinject_Q q) (cinject_Q r) :=
   gap_by _ _ q r (le_eq _ _ (toC_inject_Q q)) (ge_eq _ _ (toC_inject_Q r)) H.
 
-Lemma bQ_lt_reflect q r : blt (cinject_Q q) (cinject_Q r) -> QArith_base.Qlt q r.
+Lemma bQ_lt_reflect q r : blt (cinject_Q q) (cinject_Q r) -> (q < r)%Q.
 Proof. intros H. apply (lt_CR_of_Q CRealConstructive). exact (lt_to _ _ _ _ (toC_inject_Q q) (toC_inject_Q r) H). Qed.
 End Q.
 
@@ -993,8 +992,7 @@ Lemma plus_lower r s j k : inject_Q (ball_lower r j + ball_lower s k) <= toC (ca
 Proof. rewrite toC_add, archimedean.Qplus. apply le_le_plus_le; apply toC_lower. Qed.
 
 Lemma plus_bound r r1 r2 k : gap r1 r2 k ->
-  QArith_base.Qlt (ball_upper r (gap_level r1 r2 k) + ball_upper r1 k)
-                  (ball_lower r (gap_level r1 r2 k) + ball_lower r2 k).
+  (ball_upper r (gap_level r1 r2 k) + ball_upper r1 k < ball_lower r (gap_level r1 r2 k) + ball_lower r2 k)%Q.
 Proof. intros G. pose proof (gap_level_width r1 r2 r k G). unfold gap in G. lra. Qed.
 
 Definition bplus_lt_compat_l r r1 r2 (H : blt r1 r2) : blt (cadd r r1) (cadd r r2) :=
@@ -1018,8 +1016,7 @@ Proof.
 Qed.
 
 Lemma reg_bound r r1 r2 k : gap (cadd r r1) (cadd r r2) k ->
-  QArith_base.Qlt (ball_upper (cadd r r1) k - ball_lower r (gap_level (cadd r r1) (cadd r r2) k))
-                  (ball_lower (cadd r r2) k - ball_upper r (gap_level (cadd r r1) (cadd r r2) k)).
+  (ball_upper (cadd r r1) k - ball_lower r (gap_level (cadd r r1) (cadd r r2) k) < ball_lower (cadd r r2) k - ball_upper r (gap_level (cadd r r1) (cadd r r2) k))%Q.
 Proof. intros G. pose proof (gap_level_width _ _ r k G). unfold gap in G. lra. Qed.
 
 Definition bplus_lt_reg_l r r1 r2 (H : blt (cadd r r1) (cadd r r2)) : blt r1 r2 :=
@@ -1029,11 +1026,11 @@ Definition bplus_lt_reg_l r r1 r2 (H : blt (cadd r r1) (cadd r r2)) : blt r1 r2 
 Lemma zero_ball k : bs (cinject_Q 0) k = bzero.
 Proof. reflexivity. Qed.
 
-Lemma lower_pos x k : gap (cinject_Q 0) x k -> QArith_base.Qlt 0 (ball_lower x k).
+Lemma lower_pos x k : gap (cinject_Q 0) x k -> (0 < ball_lower x k)%Q.
 Proof.
   unfold gap, ball_upper. rewrite zero_ball.
   change (ball_center k bzero) with (0 # pw k). change (ball_radius k bzero) with (0 # pw k).
-  assert (Z0 : Qeq (0 # pw k) 0) by reflexivity. lra.
+  assert (Z0 : (0 # pw k == 0)%Q) by reflexivity. lra.
 Qed.
 
 Lemma mul_lower x y k l : gap (cinject_Q 0) x k -> gap (cinject_Q 0) y l ->
@@ -1045,7 +1042,7 @@ Proof.
 Qed.
 
 Lemma mul_bound x y k l : gap (cinject_Q 0) x k -> gap (cinject_Q 0) y l ->
-  QArith_base.Qlt 0 (ball_lower x k * ball_lower y l).
+  (0 < ball_lower x k * ball_lower y l)%Q.
 Proof. intros Gx Gy. apply Qmult_lt_0_compat; apply lower_pos; assumption. Qed.
 
 Definition bmult_lt_0_compat x y (Hx : blt (cinject_Q 0) x) (Hy : blt (cinject_Q 0) y) :
@@ -1053,10 +1050,10 @@ Definition bmult_lt_0_compat x y (Hx : blt (cinject_Q 0) x) (Hy : blt (cinject_Q
   gap_by _ _ _ _ (le_eq _ _ (toC_inject_Q 0)) (mul_lower x y _ _ (proj2_sig Hx) (proj2_sig Hy))
     (mul_bound x y _ _ (proj2_sig Hx) (proj2_sig Hy)).
 
-Lemma mid_left u l : QArith_base.Qlt u l -> QArith_base.Qlt u ((u + l) * (1 # 2)).
+Lemma mid_left u l : (u < l)%Q -> (u < (u + l) * (1 # 2))%Q.
 Proof. intros. lra. Qed.
 
-Lemma mid_right u l : QArith_base.Qlt u l -> QArith_base.Qlt ((u + l) * (1 # 2)) l.
+Lemma mid_right u l : (u < l)%Q -> ((u + l) * (1 # 2) < l)%Q.
 Proof. intros. lra. Qed.
 
 Definition bQ_dense x y (H : blt x y) :
@@ -1068,7 +1065,7 @@ Definition bQ_dense x y (H : blt x y) :
 
 Definition arch_bound (x : BReal) : positive := Z.to_pos (Z.abs (m (bs x 0)) + e (bs x 0) + 1).
 
-Lemma arch_bound_spec x : QArith_base.Qlt (ball_upper x 0) (Z.pos (arch_bound x) # 1).
+Lemma arch_bound_spec x : (ball_upper x 0 < Z.pos (arch_bound x) # 1)%Q.
 Proof.
   pose proof (bs_e x 0). unfold ball_upper, ball_center, ball_radius, arch_bound. change (pw 0) with 1%positive.
   unfold QArith_base.Qlt, QArith_base.Qplus. simpl. rewrite Pos.mul_1_r, Z2Pos.id by lia. lia.
@@ -1143,18 +1140,18 @@ Qed.
 Lemma binv_l x H : beq (cmul (binv x H) x) (cinject_Q 1).
 Proof. apply beq_toC. rewrite toC_mul, toC_inject_Q, inject_Q1. apply binv_spec. Qed.
 
-Lemma inv_bound x k : gap (cinject_Q 0) x k -> QArith_base.Qlt 0 (/ ball_upper x k).
+Lemma inv_bound x k : gap (cinject_Q 0) x k -> (0 < / ball_upper x k)%Q.
 Proof. intros G. apply Qinv_lt_0_compat. pose proof (lower_pos x k G). pose proof (lower_upper x k k). lra. Qed.
 
 Lemma inv_lower x H k : gap (cinject_Q 0) x k -> inject_Q (/ ball_upper x k) <= toC (binv x H).
 Proof.
   intros G. pose proof (lower_pos x k G). pose proof (lower_upper x k k).
-  assert (T : CRlt _ (CR_of_Q _ 0) (toC x)) by exact (CRlt_eq _ _ _ _ (toC_inject_Q 0) (reflexivity _) (gap_sound _ _ _ G)).
+  assert (T : CR_of_Q _ 0 < toC x) by exact (CRlt_eq _ _ _ _ (toC_inject_Q 0) (reflexivity _) (gap_sound _ _ _ G)).
   assert (U : inject_Q (/ ball_upper x k) * toC x <= 1).
   { apply (le_trans _ (inject_Q (/ ball_upper x k) * inject_Q (ball_upper x k))).
     - apply mul_le_compat_pos; [rewrite <- Q0; apply archimedean.Qle, Qlt_le_weak, (inv_bound x k G)|apply toC_upper].
     - apply le_eq, injectQ_inv. intros Z. lra. }
-  change (CRle _ (inject_Q (/ ball_upper x k)) (toC (binv x H))). intros L.
+  change (inject_Q (/ ball_upper x k) <= toC (binv x H)). intros L.
   exact (U (CRlt_eq _ _ _ _ (binv_spec x H) (reflexivity _) (CRmult_lt_compat_r _ _ _ T L))).
 Qed.
 

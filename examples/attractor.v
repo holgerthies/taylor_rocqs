@@ -15,7 +15,6 @@ Abbreviation z := (PVar 2).
 
 Definition roessler := real_pivp t(- y - z; x + 0.2 * y; 0.2 + z * (x - 5.7)) t(1; 1; 0).
 
-(* takes about 10 seconds *)
 Goal True.
 plot_fast (solution roessler 20 max_order max_steps max_bits).
 exact I.

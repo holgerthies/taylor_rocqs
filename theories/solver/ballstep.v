@@ -5,13 +5,13 @@
      y ∈[w] a == every component of the tuple y lies in the corresponding ball of a, at
          precision w
      weight_exp w y == k such that 2^k is about the largest norm of the y_i, and at
-         least 1; the weight of the step from y is 2^k
+         least 1. The weight of the step from y is 2^k
      radius w k p y == an upper bound of the rate 4 M / 2^k (rate_bound in polystep.v)
      step_length s == the step size 2^-s
      trunc_error N k r s == a bound of the truncation error of a step of size 2^-s and order N
      trunc_ulps N k r s == the same in units of 2^-w, rounded up
      step p F N s y == the step of size 2^-s and order N from the balls y, if the step
-         size is valid; F N y are the balls for the Taylor coefficients at y
+         size is valid. F N y are the balls for the Taylor coefficients at y
      run p F l y == the steps with the orders and exponents (N, s) in l
      approximate_run w F_balls coeff_balls l a == the balls a 0, ..., a m are the results of
          m successful steps with the orders and exponents in l
@@ -38,13 +38,13 @@ Notation "y ∈[ w ] a" := (trel (inbE w) y a) (at level 70).
 
 Definition step_length (s : Z) : Q := Qmake 1 (Z.to_pos (Z.shiftl 1 s)).
 
-Lemma step_length_pos s : Qlt 0 (step_length s).
+Lemma step_length_pos s : (0 < step_length s)%Q.
 Proof. reflexivity. Qed.
 
-Lemma step_length_nonneg s : QArith_base.Qle 0 (step_length s).
+Lemma step_length_nonneg s : (0 <= step_length s)%Q.
 Proof. apply Qlt_le_weak, step_length_pos. Qed.
 
-Lemma step_length_le1 s : QArith_base.Qle (step_length s) 1.
+Lemma step_length_le1 s : (step_length s <= 1)%Q.
 Proof. unfold step_length, QArith_base.Qle. cbn [Qnum Qden]. lia. Qed.
 
 Section Step.
@@ -76,7 +76,7 @@ Lemma trunc_ulps_eq N k r s : trunc_ulps N k r s = ulps w (trunc_error N k r s).
 Proof. apply bt_err_ulps. Qed.
 
 (* the step of size h = 2^-s for r = 4 M / rho: it fails unless h <= rho / (16 M), i.e.
-   q = r h <= 1/4; otherwise the i-th component is the value of the Taylor polynomial at
+   q = r h <= 1/4. Otherwise the i-th component is the value of the Taylor polynomial at
    h, widened by the truncation error tr ulps and one ulp for the rounding *)
 Definition step_at {d} (r : Q) (tr : Z) (F : nat -> Bt^(S d) -> list (list Bt))
   (N : nat) (s : Z) (y : Bt^(S d)) : option (Bt^(S d)) :=
@@ -180,7 +180,7 @@ Let Imul : forall a b a' b', I a b -> I a' b' -> I (a * a') (b * b') := fun a b 
 
 Local Abbreviation P := (Z.to_pos (Z.shiftl 1 w)).
 
-Lemma ulps_spec q : QArith_base.Qle q (Qmake (ulps w q) P).
+Lemma ulps_spec q : (q <= Qmake (ulps w q) P)%Q.
 Proof.
   destruct (P_spec w w0) as [Hp Hp0]. unfold ulps.
   pose proof (Qle_ceiling (q * inject_Z (Z.shiftl 1 w))) as C.
@@ -204,7 +204,7 @@ Proof.
   unfold QArith_base.Qle, QArith_base.Qmult. cbn [Qnum Qden]. rewrite Pos2Z.inj_mul, Hp. nia.
 Qed.
 
-Lemma qpow2 k : Qeq (qpow 2 k) (inject_Z (2 ^ Z.of_nat k)).
+Lemma qpow2 k : (qpow 2 k == inject_Z (2 ^ Z.of_nat k))%Q.
 Proof.
   induction k; [reflexivity|]. change (qpow 2 (S k)) with (2 * qpow 2 k)%Q. rewrite IHk.
   rewrite Nat2Z.inj_succ, Z.pow_succ_r by lia. rewrite inject_Z_mult. reflexivity.
@@ -214,7 +214,7 @@ Lemma bpow2_spec k : inject_Q (qpow 2 k) == (inject_Q (Qmake (m (bpow2 w k)) P) 
 Proof.
   destruct (P_spec w w0) as [Hp Hp0].
   apply injectQ_proper. rewrite qpow2. unfold bpow2. cbn [m].
-  change (Qeq (inject_Z (2 ^ Z.of_nat k)) (Qmake (Z.shiftl 1 (w + Z.of_nat k)) P)).
+  change (inject_Z (2 ^ Z.of_nat k) == Qmake (Z.shiftl 1 (w + Z.of_nat k)) P)%Q.
   unfold Qeq. cbn [Qnum Qden inject_Z].
   rewrite Hp, !Z.shiftl_1_l, Z.pow_add_r by lia. ring.
 Qed.
@@ -300,18 +300,18 @@ Proof.
   set (hb := {| m := Z.shiftl 1 (w - s); e := 0 |}).
   assert (Ih : inb w h hb).
   { split; [simpl; lia|]. apply near_inject_Q. unfold hb. cbn [m e].
-    assert (Eq : Qeq (Qmake (Z.shiftl 1 (w - s)) (Z.to_pos (Z.shiftl 1 w))) hq).
+    assert (Eq : (Qmake (Z.shiftl 1 (w - s)) (Z.to_pos (Z.shiftl 1 w)) == hq)%Q).
     { unfold hq, step_length, Qeq. cbn [Qnum Qden]. rewrite !Z.shiftl_1_l.
       assert (0 < 2 ^ s)%Z by (apply Z.pow_pos_nonneg; lia).
       assert (0 < 2 ^ w)%Z by (apply Z.pow_pos_nonneg; lia).
       rewrite !Z2Pos.id by lia. rewrite <- Z.pow_add_r by lia. replace (w - s + s)%Z with w by lia. ring. }
     rewrite Eq. unfold Qminus. rewrite Qplus_opp_r. unfold QArith_base.Qle. simpl. lia. }
-  set (TV := taylor_value_with vscale (fun k c => vscale ![k] c) (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y h).
+  set (TV := taylor_value_with vscale (fun k c => ![k] *: c)%V (taylor_list (poly_lie_deriv p) (poly_comp1 i) N) y h).
   assert (E1 : I TV (eval_poly_act (bt_act w) (column i (coeff_balls N y_balls)) hb)).
   { apply (eval_poly_act_rel I (inb w) vscale (bt_act w)); [exact I0|exact Iadd| |exact (HF N y y_balls Hy i Hi)|exact Ih].
     intros c c' x x' Sc Rx. apply inbE_act; auto. }
   set (err := (qpow 2 k * (2 * qpow q (S N)))%Q).
-  assert (Q0' : QArith_base.Qle 0 err).
+  assert (Q0' : (0 <= err)%Q).
   { apply Qmult_le_0_compat; [apply qpow_nonneg; unfold QArith_base.Qle; simpl; lia|].
     apply Qmult_le_0_compat; [unfold QArith_base.Qle; simpl; lia|apply qpow_nonneg].
     unfold q. apply Qmult_le_0_compat; [|apply step_length_nonneg].
@@ -319,11 +319,11 @@ Proof.
   apply (inbE_widen w TV _ _ _ w0 E1).
   2:{ pose proof (ulps_spec err) as U. pose proof (Qle_trans _ _ _ Q0' U) as V. unfold QArith_base.Qle in V. cbn [Qnum Qden] in V. lia. }
   pose proof (taylor_error d p y i (qpow 2 k) Hi (Time := A) (sol d p y (qpow 2 k)) (sol_germ d p y (qpow 2 k))
-                (fun k c => vscale ![k] c) (fun k c => reflexivity _) h (le_trans _ _ _ Hh (max_step_le_tmax d p y (qpow 2 k))) N (inject_Q q) Hq Hq2) as T.
-  assert (Ex : vsub ((sol d p y (qpow 2 k) h) \_ i + y\_i) TV ==
-               vsub (vadd (y\_i) (tuple_nth i (sol d p y (qpow 2 k) h) vzero)) TV).
+                (fun k c => ![k] *: c)%V (fun k c => reflexivity _) h (le_trans _ _ _ Hh (max_step_le_tmax d p y (qpow 2 k))) N (inject_Q q) Hq Hq2) as T.
+  assert (Ex : (((sol d p y (qpow 2 k) h)\_i + y\_i)%alg - TV)%V ==
+               (y\_i + (sol d p y (qpow 2 k) h)\_i - TV)%V).
   { apply vsub_proper; [|reflexivity]. rewrite alg_add, vaddC.
-    rewrite (tuple_nth_indep (sol d p y (qpow 2 k) h) i 0 vzero Hi). reflexivity. }
+    rewrite (tuple_nth_indep (sol d p y (qpow 2 k) h) i 0 vzero Hi), (tuple_nth_indep y i 0 vzero Hi). reflexivity. }
   rewrite Ex. apply (le_trans _ _ _ T).
   apply (le_trans _ (inject_Q err)).
   - unfold err. rewrite !Qmult, <- (npow_inject_qpow q (S N)).

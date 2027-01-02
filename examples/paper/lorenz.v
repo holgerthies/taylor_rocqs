@@ -18,7 +18,7 @@ Definition lorenz := real_pivp t(10 * (y - x); x * (28 - z) - y; x * y - (8#3)%Q
 Goal True.
 (* phase: only the curve in space, colored by time *)
 plot_fast (phase (solution lorenz 4 max_order max_steps max_bits)).
-(* the picture in the paper takes about 3 minutes *)
+(* the picture in the paper *)
 (* plot_fast (phase (solution lorenz 10 max_order max_steps max_bits)). *)
 exact I.
 Qed.

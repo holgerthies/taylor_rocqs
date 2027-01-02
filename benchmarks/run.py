@@ -14,18 +14,18 @@ usage: benchmarks/run.py [TABLE ...] [options]
 Without a TABLE all of them are run.
 
   --rocq       run also inside Rocq (native_compute), with standard_arithmetic and with fast_arithmetic,
-               and check that the results are the same; runs that take far longer than the limit are left out
-  --limit S    stop every single run after S seconds (default 20; the paper needs 300),
+               and check that the results are the same. Runs that take far longer than the limit are left out
+  --limit S    stop every single run after S seconds (default 20, the paper needs 300),
                in the table exact after at most 60 seconds
-  --nmax N     the maximum Taylor order of the runs (default 100; only in the tables trajectories and blowup)
+  --nmax N     the maximum Taylor order of the runs (default 100, only in the tables trajectories and blowup)
   --only NAME  only the systems with this name, for example --only VDP or --only VDP,RIC
   --latex      print the rows for LaTeX
-  --save DIR   also write the results to DIR/results.csv and, as readable tables, to DIR/RESULTS.md;
+  --save DIR   also write the results to DIR/results.csv and, as readable tables, to DIR/RESULTS.md,
                results that are already there and were not measured again are kept
 
 Needs the library (make in the repository root), and zarith and ocamlfind for the extracted
 programs, which are built if necessary.  The runs are made one after the other, so that they
-do not disturb each other; short OCaml runs are repeated, and the average is printed.
+do not disturb each other. Short OCaml runs are repeated, and the average is printed.
 Entries -- were not run, >20 were stopped at the limit, and runs that did not reach T are
 marked as not reached.  N is the Taylor order in the last attempt, the largest one that was used.
 """
@@ -327,7 +327,7 @@ Proof. apply ({system}_exists {T} 100 1000 1000). {cast} (eq_refl true). Time Qe
                                           for method in ('cauchy', 'ball', 'solver')]
 
     def exact_entry(self, method, system, steps, k, repeat=1):
-        """the time of a run of exact.v; short ones are repeated 100 times, and the average is taken"""
+        """the time of a run of exact.v. Short ones are repeated 100 times, and the average is taken"""
         if not self.opt.rocq:
             return '--'
         limit = min(self.opt.limit, 60)
@@ -424,7 +424,7 @@ def environment():
 
 
 def save(folder, new):
-    """writes results.csv and RESULTS.md; a result replaces the ones of the same table and system"""
+    """writes results.csv and RESULTS.md. A result replaces the ones of the same table and system"""
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, 'results.csv')
     old = []
@@ -481,7 +481,7 @@ def main():
         return
     for t in opt.tables:
         if t not in TABLES:
-            sys.exit(f'unknown table {t}; the tables are {", ".join(TABLES)}')
+            sys.exit(f'unknown table {t}. The tables are {", ".join(TABLES)}')
     if opt.paper and opt.only:
         sys.exit('use either --paper or --only')
     tables = [t for t in opt.tables or TABLES if not opt.paper or t in PAPER]

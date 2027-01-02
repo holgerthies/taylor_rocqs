@@ -239,15 +239,15 @@ Proof.
   rewrite vsub_vadd. apply (le_trans _ _ _ (norm_triangle _ _)), le_le_plus_le; [apply le_refl|exact IH].
 Qed.
 
-Lemma act_mono_monomial e (g : nat -> K) a (y : E) : act_mono e g a y == act (monomial_value e g a) y.
+Lemma act_mono_monomial e (g : nat -> K) a (y : E) : act_mono e g a y == (monomial_value e g a · y)%V.
 Proof.
-  assert (P : forall k n (z : E), act_pow k n z == act (npow k n) z).
+  assert (P : forall k n (z : E), act_pow k n z == (npow k n · z)%V).
   { intros k n z. induction n as [|n IHn]; cbn [act_pow npow]; [symmetry; apply act_one|]. rewrite act_mul, IHn. reflexivity. }
   revert g y; induction e as [|e IH]; intros g y; cbn [act_mono monomial_value]; [symmetry; apply act_one|].
   rewrite P, IH, act_mul. reflexivity.
 Qed.
 
-Local Notation crd x := (fun i => tuple_nth i x 0%V).
+Local Notation crd x := (fun i => (x\_i)%V).
 
 (* the terms of the double sum with indices a, b *)
 Local Notation dterm h g := (fun p : J * J =>

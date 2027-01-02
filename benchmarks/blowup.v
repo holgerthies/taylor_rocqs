@@ -1,8 +1,4 @@
-(* Proofs that the blow-up time of a solution is larger than some T: the solution exists on
-   [0, T].  Each proof is one run of the ball solver that reaches T (ric_exists, blow_exists
-   and run_solution in theories/examples/existence.v), computed in the kernel when Qed checks the
-   proof; the times printed by Qed are the times in the paper.  All proofs together take
-   more than 20 minutes, or about 2 minutes with fast_arithmetic. *)
+(* Lower bounds on the blow-up times: the solution exists on [0, T]. *)
 From Stdlib Require Import ZArith QArith.
 From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import tuple algebra archimedean ballreals ballsolver real_solver odesolution existence testsystems.

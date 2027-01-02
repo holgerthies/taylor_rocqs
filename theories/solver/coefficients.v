@@ -16,13 +16,13 @@ Record Qr := mkQr { qr : Q }.
 Proof. exists (@eq Qr). split; auto. intros a b c -> ->; auto. Defined.
 #[global] Instance Qr_rawRing : @RawRing Qr _ :=
   {| zero := mkQr 0; one := mkQr 1;
-     add := fun a b => mkQr (Qred (QArith_base.Qplus (qr a) (qr b)));
-     mul := fun a b => mkQr (Qred (QArith_base.Qmult (qr a) (qr b))) |}.
+     add := fun a b => mkQr (Qred (qr a + qr b)%Q);
+     mul := fun a b => mkQr (Qred (qr a * qr b)%Q) |}.
 #[global] Instance Qr_rawRingWithOpp : @RawRingWithOpp Qr _ _ :=
-  {| opp := fun a => mkQr (QArith_base.Qopp (qr a)) |}.
+  {| opp := fun a => mkQr (- qr a)%Q |}.
 #[global] Instance Qr_rawFieldOps : @RawFieldOps Qr _ _ _ :=
   {| inject_Q := fun q => mkQr (Qred q); abs := fun a => mkQr (Qabs (qr a));
-     max := fun a b => mkQr (Qmax (qr a) (qr b)); inv_approx := fun a => mkQr (Qinv (qr a));
+     max := fun a b => mkQr (Qmax (qr a) (qr b)); inv_approx := fun a => mkQr (/ qr a)%Q;
      upper := fun a => Z.to_nat (Qceiling (qr a)) |}.
 
 Definition toQr (q : Q) : Qr := mkQr (Qred q).

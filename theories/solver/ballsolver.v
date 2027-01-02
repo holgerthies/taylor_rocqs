@@ -95,7 +95,7 @@ Definition ball_coeffs w d (rhs : (PolyExpr C)^(S d)) : nat -> Bt^(S d) -> list 
 End Data.
 
 (** * The choices of the solver *)
-(* None of them matters for correctness; solver_reaches (reach.v) shows that the solver
+(* None of them matters for correctness. The theorem solver_reaches (reach.v) shows that the solver
    reaches T if the solution exists until then. *)
 Definition order Nmax w := Nat.min (Z.to_nat (- (- (2 * w) / 5))) Nmax.
 
@@ -136,8 +136,8 @@ Lemma enclosure_data :
 Proof.
   destruct value_rel_ops as [R0 [R1 [Radd Rmul]]].
   assert (Rc : forall c, inbE w (c_val c) (c_ball w c 1)).
-  { intros c. apply (inbE_proper w (vscale (inject_Q (1 # 1)) (c_val c))); [|apply c_ball_inb, w0].
-    transitivity (vscale 1 (c_val c)); [apply vscale_proper; [exact Q1|reflexivity]|apply vscale1]. }
+  { intros c. apply (inbE_proper w ((inject_Q (1 # 1)) *: c_val c)%V); [|apply c_ball_inb, w0].
+    transitivity (1 *: c_val c)%V; [apply vscale_proper; [exact Q1|reflexivity]|apply vscale1]. }
   assert (P : trel (mrel value_rel (S d)) (vecp (fun c : C => c) (S d) rhs) pE).
   { intros i Hi a b. unfold pE, vecp.
     rewrite (tuple_map_nth _ _ _ _ (PVar 0)), (tuple_map_nth _ _ _ _ (PVar 0)); auto.
@@ -146,9 +146,9 @@ Proof.
   - intros i Hi a b. unfold ball_rhs. rewrite (tuple_map_nth _ _ _ _ (0 : @mpoly C (S d))); auto.
     apply (mrel_map value_rel); [|apply P; auto]. intros c x E'. apply (inbE_proper w (c_val c)); [symmetry; exact E'|apply Rc].
   - intros N y y_balls Hy i Hi. unfold pE.
-    apply (Forall2_equiv_l (inbE w) _ _ _ (fun a b c Eq => inbE_proper w b a c (symmetry Eq)) (taylor_table_correct c_val (fun n x => vscale (inv_Sn n) x) (fun n x => reflexivity _) rhs N y i Hi)).
+    apply (Forall2_equiv_l (inbE w) _ _ _ (fun a b c Eq => inbE_proper w b a c (symmetry Eq)) (taylor_table_correct c_val (fun n x => (inv_Sn n *: x)%V) (fun n x => reflexivity _) rhs N y i Hi)).
     apply (taylor_table_rel (RY := bt_rawRing w) (inbE w)); [apply inbE_zero, w0|apply inbE_one, w0|intros; apply inbE_add; auto|intros; apply inbE_mul; auto| | |exact Hy].
-    + intros n x b Hx. apply (inbE_proper w (vscale (inject_Q (1 # Pos.of_succ_nat n)) (c_val 1) * x)); [|apply inbE_mul; [exact w0|apply c_ball_inb, w0|exact Hx]].
+    + intros n x b Hx. apply (inbE_proper w (((inject_Q (1 # Pos.of_succ_nat n)) *: (c_val 1)%alg)%V * x)); [|apply inbE_mul; [exact w0|apply c_ball_inb, w0|exact Hx]].
       rewrite c_val1, alg_scale_mul, mulC, mul1. reflexivity.
     + exact Rc.
 Qed.
@@ -218,10 +218,7 @@ Proof.
   destruct next_step as [[s1 y']|]; [|reflexivity]. destruct Z.eqb; [apply IH|reflexivity].
 Qed.
 
-(* The steps until T with order N and step sizes 2^-j h_max.  F are the balls for the
-   right-hand side, and P computes the Taylor coefficients.  In the loop, l are the steps
-   so far, last step first, each with its exponent and the ball after it; t is the time in
-   units of 2^-w, a the ball at this time, and k the number of steps that are left *)
+(* at most k more steps from time t 2^-w and balls a, after the steps l in reverse order *)
 Definition approx_run_aux (T : Q) (w : Z) (N : nat) (j : Z)
   : nat -> list (Z * Bt^(S d)) -> Z -> Bt^(S d) -> bool * list (Z * Bt^(S d)) :=
   let F := ball_rhs w d ivp.(ivp_rhs) in
@@ -280,7 +277,7 @@ Fixpoint raise_prec (T : Q) (Nmax k : nat) (wmax : Z) (n : nat) (w j : Z)
 Definition first_prec (wmax : Z) : Z := Z.max 0 (Z.min 30 wmax).
 
 (* Repeats approx_run, starting with the precision first_prec wmax and j = 0, until T is reached
-   or the precision is wmax; raise_prec is this loop. *)
+   or the precision is wmax. This loop is raise_prec. *)
 Definition solve T Nmax k wmax : Z * list (Z * Bt^(S d)) :=
   raise_prec T Nmax k wmax (Z.to_nat wmax) (first_prec wmax) 0.
 

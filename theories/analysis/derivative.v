@@ -32,7 +32,7 @@ Local Open Scope algebra_scope.
 
 Definition in_interval (a b x : R) := a <= x /\ x <= b.
 
-Lemma half_pos eps : Qlt 0%Q eps -> Qlt 0%Q (eps / 2)%Q.
+Lemma half_pos eps : (0 < eps)%Q -> (0 < eps / 2)%Q.
 Proof. intros. unfold Qdiv. apply Qmult_lt_0_compat; [assumption|reflexivity]. Qed.
 
 Lemma inject_Q_half eps : inject_Q eps == inject_Q (eps / 2)%Q + inject_Q (eps / 2)%Q.
@@ -56,7 +56,7 @@ Definition deriv_bound_on (D : A -> Prop) (f f' : A -> E) (eps delta : Q) : Prop
     `|f y - f x - (y - x) · f' x| <= inject_Q eps * `|y - x|.
 
 Definition is_derivative_on (D : A -> Prop) (f f' : A -> E) : Type :=
-  forall eps, Qlt 0%Q eps -> {delta : Q | Qlt 0%Q delta /\ forall x y, D x -> D y ->
+  forall eps, (0 < eps)%Q -> {delta : Q | (0 < delta)%Q /\ forall x y, D x -> D y ->
     `|y - x| <= inject_Q delta -> `|f y - f x - (y - x) · f' x| <= inject_Q eps * `|y - x|}.
 
 Lemma is_derivative_on_mono (D D' : A -> Prop) (f f' : A -> E) :
@@ -75,14 +75,14 @@ Proof.
   intros x y Hx Hy Hd. cbv beta.
   assert (E1 := S1 x y Hx Hy (le_trans _ _ _ Hd (archimedean.Qle _ _ (Q.le_min_l d1 d2)))).
   assert (E2 := S2 x y Hx Hy (le_trans _ _ _ Hd (archimedean.Qle _ _ (Q.le_min_r d1 d2)))).
-  pose proof (act_approx (f y) (f x) (f' x) (g y) (g x) (g' x) (vsub y x)) as Ap.
-  set (G := vsub (vsub (vsub (f y) (g y)) (vsub (f x) (g x))) (act (vsub y x) (vsub (f' x) (g' x)))) in *.
-  assert (Eq : G == vsub (vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))) (vsub (vsub (g y) (g x)) (act (vsub y x) (g' x)))).
+  pose proof (act_approx (f y) (f x) (f' x) (g y) (g x) (g' x) (y - x)%V) as Ap.
+  set (G := (f y - g y - (f x - g x) - (y - x) · (f' x - g' x))%V) in *.
+  assert (Eq : G == (f y - f x - (y - x) · f' x - (g y - g x - (y - x) · g' x))%V).
   { rewrite Ap, vaddC. symmetry. apply vsub_vadd_l. }
   rewrite Eq. apply (le_trans _ _ _ (norm_vsub_le _ _)).
   rewrite (inject_Q_half eps).
-  setoid_replace ((inject_Q (eps / 2)%Q + inject_Q (eps / 2)%Q) * `|vsub y x|)
-    with (inject_Q (eps / 2)%Q * `|vsub y x| + inject_Q (eps / 2)%Q * `|vsub y x|) by ring.
+  setoid_replace ((inject_Q (eps / 2)%Q + inject_Q (eps / 2)%Q) * `|y - x|)
+    with (inject_Q (eps / 2)%Q * `|y - x| + inject_Q (eps / 2)%Q * `|y - x|) by ring.
   apply le_le_plus_le; auto.
 Qed.
 Lemma deriv_proper_on (D : A -> Prop) (f f' : A -> E) (Df : is_derivative_on D f f') x y :
@@ -90,11 +90,11 @@ Lemma deriv_proper_on (D : A -> Prop) (f f' : A -> E) (Df : is_derivative_on D f
 Proof.
   intros Ix Iy Exy. symmetry. apply vsub_eq.
   destruct (Df 1%Q ltac:(reflexivity)) as [del [Pd Sd]].
-  assert (Z : vsub y x == vzero) by (rewrite Exy; apply vsub_diag).
-  assert (Dl : `|vsub y x| <= inject_Q del) by (rewrite Z, norm_vzero; apply inject_Q_nonneg; lra).
+  assert (Z : (y - x)%V == vzero) by (rewrite Exy; apply vsub_diag).
+  assert (Dl : `|y - x| <= inject_Q del) by (rewrite Z, norm_vzero; apply inject_Q_nonneg; lra).
   pose proof (Sd x y Ix Iy Dl) as S.
-  assert (V : act (vsub y x) (f' x) == vzero).
-  { rewrite Z. transitivity (act (vsub (vzero : A) vzero) (f' x)); [apply act_proper; [symmetry; apply vsub_diag|reflexivity]|].
+  assert (V : ((y - x) · f' x)%V == vzero).
+  { rewrite Z. transitivity (((vzero : A) - 0) · f' x)%V; [apply act_proper; [symmetry; apply vsub_diag|reflexivity]|].
     rewrite act_vsub_l. apply vsub_diag. }
   rewrite V, vsub_vzero, Z, norm_vzero in S. apply (le_trans _ _ _ S). setoid_replace (inject_Q 1 * 0) with (0 : R) by ring. apply le_refl.
 Qed.
@@ -169,13 +169,13 @@ Lemma deriv_bound_real (f f' : R -> R) a b eps delta : deriv_bound f f' a b eps 
   forall x y, in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
     abs (f y - f x - f' x * (y - x)) <= inject_Q eps * abs (y - x).
 Proof.
-  assert (C : forall x y, `|vsub (vsub (f y) (f x)) (vscale (y - x) (f' x))| == abs (f y - f x - f' x * (y - x))).
+  assert (C : forall x y, `|f y - f x - (y - x) *: f' x| == abs (f y - f x - f' x * (y - x))).
   { intros x y. cbn. apply abs_proper. ring. }
   split; intros B x y X Y XY; [rewrite <- C|rewrite C]; apply B; auto.
 Qed.
 
 Definition bishop_derivative (f f' : R -> R) (a b : R) : Type :=
-  forall eps, Qlt 0%Q eps -> {delta : Q | Qlt 0%Q delta /\
+  forall eps, (0 < eps)%Q -> {delta : Q | (0 < delta)%Q /\
     forall x y, in_interval a b x -> in_interval a b y -> abs (y - x) <= inject_Q delta ->
       abs (f y - f x - f' x * (y - x)) <= inject_Q eps * abs (y - x)}.
 
@@ -188,9 +188,9 @@ Proof.
 Defined.
 
 Lemma common_delta (P : nat -> Q -> Prop) d :
-  (forall i q q', Qlt 0%Q q' -> QArith_base.Qle q' q -> P i q -> P i q') ->
-  (forall i, (i < d)%nat -> {q | Qlt 0%Q q /\ P i q}) ->
-  {q | Qlt 0%Q q /\ forall i, (i < d)%nat -> P i q}.
+  (forall i q q', (0 < q')%Q -> (q' <= q)%Q -> P i q -> P i q') ->
+  (forall i, (i < d)%nat -> {q | (0 < q)%Q /\ P i q}) ->
+  {q | (0 < q)%Q /\ forall i, (i < d)%nat -> P i q}.
 Proof.
   intros Mono. induction d as [|d IH]; intros H.
   - exists 1%Q. split; [reflexivity|intros; lia].
@@ -207,18 +207,18 @@ Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `
 
 Lemma is_derivative_on_components {d} (D : A -> Prop) (f f' : A -> E^d) :
   iffT (is_derivative_on D f f')
-    (forall i, (i < d)%nat -> is_derivative_on D (fun t => tuple_nth i (f t) 0%V) (fun t => tuple_nth i (f' t) 0%V)).
+    (forall i, (i < d)%nat -> is_derivative_on D (fun t => ((f t)\_i)%V) (fun t => ((f' t)\_i)%V)).
 Proof.
   assert (C : forall x y i, (i < d)%nat ->
-    tuple_nth i (vsub (vsub (f y) (f x)) (act (vsub y x) (f' x))) vzero ==
-    vsub (vsub (tuple_nth i (f y) vzero) (tuple_nth i (f x) vzero)) (act (vsub y x) (tuple_nth i (f' x) vzero))).
+    ((f y - f x - (y - x) · f' x)\_i)%V ==
+    ((f y)\_i - (f x)\_i - (y - x) · (f' x)\_i)%V).
   { intros x y i Hi. rewrite !vsub_nth by auto. cbn [act tuple_module]. rewrite act_nth by auto. reflexivity. }
   split.
   - intros Df i Hi eps Ep. destruct (Df eps Ep) as [delta [Dl B]]. exists delta. split; auto.
     intros x y X Y XY. rewrite <- C by auto.
     apply (le_trans _ _ _ (norm_le_max_norm _ i Hi)). apply B; auto.
   - intros Df eps Ep.
-    destruct (common_delta (fun i delta => deriv_bound_on D (fun t => tuple_nth i (f t) vzero) (fun t => tuple_nth i (f' t) vzero) eps delta) d)
+    destruct (common_delta (fun i delta => deriv_bound_on D (fun t => ((f t)\_i)%V) (fun t => ((f' t)\_i)%V) eps delta) d)
       as [delta [Dl B]].
     + intros i q q' _ Le Bq x y X Y XY. apply Bq; auto.
       apply (le_trans _ _ _ XY). apply archimedean.Qle, Le.
@@ -234,7 +234,7 @@ Context {E} `{NormedSpace (CR := CR) E}.
 
 Lemma is_derivative_components {d} (f f' : R -> E^d) a b :
   iffT (is_derivative f f' a b)
-    (forall i, (i < d)%nat -> is_derivative (fun t => tuple_nth i (f t) 0%V) (fun t => tuple_nth i (f' t) 0%V) a b).
+    (forall i, (i < d)%nat -> is_derivative (fun t => ((f t)\_i)%V) (fun t => ((f' t)\_i)%V) a b).
 Proof. exact (is_derivative_on_components (NormedModule0 := scalar_module) (in_interval a b) f f'). Defined.
 End RealComponents.
 End Derivative.

@@ -61,7 +61,7 @@ let read_all f =
   let s = really_input_string ic (in_channel_length ic) in
   close_in ic; s
 
-(* run a command; its standard error goes to a file *)
+(* run a command. Its standard error goes to a file *)
 let run what args redirect =
   let err = Filename.temp_file "taylor" ".err" in
   let r = Sys.command (String.concat " " (List.map Filename.quote args) ^ redirect ^ " 2> " ^ Filename.quote err) in

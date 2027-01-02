@@ -114,12 +114,12 @@ Section Ball.
 Context {Time : Type} `{Time_alg : NormedAlgebra (CR := CR) Time}.
 Context `{T_act : !NormedModule (CR := CR) Time E} `{!AlgebraModule Time E}.
 
-Lemma time_half_radius j (Hj : (j < d)%nat) (t : Time) : `|t| <= inject_Q tmax -> in_half_radius (ygerm j Hj) (time_point t).
+Lemma time_half_radius j (Hj : (j < d)%nat) (t : Time) : `|t| <= inject_Q tmax -> in_half_radius (ygerm j Hj) t(t).
 Proof. intros Ht. apply in_half_radius_time. exact Ht. Qed.
 
 Lemma germ_eval_time_zero (g : germ (J := nat) (E := E)) Hx :
   germ_coeffs g 0%nat == 0 ->
-  germ_eval g (time_point (0 : Time)) Hx == 0%V.
+  germ_eval g t(0 : Time) Hx == 0%V.
 Proof.
   intros G0. symmetry. apply (germ_eval_unique _ _ _ _ 0). intros N.
   rewrite germ_partial_tterm, (vsum_ext _ (fun _ => 0%V)), vsum_vzero, vsub_diag, norm_vzero.
@@ -131,9 +131,9 @@ Qed.
 
 Variable Y : Time -> E^d.
 Hypothesis HY : forall t, `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
-  tuple_nth j (Y t) vzero == germ_eval (ygerm j Hj) (time_point t) Hx.
+  ((Y t)\_j)%V == germ_eval (ygerm j Hj) t(t) Hx.
 
-Lemma Y_bound j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax -> `|tuple_nth j (Y t) 0| <= inject_Q bound_y.
+Lemma Y_bound j (Hj : (j < d)%nat) t : `|t| <= inject_Q tmax -> `|(Y t)\_j| <= inject_Q bound_y.
 Proof. intros Ht. rewrite (HY t Ht j Hj (time_half_radius j Hj t Ht)). apply (germ_eval_bound (ygerm j Hj)). Qed.
 
 Lemma Y_half_radius (g : germ (J := multi_index d) (E := E)) t : `|t| <= inject_Q tmax -> (rho <= germ_radius g)%Q ->
@@ -145,11 +145,11 @@ Qed.
 
 Lemma ode_local_solution_component i (Hi : (i < d)%nat) (G : Time -> E) :
   (forall t Hx, `|t| <= inject_Q tmax -> G t == germ_eval (F_germ i Hi) (Y t) Hx) ->
-  is_derivative_on (fun t => `|t| <= inject_Q tmax) (fun t => tuple_nth i (Y t) 0%V) G.
+  is_derivative_on (fun t => `|t| <= inject_Q tmax) (fun t => ((Y t)\_i)%V) G.
 Proof.
   intros HG.
   set (f' := {| germ_coeffs := tau (F\_i); germ_radius := rad_t; germ_bound := 2 * M; germ_radius_pos := rad_t_pos; germ_l1 := dy_l1 i Hi |}).
-  apply (germ_eval_derivative (ygerm i Hi) f' (fun t => tuple_nth i (Y t) vzero) G (fun n => dy_coeff i n Hi) (Qle_refl rad_t)).
+  apply (germ_eval_derivative (ygerm i Hi) f' (fun t => ((Y t)\_i)%V) G (fun n => dy_coeff i n Hi) (Qle_refl rad_t)).
   - intros t Hx Ht. apply HY, Ht.
   - intros t Hx Ht. rewrite (HG t (Y_half_radius (F_germ i Hi) t Ht (Qle_refl rho)) Ht).
     symmetry. apply (comp_eval (d := d) (fun j => tau (hurwitz_var j)) rad_t bound_y rad_t_pos bound_y_nonneg y_zero y_l1 t (Y t) Ht).
@@ -171,7 +171,7 @@ End Ball.
 
 Lemma sym_proj_half_radius i (Hi : (i < d)%nat) t :
   in_half_radius (ygerm i Hi)
-    (time_point (K := R) (sym_proj (inject_Q tmax) t)).
+    t(sym_proj (inject_Q tmax) t).
 Proof.
   apply (in_half_radius_time (K := R)). simpl germ_radius.
   apply (le_trans _ _ _ (sym_proj_abs _ (inject_Q_nonneg _ tmax_nonneg) t)). apply le_refl.
@@ -180,13 +180,13 @@ Qed.
 Definition solution_component (i : nat) (t : R) : E :=
   match lt_dec i d with
   | left Hi => germ_eval (ygerm i Hi)
-                 (time_point (K := R) (sym_proj (inject_Q tmax) t)) (sym_proj_half_radius i Hi t)
+                 t(sym_proj (inject_Q tmax) t) (sym_proj_half_radius i Hi t)
   | right _ => 0%V
   end.
 
 Definition solution_tuple (t : R) : E^d := proj1_sig (seq_to_tuple (def := 0%V) (fun i => solution_component i t) d).
 
-Lemma solution_tuple_nth i t : (i < d)%nat -> tuple_nth i (solution_tuple t) 0%V = solution_component i t.
+Lemma solution_tuple_nth i t : (i < d)%nat -> ((solution_tuple t)\_i)%V = solution_component i t.
 Proof. intros Hi. unfold solution_tuple. destruct (seq_to_tuple _ d) as [y Hy]. apply Hy, Hi. Qed.
 
 Local Abbreviation Tm := (inject_Q tmax : R).
@@ -195,7 +195,7 @@ Lemma sym_proj_tmax t : in_interval (- Tm) Tm t -> sym_proj Tm t == t.
 Proof. intros It. apply sym_proj_id, It. Qed.
 
 Lemma solution_tuple_germ t : `|t| <= inject_Q tmax -> forall j (Hj : (j < d)%nat) Hx,
-  tuple_nth j (solution_tuple t) 0%V == germ_eval (ygerm j Hj) (time_point t) Hx.
+  ((solution_tuple t)\_j)%V == germ_eval (ygerm j Hj) t(t) Hx.
 Proof.
   intros Ht j Hj Hx. rewrite solution_tuple_nth by exact Hj. unfold solution_component. destruct (lt_dec j d) as [Hj'|C]; [|contradiction].
   assert (Hj' = Hj) by apply Peano_dec.le_unique. subst Hj'.
@@ -222,12 +222,12 @@ Theorem ode_local_solution {d} (F : (H[multi_index d, E])^d) (rho M : Q)
   (forall i (Hi : (i < d)%nat) x Hx,
      (f x)\_i == germ_eval (F_germ F rho M Hrho HF i Hi) x Hx) ->
   (forall i (Hi : (i < d)%nat) t Hx, `|t| <= inject_Q (2 * rho / (27 * M)) ->
-     (y t)\_i == germ_eval (ygerm F rho M Hrho HM HF i Hi) (time_point t) Hx) ->
+     (y t)\_i == germ_eval (ygerm F rho M Hrho HM HF i Hi) t(t) Hx) ->
   ivp_solution_on (fun t => `|t| <= inject_Q (2 * rho / (27 * M))) f 0 0%V y.
 Proof.
   intros Hf Hy.
   assert (Hy' : forall t, `|t| <= inject_Q (tmax rho M) -> forall i (Hi : (i < d)%nat) Hx,
-    tuple_nth i (y t) 0%V == germ_eval (ygerm F rho M Hrho HM HF i Hi) (time_point t) Hx).
+    ((y t)\_i)%V == germ_eval (ygerm F rho M Hrho HM HF i Hi) t(t) Hx).
   { intros t Ht i Hi Hx. rewrite <- (tmax_eq rho M HM) in Ht.
     rewrite (tuple_nth_default (y t) i 0%V 0 Hi). apply Hy, Ht. }
   split; [exact (Y_zero F rho M Hrho HM HF y Hy')|].
@@ -303,8 +303,8 @@ Proof.
   rewrite (Eg _ (norm_half_radius g _ Yt)), (Eg _ (norm_half_radius g _ Zt)).
   apply (le_trans _ (inject_Q (germ_bound g / germ_radius g) * `|y t - z t|)).
   - apply germ_eval_lipschitz; [apply norm_nonneg|]. intros k Hk.
-    apply (le_trans _ (`|tuple_nth k (y t - z t)%V vzero|)); [|apply (norm_le_max_norm (CR := CR)), Hk].
-    rewrite !vsub_nth by exact Hk. set (u := tuple_nth k (y t) vzero). set (w := tuple_nth k (z t) vzero).
+    apply (le_trans _ (`|((y t - z t)\_k)%V|)); [|apply (norm_le_max_norm (CR := CR)), Hk].
+    rewrite !vsub_nth by exact Hk. set (u := ((y t)\_k)%V). set (w := ((z t)\_k)%V).
     unfold vsub at 2 3. rewrite vsub_vadd, vsub_diag, vadd0. apply le_refl.
   - rewrite Er, EM, !(mulC _ (`|y t - z t|)). apply mul_le_compat_pos; [apply norm_nonneg|]. apply archimedean.Qle, Q.le_max_r.
 Qed.
@@ -517,10 +517,10 @@ Proof.
     cbn [germ_add germ_radius g1 g2 germ_const ygerm]. unfold tmax, Qdiv. apply Qmult_le_compat_r; [apply Q.le_min_l|discriminate]. }
   pose proof (ode_local_solution_unique f rho M Hr M0 Hf F y0 a b y s HF' Dy Ic (reflexivity _) (x\_0) Ix Hh) as Key. fold u h in Key.
   pose proof (in_half_radius_time (K := R) g1 h Hh) as G1. pose proof (in_half_radius_time (K := R) g2 h Hh) as G2.
-  rewrite (germ_eval_ext _ (germ_add g1 g2) _ (time_point h) Hx (coords_le_min _ _ _ G1 G2)); [|reflexivity|].
+  rewrite (germ_eval_ext _ (germ_add g1 g2) _ t(h) Hx (coords_le_min _ _ _ G1 G2)); [|reflexivity|].
   - rewrite (germ_eval_add g1 g2 _ G1 G2). unfold g1 at 1. rewrite germ_const_eval.
-    assert (U2 : tuple_nth i (u h) 0%V == germ_eval g2 (time_point h) G2) by exact (solution_tuple_germ f rho M Hr M0 Hf h Hh i Hi G2). rewrite <- U2.
-    transitivity (tuple_nth i (y0 + u h)%V 0%V).
+    assert (U2 : ((u h)\_i)%V == germ_eval g2 t(h) G2) by exact (solution_tuple_germ f rho M Hr M0 Hf h Hh i Hi G2). rewrite <- U2.
+    transitivity ((y0 + u h)\_i)%V.
     + transitivity (tuple_nth i (y (x\_0)) 0%V); [rewrite (tuple_nth_default (y (x\_0)) i 0 0%V Hi); reflexivity|]. apply (tuple_nth_proper i _ _ Key). reflexivity.
     + rewrite vadd_nth, (tuple_nth_default y0 i 0%V 0 Hi) by exact Hi. reflexivity.
   - intros k Hk. cbn in Hk. assert (k = 0%nat) as -> by lia. rewrite vsub_nth by (cbn; lia). reflexivity.
@@ -542,7 +542,7 @@ Proof.
   exists (germ_expansion (K := E) (F_germ f rho M Hr Hf i Hi) v Hc'). intros x Hx.
   assert (Hx' : in_half_radius (K := E) (F_germ f rho M Hr Hf i Hi) (x - y c)%V).
   { intros j Hj. rewrite (vsub_nth _ _ _ Hj).
-    rewrite (vsub_split _ (tuple_nth j (y s) vzero)).
+    rewrite (vsub_split _ ((y s)\_j)%V).
     apply (le_trans _ _ _ (norm_triangle _ _)).
     pose proof (Hx j Hj) as H1. rewrite (vsub_nth _ _ _ Hj) in H1.
     pose proof (le_trans _ _ _ (norm_le_max_norm (CR := CR) v j Hj) Hc) as H2. unfold v in H2. rewrite (vsub_nth _ _ _ Hj) in H2.
@@ -574,7 +574,7 @@ Proof.
     { induction m as [|m IHm]; intros Hm; [apply le_refl|]. apply (le_trans _ (t m)); [apply IHm; lia|apply Mono; lia]. }
     pose proof (Mono (S n) (Nat.lt_succ_diag_r _)) as Tn.
     destruct (G (S n) (Nat.lt_succ_diag_r _)) as [rho [M [[[Hr HM] Ht] Gn]]]. set (T := inject_Q (tmax rho M) : R) in *.
-    assert (Lt : CRlt CR (t (S n) - T) (t (S n))).
+    assert (Lt : t (S n) - T < t (S n)).
     { apply (CRle_lt_trans _ (t (S n) - T + 0)); [setoid_replace (t (S n) - T + 0) with (t (S n) - T) by ring; apply le_refl|].
       apply (CRlt_le_trans _ (t (S n) - T + T)); [apply CRplus_lt_compat_l; apply (CR_of_Q_lt CR 0), tmax_pos; assumption|].
       setoid_replace (t (S n) - T + T) with (t (S n)) by ring. apply le_refl. }

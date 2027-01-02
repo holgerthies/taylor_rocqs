@@ -17,13 +17,13 @@ From Stdlib Require Import Reals.Abstract.ConstructiveReals.
 Require Import algebra archimedean combinatorics powers multiindex hurwitz formalsolution normedspace derivative.
 
 (** * The derivative of a power series *)
-(* For |c_n| <= K z^n and 2 rho z <= 1; the modulus is eps / (U + 1) with U = upper (8 K
+(* For |c_n| <= K z^n and 2 rho z <= 1, the modulus is eps / (U + 1) with U = upper (8 K
    z^2). *)
 Lemma mod_facts eps L : (0 < eps)%Q -> (0 <= L)%Q ->
   (0 < eps / (L + 1))%Q /\ (L * (eps / (L + 1)) <= eps)%Q.
 Proof.
   intros. set (m := (eps / (L + 1))%Q).
-  assert (E : Qeq (m * (L + 1)) eps) by (unfold m; field; intro; lra).
+  assert (E : (m * (L + 1) == eps)%Q) by (unfold m; field; intro; lra).
   assert (M : (0 < m)%Q) by (apply Qlt_shift_div_l; lra).
   split; [auto|nra].
 Qed.
@@ -33,10 +33,10 @@ Lemma split_facts eta rho : (0 < eta)%Q -> (0 <= rho)%Q ->
   (eta / 3 + (eta / 3 + eta / (3 * (2 * rho + 1)) * (2 * rho)) <= eta)%Q.
 Proof.
   intros. set (t := (eta / (3 * (2 * rho + 1)))%Q).
-  assert (E : Qeq (t * (3 * (2 * rho + 1))) eta) by (unfold t; field; intro; lra).
+  assert (E : (t * (3 * (2 * rho + 1)) == eta)%Q) by (unfold t; field; intro; lra).
   assert (T : (0 < t)%Q) by (apply Qlt_shift_div_l; lra).
   split; [apply Qlt_shift_div_l; lra|]. split; [auto|].
-  assert (E3 : Qeq (eta / 3 * 3) eta) by field. nra.
+  assert (E3 : (eta / 3 * 3 == eta)%Q) by field. nra.
 Qed.
 
 Section PowerSeriesDerivative.
@@ -131,12 +131,12 @@ Context {A E : Type} `{NormedAlgebra (CR := CR) A} `{NormedSpace (CR := CR) E} `
 Definition vps_sum (c : nat -> E) (x : A) N : E := vsum (fun n => act_pow x n (c n)) N.
 Definition vps_deriv (c : nat -> E) n : E := (ntimes (S n) 1 *: c (S n))%V.
 Definition vconverges_to (u : nat -> E) (l : E) :=
-  forall eps, Qlt 0%Q eps -> exists N0, forall N, (N0 <= N)%nat -> `|l - u N| <= inject_Q eps.
+  forall eps, (0 < eps)%Q -> exists N0, forall N, (N0 <= N)%nat -> `|l - u N| <= inject_Q eps.
 
 Lemma cancel_mid (p q r w : E) : (p - q - (r - q + w) == p - r - w)%V.
 Proof.
   unfold vsub. rewrite !vopp_vadd, vopp_vopp, vaddA, (vaddC (vopp r) q).
-  rewrite <- (vaddA (vopp q) (vadd q (vopp r))), <- (vaddA (vopp q) q), (vaddC (vopp q) q), vaddI, vadd0_l.
+  rewrite <- (vaddA (- q) (q + - r))%V, <- (vaddA (- q) q)%V, (vaddC (- q) q)%V, vaddI, vadd0_l.
   symmetry. apply vaddA.
 Qed.
 
@@ -173,7 +173,7 @@ Lemma dact_S n c : dact (S n) c == (ntimes (S n) 1 *: act_pow x n c)%V.
 Proof.
   induction n as [|n IH].
   - cbn [dact act_pow ntimes]. rewrite act_vzero_r, vadd0, add0. symmetry. apply vscale1.
-  - change (dact (S (S n)) c) with (vadd (act_pow x (S n) c) (act x (dact (S n) c))).
+  - change (dact (S (S n)) c) with (act_pow x (S n) c + x · dact (S n) c)%V.
     rewrite IH, act_vscale_r. change (ntimes (S (S n)) (1 : R)) with ((1 : R) + ntimes (S n) (1 : R)).
     rewrite vscale_addl, vscale1. reflexivity.
 Qed.
@@ -192,17 +192,17 @@ Lemma err_bound n c :
   `|act_pow y n c - act_pow x n c - (y - x) · dact n c|
   <= ebound rho n * (`|y - x| * `|y - x|) * `|c|.
 Proof.
-  pose proof rho_nonneg as R0. set (h := vsub y x).
+  pose proof rho_nonneg as R0. set (h := (y - x)%V).
   induction n as [|n IH].
   - cbn [act_pow dact ebound]. rewrite act_vzero_r, vsub_diag, vsub_diag, norm_vzero.
     setoid_replace (0 * (`|h| * `|h|) * `|c|) with (0 : R) by ring. apply le_refl.
   - set (P := act_pow y n c). set (Q := act_pow x n c). set (D := dact n c).
-    assert (Eq : vsub (vsub (act_pow y (S n) c) (act_pow x (S n) c)) (act h (dact (S n) c))
-                 == vadd (act y (vsub (vsub P Q) (act h D))) (act h (act h D))).
-    { change (vsub (vsub (act y P) (act x Q)) (act h (vadd Q (act x D)))
-              == vadd (act y (vsub (vsub P Q) (act h D))) (act h (act h D))).
+    assert (Eq : (act_pow y (S n) c - act_pow x (S n) c - h · dact (S n) c)%V
+                 == (y · (P - Q - h · D) + h · (h · D))%V).
+    { change ((y · P - x · Q - h · (Q + x · D))%V
+              == (y · (P - Q - h · D) + h · (h · D))%V).
       rewrite act_vadd_r, (act_comm h x D). unfold h at 1. rewrite act_vsub_l.
-      rewrite (cancel_mid (act y P) (act x Q) (act y Q) (act x (act h D))).
+      rewrite (cancel_mid (y · P)%V (x · Q)%V (y · Q)%V (x · (h · D))%V).
       rewrite !act_vsub_r. unfold h at 3. rewrite act_vsub_l.
       symmetry. apply cancel_end. }
     rewrite Eq. apply (le_trans _ _ _ (norm_triangle _ _)). cbn [ebound].
@@ -234,10 +234,10 @@ Proof.
     apply vsum_ext. intros i _. rewrite dact_S. apply act_pow_vscale. }
   rewrite D. unfold vps_sum. rewrite act_vsum_r, <- !vsum_vsub.
   apply (le_trans _ _ _ (norm_vsum _ _)).
-  apply (le_trans _ (sum (fun n => (`|vsub y x| * `|vsub y x|) * (K * (ebound rho n * npow z n))) (S N))).
+  apply (le_trans _ (sum (fun n => (`|y - x| * `|y - x|) * (K * (ebound rho n * npow z n))) (S N))).
   { apply sum_le. intros i _. apply (le_trans _ _ _ (err_bound rho x y Bx By i (c i))).
-    setoid_replace (`|vsub y x| * `|vsub y x| * (K * (ebound rho i * npow z i)))
-      with (ebound rho i * (`|vsub y x| * `|vsub y x|) * (K * npow z i)) by ring.
+    setoid_replace (`|y - x| * `|y - x| * (K * (ebound rho i * npow z i)))
+      with (ebound rho i * (`|y - x| * `|y - x|) * (K * npow z i)) by ring.
     apply mul_le_compat_pos; [|apply Hc].
     apply mul_pos_pos; [apply ebound_nonneg, Hr|apply mul_pos_pos; apply norm_nonneg]. }
   rewrite <- sum_mult, <- sum_mult, (mulC ps_lip).
@@ -257,7 +257,7 @@ Proof.
   pose proof (nat_Q_nonneg (upper ps_lip)) as L0.
   intros eps He. exists (ps_mod eps). split; [apply mod_facts; auto|].
   intros x y Hx Hy Hd.
-  set (L := qupper ps_lip) in *. set (r := `|vsub y x|).
+  set (L := qupper ps_lip) in *. set (r := `|y - x|).
   assert (Bx := HD x Hx). assert (By := HD y Hy).
   destruct (mod_facts eps L He L0) as [_ ML].
   assert (LR : inject_Q L * r <= inject_Q eps).

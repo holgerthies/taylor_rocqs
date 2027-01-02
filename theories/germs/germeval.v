@@ -6,7 +6,7 @@
      in_half_radius g x == |x_i| <= rho / 2 for all i
      germ_eval g x Hx == the value of g at such a point x
      analytic_on D f == around every point c of D, f is given on D by a germ g, i.e.
-         f(x) = g(x - c) for |x_i - c_i| <= rho / 2; here f : K^d -> E for a normed
+         f(x) = g(x - c) for |x_i - c_i| <= rho / 2. Here f : K^d -> E for a normed
          algebra K and a complete space E
 
    Main results:
@@ -99,16 +99,16 @@ Proof.
 Qed.
 
 Definition germ_term (c : J -> E) (x : point) (a : J) : E :=
-  (inv_idx_fact a *: act_mono idx_dim (fun i => tuple_nth i x 0) (to_mi a) (c a))%V.
+  (inv_idx_fact a *: act_mono idx_dim (fun i => x\_i) (to_mi a) (c a))%V.
 
-Definition coords_le (x : point) (s : R) := forall i, (i < idx_dim (J := J))%nat -> `|tuple_nth i x 0| <= s.
+Definition coords_le (x : point) (s : R) := forall i, (i < idx_dim (J := J))%nat -> `|x\_i| <= s.
 
 Definition germ_block (g : germ) (x : point) (n : nat) : E :=
   vsum_list (germ_term (germ_coeffs g) x) (of_degree n).
 
 Definition germ_partial (g : germ) (x : point) (N : nat) : E :=
   vsum_list (fun n => vsum_list (fun a =>
-    (inv_idx_fact a *: act_mono idx_dim (fun i => tuple_nth i x 0) (to_mi a) (germ_coeffs g a))%V)
+    (inv_idx_fact a *: act_mono idx_dim (fun i => x\_i) (to_mi a) (germ_coeffs g a))%V)
       (of_degree n)) (seq 0 N).
 
 Lemma germ_bound_nonneg (g : germ (J := J) (E := E)) : (0 <= germ_bound g)%Q.
@@ -130,7 +130,7 @@ Proof.
     rewrite I, <- archimedean.Qmult; apply injectQ_proper; unfold Qdiv; apply Qmult_comm. }
   assert (W : inject_Q (hurwitz_weight rho a) == npow (inject_Q rho) (degree a) * inv_idx_fact a).
   { unfold hurwitz_weight, Qdiv; rewrite inv_idx_fact_eq, archimedean.Qmult, npow_inject_Qpower; reflexivity. }
-  assert (B : `|act_mono idx_dim (fun i => tuple_nth i x vzero) (to_mi a) (c a)|
+  assert (B : `|act_mono idx_dim (fun i => (x\_i)%V) (to_mi a) (c a)|
               <= npow inv2 (degree a) * npow (inject_Q rho) (degree a) * `|c a|).
   { rewrite <- npow_mult. apply act_mono_bound; [apply mul_pos_pos; [apply inv2_pos|exact Hrho]|].
     intros i Hi; rewrite <- Hhalf; apply Hx, Hi. }
@@ -225,7 +225,6 @@ Definition germ_eval_sig :
   limit _ germ_partial_fast.
 End Bounds.
 
-Definition time_point (t : K) : K^1 := tuple_cons t nil_tuple.
 
 Definition germ_eval g x (Hx : in_half_radius g x) : E := proj1_sig (germ_eval_sig g x Hx).
 
@@ -257,7 +256,7 @@ Proof.
   induction k as [|k IH]; simpl.
   - rewrite vsub_diag, norm_vzero. setoid_replace (inject_Q (qnat 0)) with (0 : R) by (rewrite <- Q0; apply injectQ_proper; reflexivity).
     setoid_replace (s * 0 : R) with (0 : R) by ring. setoid_replace (1 * (0 * (e * `|y|)) : R) with (0 : R) by ring. apply le_refl.
-  - rewrite (vsub_split _ (act x' (act_pow x k y)) _), <- act_vsub_l, <- act_vsub_r.
+  - rewrite (vsub_split _ (x' · act_pow x k y)%V _), <- act_vsub_l, <- act_vsub_r.
     rewrite (injectQ_proper _ _ (qnat_S k)), archimedean.Qplus, Q1.
     setoid_replace (s * npow s k * ((inject_Q (qnat k) + 1) * (e * `|y|)))
       with (s * (e * (npow s k * `|y|)) + s * (npow s k * (inject_Q (qnat k) * (e * `|y|)))) by ring.
@@ -327,11 +326,11 @@ Proof.
       rewrite I, <- archimedean.Qmult; apply injectQ_proper; unfold Qdiv; apply Qmult_comm. }
     assert (W : inject_Q (hurwitz_weight rho a) == npow (inject_Q rho) (degree a) * inv_idx_fact a).
     { unfold hurwitz_weight, Qdiv; rewrite inv_idx_fact_eq, archimedean.Qmult, npow_inject_Qpower; reflexivity. }
-    pose proof (act_mono_lip idx_dim (fun i => tuple_nth i x 0%V) (fun i => tuple_nth i x' 0%V) (to_mi a) (c a) s e Hs E0) as B.
+    pose proof (act_mono_lip idx_dim (fun i => (x\_i)%V) (fun i => (x'\_i)%V) (to_mi a) (c a) s e Hs E0) as B.
     assert (B' := B ltac:(intros i Hi; repeat split; [apply Hx, Hi|apply Hx', Hi|specialize (He i Hi); rewrite vsub_nth in He by exact Hi; exact He])).
     clear B. change (mi_degree idx_dim (to_mi a)) with (degree a) in B'.
     rewrite (abs_pos _ Hf), W.
-    set (D := `|act_mono idx_dim (fun i => tuple_nth i x 0%V) (to_mi a) (c a) - act_mono idx_dim (fun i => tuple_nth i x' 0%V) (to_mi a) (c a)|) in *.
+    set (D := `|act_mono idx_dim (fun i => (x\_i)%V) (to_mi a) (c a) - act_mono idx_dim (fun i => (x'\_i)%V) (to_mi a) (c a)|) in *.
     setoid_replace (s * (inv_idx_fact a * D)) with (inv_idx_fact a * (s * D)) by ring.
     apply (le_trans _ _ _ (mul_le_compat_pos Hf B')).
     setoid_replace (npow s (degree a)) with (npow (inv2 * (inject_Q rho : R)) (degree a)) by exact (npow_proper (degree a) _ _ Hhalf).
@@ -414,7 +413,7 @@ Proof.
 Qed.
 
 Lemma germ_eval_ext (f g : G) (x x' : point) Hf Hg : (forall a, germ_coeffs f a == germ_coeffs g a) ->
-  (forall i, (i < idx_dim (J := J))%nat -> (tuple_nth i x 0 == tuple_nth i x' 0)%V) -> germ_eval f x Hf == germ_eval g x' Hg.
+  (forall i, (i < idx_dim (J := J))%nat -> (x\_i == x'\_i)%V) -> germ_eval f x Hf == germ_eval g x' Hg.
 Proof.
   intros Ec Ex. apply (germ_eval_unique _ _ _ _ (germ_bound f)). intros N.
   setoid_replace (germ_partial g x' N) with (germ_partial f x N); [apply germ_eval_spec|].
@@ -496,7 +495,7 @@ Proof.
     apply vscale_proper; [|reflexivity]. rewrite !inv_idx_fact_eq, <- !archimedean.Qmult. apply injectQ_proper.
     pose proof (idx_fact_pos b); pose proof (idx_fact_pos c). rewrite <- Fa, !Nat2Z.inj_mul, !inject_Z_mult.
     assert (k <> 0%nat) by (intros ->; pose proof (idx_fact_pos a); lia).
-    match goal with |- ?u == ?v => change (Qeq u v) end. field. repeat split; unfold Qeq; simpl; lia.
+    match goal with |- ?u == ?v => change (u == v)%Q end. field. repeat split; unfold Qeq; simpl; lia.
 Qed.
 
 Lemma germ_partial_mul (f g : G) (x : point) :
@@ -589,9 +588,9 @@ Context {E : Type} `{BanachSpace (CR := CR) E}.
 
 Lemma in_half_radius_time {K : Type} `{NormedAlgebra (CR := CR) K} `{!NormedModule K E}
   (g : germ (J := nat) (E := E)) (t : K) :
-  `|t| <= inject_Q (germ_radius g / 2) -> in_half_radius g (time_point t).
+  `|t| <= inject_Q (germ_radius g / 2) -> in_half_radius g t(t).
 Proof.
-  intros Ht [|i] Hi; [|cbn in Hi; lia]. unfold time_point. cbn [idx_dim nat_IndexSet].
+  intros Ht [|i] Hi; [|cbn in Hi; lia]. cbn [idx_dim nat_IndexSet].
   rewrite tuple_nth_cons_hd. exact Ht.
 Qed.
 

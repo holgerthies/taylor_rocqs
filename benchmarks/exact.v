@@ -16,7 +16,7 @@ Definition exact_point {d} (ivp : APIVP (C := Qr) (d := S d)) n : CRcarrier CR :
                  (fun _ => qpow 2 0) (fun _ => (1#64)%Q) n) (inject_Q 0).
 End ExactRun.
 
-(* approximations with error at most 2^-k; ball k + 2 of a ball real has radius at most 2^-k,
+(* approximations with error at most 2^-k. Ball k + 2 of a ball real has radius at most 2^-k,
    and the ball solver works with 10 additional bits, and fails if the radius is larger than 2^-k *)
 Definition cauchy_approx {d} (ivp : APIVP (C := Qr) (d := S d)) n k : Q :=
   seq (exact_point (CR := CauchyReals) ivp n) (- Z.of_nat k).

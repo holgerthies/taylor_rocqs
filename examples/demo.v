@@ -25,7 +25,7 @@ Definition predator_prey := real_pivp t(x * (1 - y); y * (x - 1)) t(0.5; 0.5).
 (* enclosures until time 2, every 16th step is printed *)
 Eval native_compute in table predator_prey 2 max_order max_steps max_bits 16.
 
-(* plot computes in Rocq, plot_fast with extracted OCaml code; both need python3 with
+(* plot computes in Rocq, plot_fast with extracted OCaml code. Both need python3 with
    numpy and matplotlib, and SetPlotPython "/path/to/python3". selects another one *)
 Goal True.
 plot (solution predator_prey 2 max_order max_steps max_bits).
@@ -47,7 +47,7 @@ Definition e : BR := nth 0 (snd (endpoint growth 1 max_order max_steps max_bits)
 Eval native_compute in digits 5 e.
 Eval native_compute in digits 15 e.
 
-(* a proof that e lies in a given interval; 5 digits are enough to check it *)
+(* a proof that e lies in a given interval. Here 5 digits are enough to check it *)
 Theorem e_bounds : within e (2.718, 2.719).
 Proof. apply (digits_within 5); native_compute; discriminate. Qed.
 
@@ -55,15 +55,15 @@ Abbreviation z := (PVar 2).
 Abbreviation u := (PVar 3).
 Abbreviation v := (PVar 4).
 
-(* i^i = exp(-pi/2) is a real number; y = 1/(1+t^2), z = t/(1+t^2) *)
+(* i^i = exp(-pi/2) is a real number, with y = 1/(1+t^2), z = t/(1+t^2) *)
 Definition i_power := real_pivp t(-(2) * x * y; -(2) * y * z; y * y - z * z) t(1; 1; 0).
 
 (* endpoint_at stops exactly at time 1 *)
 Definition i_to_the_i : BR := nth 0 (snd (endpoint_at i_power 1 max_order max_steps max_bits)) czero.
 Eval native_compute in digits 5 i_to_the_i.
 
-(* Catalan's constant 1 - 1/3^2 + 1/5^2 - 1/7^2 + ..., not known to be irrational;
-   y = 2 ln(1+t) - ln(1+t^2)/2, z = 1/(1+t^2), u = t/(1+t^2), v = 1/(1+t) *)
+(* Catalan's constant 1 - 1/3^2 + 1/5^2 - 1/7^2 + ..., not known to be irrational,
+   with y = 2 ln(1+t) - ln(1+t^2)/2, z = 1/(1+t^2), u = t/(1+t^2), v = 1/(1+t) *)
 Definition catalan_ivp := real_pivp
   t(2 * y * z; 2 * v - u; -(2) * z * u; z * z - u * u; -(v * v)) t(0; 0; 1; 0; 1).
 Definition catalan : BR := nth 0 (snd (endpoint_at catalan_ivp 1 max_order max_steps max_bits)) czero.
@@ -86,7 +86,7 @@ plot_fast (solution riccati 1.5 max_order max_steps max_bits).
 exact I.
 Qed.
 
-(* there is a solution on [0, 1.5]; proved by running the solver *)
+(* there is a solution on [0, 1.5], proved by running the solver *)
 Theorem no_blowup_until_1_5 : { s & is_solution riccati 1.5 s }.
 Proof. apply (run_solution riccati 1.5 max_order max_steps max_bits). native_compute. reflexivity. Qed.
 
@@ -116,7 +116,7 @@ Definition cubic := complex_pivp t(x^3) t(1 +i 0).
 Definition above := [0.5 +i 0.5; 1 +i 0].
 Definition below := [0.5 +i -0.5; 1 +i 0].
 
-(* 40 bits, order 12, 2^8 steps per segment; ends in i or -i, depending on the path *)
+(* 40 bits, order 12, 2^8 steps per segment, ending in i or -i, depending on the path *)
 Goal True.
 plot_fast (paths cubic 40 12 8 [above; below]).
 exact I.

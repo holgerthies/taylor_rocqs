@@ -31,7 +31,7 @@
 
    D is the data of the IVP, as for solve: the solution is computed until time T with
    orders at most Nmax, at most k steps and precision at most wmax.  Real and complex
-   balls are supported; another ball type needs an instance of BallParts. *)
+   balls are supported. Another ball type needs an instance of BallParts. *)
 From Stdlib Require Import ZArith QArith Qround List.
 Require Export output.
 Require Import tuple algebra polyivp ball ballstep ballsolver real_solver streaming coefficients complex_solver.

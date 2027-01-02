@@ -152,7 +152,7 @@ Proof.
       with (Qabs (gre a) * Qabs (gre b) + Qabs (gim a) * Qabs (gim b) + (Qabs (gre a) * Qabs (gim b) + Qabs (gim a) * Qabs (gre b)))%Q
       using relation Qeq by ring. lra.
   - intros w w0 c0 n. set (c := mkGQ (gre c0 * (1 # n)) (gim c0 * (1 # n))).
-    assert (En : Qeq (Qabs (gre c) + Qabs (gim c)) ((Qabs (gre c0) + Qabs (gim c0)) * (1 # n))).
+    assert (En : (Qabs (gre c) + Qabs (gim c) == (Qabs (gre c0) + Qabs (gim c0)) * (1 # n))%Q).
     { unfold c. cbn [gre gim]. rewrite !Qabs_Qmult. change (Qabs (1 # n)) with (1 # n)%Q. ring. }
     assert (X : rounded (CR := CR) (E := cx) (Bt := cball) 8 w (CB (rnd w (gre c)) (rnd w (gim c)) 1) (Qabs (gre c) + Qabs (gim c)) 0).
     { pose proof (Qabs_nonneg (gre c)). pose proof (Qabs_nonneg (gim c)).
@@ -164,7 +164,7 @@ Proof.
       split; [discriminate|]. split; [|lra].
       assert (T : ((inject_Z (Z.abs (rnd w (gre c))) + inject_Z (Z.abs (rnd w (gim c)))) * ulp w <= ((a + b) * p + 1) * ulp w)%Q)
         by (apply Qmult_le_compat_r; lra).
-      assert (Eu : Qeq (((a + b) * p + 1) * ulp w)%Q ((a + b) * (ulp w * p) + ulp w)%Q) by ring. rewrite Up in Eu.
+      assert (Eu : (((a + b) * p + 1) * ulp w == (a + b) * (ulp w * p) + ulp w)%Q) by ring. rewrite Up in Eu.
       lra. }
     apply (rounded_weaken 8 _ _ _ _ _ _ ltac:(discriminate) X); [rewrite En|]; apply Qle_refl.
 Qed.

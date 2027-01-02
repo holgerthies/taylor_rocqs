@@ -99,10 +99,10 @@ Proof.
   pose proof (qpow_nonneg x n H). pose proof (qpow_nonneg y n ltac:(lra)). nra.
 Qed.
 
-Lemma qpow_add x n m : Qeq (qpow x (n + m)) (qpow x n * qpow x m).
+Lemma qpow_add x n m : (qpow x (n + m) == qpow x n * qpow x m)%Q.
 Proof. induction n; simpl; [ring|]. rewrite IHn. ring. Qed.
 
-Lemma qpow_mul x y n : Qeq (qpow (x * y) n) (qpow x n * qpow y n).
+Lemma qpow_mul x y n : (qpow (x * y) n == qpow x n * qpow y n)%Q.
 Proof. induction n; simpl; [ring|]. rewrite IHn. ring. Qed.
 
 Lemma qpow_eq x y n : (x == y)%Q -> (qpow x n == qpow y n)%Q.
@@ -129,7 +129,7 @@ Definition qnat (n : nat) : Q := inject_Z (Z.of_nat n).
 Lemma nat_Q_nonneg n : (0 <= inject_Z (Z.of_nat n))%Q.
 Proof. unfold QArith_base.Qle. simpl. lia. Qed.
 
-Lemma qnat_S n : Qeq (qnat (S n)) (qnat n + 1).
+Lemma qnat_S n : (qnat (S n) == qnat n + 1)%Q.
 Proof. unfold qnat. rewrite Nat2Z.inj_succ. unfold Z.succ. rewrite inject_Z_plus. reflexivity. Qed.
 
 Lemma qnat_nonneg n : (0 <= qnat n)%Q.
@@ -154,16 +154,16 @@ Proof. induction n; simpl; [reflexivity|]. rewrite IHn. reflexivity. Qed.
 
 Lemma qhalf_small eps : (0 < eps)%Q -> exists N0, forall n, (N0 <= n)%nat -> (qhalf n <= eps)%Q.
 Proof.
-  intros He. destruct (Qarchimedean (Qinv eps)) as [p Hp]. exists (Pos.to_nat p). intros n Hn.
+  intros He. destruct (Qarchimedean (/ eps)) as [p Hp]. exists (Pos.to_nat p). intros n Hn.
   assert (P : (Qmake (Z.pos p) 1 <= inject_Z (Z.of_nat n))%Q).
   { change (inject_Z (Z.pos p) <= inject_Z (Z.of_nat n))%Q. rewrite <- Zle_Qle. rewrite <- positive_nat_Z. lia. }
-  assert (E : Qeq (eps * Qinv eps) 1) by (apply Qmult_inv_r; intro; lra).
+  assert (E : (eps * / eps == 1)%Q) by (apply Qmult_inv_r; intro; lra).
   pose proof (qhalf_le n). pose proof (qhalf_nonneg n).
-  set (ie := Qinv eps) in *. set (h := qhalf n) in *.
+  set (ie := (/ eps)%Q) in *. set (h := qhalf n) in *.
   set (m := inject_Z (Z.of_nat n)) in *. set (pp := Qmake (Z.pos p) 1) in *.
   clearbody ie h m pp.
   assert (B1 : (0 <= h * (m + 1 - ie))%Q) by (apply Qmult_le_0_compat; lra).
-  assert (B2 : Qeq (h * (eps * ie)) h) by (rewrite E; ring).
+  assert (B2 : (h * (eps * ie) == h)%Q) by (rewrite E; ring).
   assert (B3 : (0 <= (1 - h * ie) * eps)%Q) by (apply Qmult_le_0_compat; lra).
   lra.
 Qed.
@@ -176,7 +176,7 @@ Proof.
   intros Hnm; rewrite !two_pow_Z; apply Z.pow_le_mono_r; lia.
 Qed.
 
-Lemma two_pow_ceiling q : (QArith_base.Qmult (1 # two_pow (Z.to_nat (Qceiling q))) q <= 1)%Q.
+Lemma two_pow_ceiling q : (((1 # two_pow (Z.to_nat (Qceiling q))) * q) <= 1)%Q.
 Proof.
   set (p := Z.to_nat (Qceiling q)).
   assert (Hq : (q <= inject_Z (Z.pos (two_pow p)))%Q).

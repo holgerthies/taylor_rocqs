@@ -288,7 +288,7 @@ Section PartialDiffAlgebra.
 
 Context `{SemiRing}.
 Add Ring ARing: ComSemiRingTheory.
-(* index 0 is the outer variable; the other derivatives act on the coefficients *)
+(* index 0 is the outer variable. The other derivatives act on the coefficients *)
 Fixpoint poly_pdiff {n} (d : nat) {struct d} : @mpoly A n -> @mpoly A n :=
   match d with
   | 0 => match n return @mpoly A n -> @mpoly A n with
@@ -590,7 +590,7 @@ Proof.
   destruct n; reflexivity.
 Qed.
 
-Lemma mpoly_pdiff_comp_cons : forall {m n d} (x0 : mpoly m) (x : mpoly (S m)) y0 (y : @tuple m (mpoly (S n))), poly_pdiff d (mpoly_composition (x0 :: x : mpoly (S m)) (tuple_cons y0 y)) == poly_pdiff d (mpoly_composition x0 y) + mpoly_composition x (tuple_cons y0 y) * poly_pdiff d y0  + y0 * poly_pdiff d (mpoly_composition x (tuple_cons y0 y)).
+Lemma mpoly_pdiff_comp_cons : forall {m n d} (x0 : mpoly m) (x : mpoly (S m)) y0 (y : @tuple m (mpoly (S n))), poly_pdiff d ((x0 :: x : mpoly (S m)) ∘ (tuple_cons y0 y)) == poly_pdiff d (x0 ∘ y) + (x ∘ (tuple_cons y0 y)) * poly_pdiff d y0  + y0 * poly_pdiff d (x ∘ (tuple_cons y0 y)).
 Proof.
   intros.
   rewrite mpoly_composition_cons.
@@ -600,7 +600,7 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma mpoly_pdiff_comp_nil : forall {m n d} (y : @tuple m (mpoly (S n))), poly_pdiff d (mpoly_composition (0: mpoly m) y) == 0.
+Lemma mpoly_pdiff_comp_nil : forall {m n d} (y : @tuple m (mpoly (S n))), poly_pdiff d ((0: mpoly m) ∘ y) == 0.
 Proof.
   intros.
   unfold mpoly_composition.
@@ -610,15 +610,15 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma mpoly_pdiff_chain0 : forall {n d} (x : mpoly 0) (y : @tuple 0 (mpoly (S n))), poly_pdiff d (mpoly_composition x y) == (sum (fun i => (poly_pdiff d (tuple_nth i y zero)) * mpoly_composition (poly_pdiff i x) y) 0).
+Lemma mpoly_pdiff_chain0 : forall {n d} (x : mpoly 0) (y : @tuple 0 (mpoly (S n))), poly_pdiff d (x ∘ y) == (sum (fun i => (poly_pdiff d y\_i) * (poly_pdiff i x ∘ y)) 0).
 Proof.
   intros.
-  replace (mpoly_composition x y) with (const_to_mpoly (S n) x) by reflexivity.
+  replace (x ∘ y) with (const_to_mpoly (S n) x) by reflexivity.
   rewrite poly_pdiff_const.
   reflexivity.
 Qed.
 
-Lemma mpoly_pdiff_chain_nil : forall {m n d}  (y : @tuple (S m) (mpoly (S n))), poly_pdiff d (mpoly_composition 0 y) == (sum (fun i => (poly_pdiff d (tuple_nth i y 0)) * mpoly_composition (poly_pdiff i 0) y) (S m)).
+Lemma mpoly_pdiff_chain_nil : forall {m n d}  (y : @tuple (S m) (mpoly (S n))), poly_pdiff d (0 ∘ y) == (sum (fun i => (poly_pdiff d y\_i) * (poly_pdiff i 0 ∘ y)) (S m)).
 Proof.
   intros.
   pose proof (mpoly_pdiff_comp_nil (d:=d) (n:=n) (m:=(S m)) y).
@@ -631,7 +631,7 @@ Proof.
   rewrite mul0;reflexivity.
 Qed.
 
-Lemma mpoly_pdiff_chain : forall {m n d} (x : mpoly m) (y : @tuple m (mpoly (S n))), poly_pdiff d (mpoly_composition x y) == (sum (fun i => (poly_pdiff d (tuple_nth i y zero)) * mpoly_composition (poly_pdiff i x) y) m).
+Lemma mpoly_pdiff_chain : forall {m n d} (x : mpoly m) (y : @tuple m (mpoly (S n))), poly_pdiff d (x ∘ y) == (sum (fun i => (poly_pdiff d y\_i) * (poly_pdiff i x ∘ y)) m).
 Proof.
   simpl pdiff.
   induction m.

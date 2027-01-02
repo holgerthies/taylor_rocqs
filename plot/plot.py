@@ -102,7 +102,7 @@ def color(j):
 
 
 def draw_time(ax, s):
-    """all components against time; for complex values the real part solid, the imaginary part dashed"""
+    """all components against time. For complex values the real part solid, the imaginary part dashed"""
     for j in range(s.dim):
         for q in range(s.parts):
             lab = name(j, s.dim)
@@ -322,7 +322,7 @@ def main():
                          sys.argv[2:], start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not a.window and len(s.t) < 2:
-        print('no step was possible; more steps or a higher precision may help', file=sys.stderr)
+        print('no step was possible. More steps or a higher precision may help', file=sys.stderr)
 
 
 if __name__ == '__main__':

@@ -48,7 +48,7 @@ Hypothesis HB : forall t, in_interval (inject_Q 0) (inject_Q T) t ->
   forall i, (i <= d)%nat -> (`|(Y t)\_i| <= inject_Q B)%alg.
 
 Lemma steps_time w N j : forall k l tn y,
-  Qeq (tn # Z.to_pos (Z.shiftl 1 w)) (time (map fst (rev l))) ->
+  (tn # Z.to_pos (Z.shiftl 1 w) == time (map fst (rev l)))%Q ->
   let '(b, l') := approx_run_aux (ivp := ivp) T w N j k l tn y in b = true -> T <= time (map fst l').
 Proof.
   induction k as [|k IH]; intros l tn y Tn; rewrite approx_run_aux_eq; unfold rev'; rewrite <- !rev_alt;
@@ -62,7 +62,7 @@ Lemma steps_reach w N j : (0 <= w)%Z ->
      exists s y', next_step (ball_rhs w d ivp.(ivp_rhs)) (ball_coeffs w d ivp.(ivp_rhs)) w N j y = Some (s, y')) ->
   forall k l tn y,
   srun (ivp := ivp) w N j (map fst (rev l)) (ball_y0 D w) = Some y ->
-  Qeq (tn # Z.to_pos (Z.shiftl 1 w)) (time (map fst (rev l))) ->
+  (tn # Z.to_pos (Z.shiftl 1 w) == time (map fst (rev l)))%Q ->
   T <= time (map fst (rev l)) + inject_Z (Z.of_nat k) * (step_length w) ->
   fst (approx_run_aux (ivp := ivp) T w N j k l tn y) = true.
 Proof.

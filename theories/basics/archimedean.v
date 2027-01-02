@@ -7,8 +7,8 @@
 
    Definitions:
      RawFieldOps == the further operations of the algorithms: inject_Q, abs, max,
-         inv_approx and upper; implemented by reals, rationals and balls
-     x <= y, x < y == the order of the reals; < is in Type
+         inv_approx and upper, implemented by reals, rationals and balls
+     x <= y, x < y == the order of the reals, where < is in Type
      upper x == a natural number above x
      inv_approx x == 1 / max(1, x)
      inv2 == 1 / 2
@@ -42,9 +42,7 @@ Proof.
   apply Q_Setoid.
 Defined.
 
-(* R is a class and these instances come first, so that in a section with `{R :
-   ConstructiveReals} the operations of terms whose type is not yet known (as 0 in
-   "setoid_replace 0 with ...") are found as the ones of R. *)
+(* these instances come first, so that the operations are those of R if a type is not yet known *)
 Existing Class ConstructiveReals.
 
 (* The equality of the reals is CReq, sealed: tactics (rewrite with Proper lemmas)
@@ -114,6 +112,7 @@ Defined.
 End Reals.
 
 Infix "<=" := (CRle _).
+Infix "<" := (CRlt _).
 
 Section RealLaws.
 Context `{R : ConstructiveReals}.
@@ -160,7 +159,7 @@ Proof. apply CR_of_Q_le. Qed.
 Lemma Qle_of x y : inject_Q x <= (inject_Q y : A) -> (x <= y)%Q.
 Proof. intros H. apply Qnot_lt_le. intros L. apply H. apply CR_of_Q_lt. exact L. Qed.
 
-Lemma inject_Q_nonneg (q : Q) : QArith_base.Qle 0 q -> 0 <= (inject_Q q : A).
+Lemma inject_Q_nonneg (q : Q) : (0 <= q)%Q -> 0 <= (inject_Q q : A).
 Proof. intros L. rewrite <- Q0. apply Qle; auto. Qed.
 
 #[global] Instance max_proper : Proper (SetoidClass.equiv ==> SetoidClass.equiv ==> SetoidClass.equiv) (max (A := A)).
@@ -237,12 +236,12 @@ Proof.
   apply (CRlt_le_trans _ x). 2: apply CRle_abs.
   apply (CRlt_le_trans _ 1); auto. apply CRzero_lt_one.
 Qed.
-Lemma le_closed (x y : A) : (forall eps, Qlt 0%Q eps -> x <= y + inject_Q eps) -> x <= y.
+Lemma le_closed (x y : A) : (forall eps, (0 < eps)%Q -> x <= y + inject_Q eps) -> x <= y.
 Proof.
   intros E Lt. simpl in Lt.
   destruct (CR_Q_dense R y x Lt) as [q1 [Y1 X1]].
   destruct (CR_Q_dense R y (CR_of_Q R q1) Y1) as [q0 [Y0 Q01]].
-  assert (P : Qlt q0 q1) by (apply (lt_CR_of_Q R); exact Q01).
+  assert (P : (q0 < q1)%Q) by (apply (lt_CR_of_Q R); exact Q01).
   apply (E (q1 - q0)%Q); [unfold Qminus; apply Qlt_minus_iff in P; exact P|]. simpl.
   apply (CRlt_le_trans _ (CR_of_Q R q0 + CR_of_Q R (q1 - q0))).
   - apply CRplus_lt_compat_r. exact Y0.
@@ -452,7 +451,7 @@ Qed.
 Lemma two_pow_ge n : (Z.of_nat n < Z.pos (two_pow n))%Z.
 Proof. induction n; [simpl; lia|]. cbn [two_pow]. rewrite Pos2Z.inj_mul, Nat2Z.inj_succ. lia. Qed.
 
-Lemma half_sum (t : positive) : Qeq ((1 # t~0) + (1 # t~0)) (1 # t).
+Lemma half_sum (t : positive) : ((1 # t~0) + (1 # t~0) == 1 # t)%Q.
 Proof. rewrite Qinv_plus_distr. unfold Qeq. cbn [Qnum Qden]. rewrite Pos2Z.inj_xO. lia. Qed.
 
 Lemma inv2_double n : npow (inv2 : A) (S n) + npow inv2 (S n) == npow inv2 n.

@@ -106,7 +106,7 @@ Proof. intros. induction n; simpl; auto. Qed.
 Lemma eval_tuple_rel n (p : @mpoly X n) q t u :
   mrel R n p q ->
   trel R t u ->
-  R (eval_tuple p t) (eval_tuple q u).
+  R p.[t] q.[u].
 Proof.
   revert p q. induction n; intros p q Hp Ht; simpl; auto.
   destruct (destruct_tuple_cons t) as [x [t' ->]].
@@ -135,7 +135,7 @@ Proof.
 Qed.
 
 Lemma mpoly_composition_rel n m (p : @mpoly X n) q ps qs :
-  mrel R n p q -> trel (mrel R m) ps qs -> mrel R m (mpoly_composition p ps) (mpoly_composition q qs).
+  mrel R n p q -> trel (mrel R m) ps qs -> mrel R m (p ∘ ps) (q ∘ qs).
 Proof.
   intros Hp Hs. unfold mpoly_composition.
   destruct (mrel_ops R R0 R1 Radd Rmul m) as [Z [O [A M]]].

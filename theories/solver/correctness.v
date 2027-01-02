@@ -237,7 +237,7 @@ Lemma points_correct : (0 < length steps)%nat ->
   { y : BR -> BR^(S d) &
     is_solution D (time steps) y *
     (forall n, (n <= length steps)%nat -> forall i, (i <= d)%nat ->
-       tuple_nth i (y (inject_Q (fst (nth n (points (Bt := Bt) D Nmax wp steps) (0%Q, nil))))) 0 == nth i (snd (nth n (points (Bt := Bt) D Nmax wp steps) (0%Q, nil))) czero) *
+       (y (inject_Q (fst (nth n (points (Bt := Bt) D Nmax wp steps) (0%Q, nil)))))\_i == nth i (snd (nth n (points (Bt := Bt) D Nmax wp steps) (0%Q, nil))) czero) *
     (forall i, (i <= d)%nat -> analytic_on (J := nat) (NormedModule0 := scalar_module (CR := BRealConstructive)) (fun t => in_interval (inject_Q 0) (inject_Q (time steps)) (t\_0)) (fun t => (y (t\_0))\_i)) *
     (forall z, is_solution D (time steps) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time steps)) t -> z t == y t) }.
@@ -265,7 +265,7 @@ Theorem trajectory_correct T Nmax k wmax : let steps := snd (choose_steps (Bt :=
   { y : BR -> BR^(S d) &
     is_solution D (time steps) y *
     (forall n, (n <= length steps)%nat -> forall i, (i <= d)%nat ->
-       tuple_nth i (y (inject_Q (fst (nth n (trajectory (Bt := Bt) D T Nmax k wmax) (0%Q, nil))))) 0 == nth i (snd (nth n (trajectory (Bt := Bt) D T Nmax k wmax) (0%Q, nil))) czero) *
+       (y (inject_Q (fst (nth n (trajectory (Bt := Bt) D T Nmax k wmax) (0%Q, nil)))))\_i == nth i (snd (nth n (trajectory (Bt := Bt) D T Nmax k wmax) (0%Q, nil))) czero) *
     (forall i, (i <= d)%nat -> analytic_on (J := nat) (NormedModule0 := scalar_module (CR := BRealConstructive)) (fun t => in_interval (inject_Q 0) (inject_Q (time steps)) (t\_0)) (fun t => (y (t\_0))\_i)) *
     (forall z, is_solution D (time steps) z ->
        forall t, in_interval (inject_Q 0) (inject_Q (time steps)) t -> z t == y t) }.
@@ -280,7 +280,7 @@ Qed.
 Theorem endpoint_at_correct T Nmax k wmax : let '(t, l) := endpoint_at (Bt := Bt) D T Nmax k wmax in (0 < t)%Q ->
   { y : BR -> BR^(S d) &
     is_solution D t y *
-    (forall i, (i <= d)%nat -> tuple_nth i (y (inject_Q t)) 0 == nth i l czero) }.
+    (forall i, (i <= d)%nat -> (y (inject_Q t))\_i == nth i l czero) }.
 Proof.
   unfold endpoint_at. pose proof (choose_steps_run (Bt := Bt) D T Nmax k wmax) as G.
   destruct (choose_steps (Bt := Bt) D T Nmax k wmax) as [w steps]. cbn [fst snd] in G. destruct G as [W G].

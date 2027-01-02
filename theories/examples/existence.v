@@ -6,7 +6,7 @@
 
    Main results:
      ric_exists : a solution of y' = 1 + y^2, y(0) = 0 exists on [0, T] if the run
-         reaches T; the solution is tan t
+         reaches T. The solution is tan t
      blow_exists : the same for y' = t^2 + y^2, y(0) = 0, as the system x0' = 1, x1' =
          x0^2 + x1^2
      run_solution : there is a solution on [0, T] if the run reaches T
@@ -29,21 +29,21 @@ Context `{BS : !BallSound (CR := BRealConstructive) (E := BR) (Bt := Bt)} `{AS :
 Add Ring BRRing: (ComRingTheory (A := BR)).
 Local Open Scope algebra_scope.
 
-Lemma blow_rhs_1 (x : BR^2) : (tuple_nth 1 (@pA 1 blow_ivp) 0).[x] == tuple_nth 0 x 0 * tuple_nth 0 x 0 + tuple_nth 1 x 0 * tuple_nth 1 x 0.
+Lemma blow_rhs_1 (x : BR^2) : ((@pA 1 blow_ivp)\_1).[x] == x\_0 * x\_0 + x\_1 * x\_1.
 Proof.
   unfold pA, pE, vecp. rewrite (tuple_map_nth _ _ _ _ (PVar 0)) by lia.
   change (tuple_nth 1 (ivp_rhs blow_ivp) (PVar 0)) with ((vx * vx + vy * vy)%poly : PolyExpr Qr). cbv [QrConst toQr]. cbn [make_poly PolyExpr_rect]. cbv [c_val real_coeff_val qr].
   rewrite mpoly_add_spec, !mpoly_mul_spec, !poly_comp1_eval. reflexivity.
 Qed.
 
-Lemma blow_rhs_0 (x : BR^2) : (tuple_nth 0 (@pA 1 blow_ivp) 0).[x] == 1.
+Lemma blow_rhs_0 (x : BR^2) : ((@pA 1 blow_ivp)\_0).[x] == 1.
 Proof.
   unfold pA, pE, vecp. rewrite (tuple_map_nth _ _ _ _ (PVar 0)) by lia.
   change (tuple_nth 0 (ivp_rhs blow_ivp) (PVar 0)) with (QrConst 1%Q). cbv [QrConst toQr]. cbn [make_poly PolyExpr_rect]. cbv [c_val real_coeff_val qr].
   rewrite const_to_mpoly_eval. apply Q1.
 Qed.
 
-Lemma ric_rhs (x : BR^1) : (tuple_nth 0 (@pA 0 ric_ivp) 0).[x] == 1 + tuple_nth 0 x 0 * tuple_nth 0 x 0.
+Lemma ric_rhs (x : BR^1) : ((@pA 0 ric_ivp)\_0).[x] == 1 + x\_0 * x\_0.
 Proof.
   unfold pA, pE, vecp. rewrite (tuple_map_nth _ _ _ _ (PVar 0)) by lia.
   change (tuple_nth 0 (ivp_rhs ric_ivp) (PVar 0)) with ((QrConst 1%Q + vx * vx)%poly : PolyExpr Qr). cbv [QrConst toQr]. cbn [make_poly PolyExpr_rect]. cbv [c_val real_coeff_val qr].

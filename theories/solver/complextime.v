@@ -78,14 +78,14 @@ Proof.
     assert (F : (q / U * U == q)%Q) by (field; intros Z; rewrite Z in U0; discriminate). exact F. }
   destruct (Df _ (P eps He)) as [delta [Hd B]]. exists (delta / U)%Q. split; [apply P, Hd|].
   intros x y X Y Hxy. change (abs (y - x) <= inject_Q (delta / U)%Q) in Hxy.
-  assert (N : `|vsub (line t0 o y) (line t0 o x)| <= abs (y - x) * inject_Q U).
+  assert (N : `|line t0 o y - line t0 o x| <= abs (y - x) * inject_Q U).
   { rewrite line_sub, norm_scale. apply mul_le_compat_pos; [apply abs_nonneg|exact Uo]. }
   assert (Hq : forall q, (0 < q)%Q -> (0 : R) <= inject_Q q) by (intros q Hq; rewrite <- Q0; apply archimedean.Qle, Qlt_le_weak, Hq).
   assert (LE : forall u v : R, u == v -> u <= v) by (intros u v Euv; rewrite Euv; apply le_refl).
   assert (MR : forall u v : R, u <= v -> u * inject_Q U <= v * inject_Q U).
   { intros u v L. rewrite (mulC u), (mulC v). apply mul_le_compat_pos; [apply Hq, U0|exact L]. }
   specialize (B _ _ (I x X) (I y Y)).
-  change (`|vsub (vsub (f (line t0 o y)) (f (line t0 o x))) (vscale (y - x) (act o (f' (line t0 o x))))| <= inject_Q eps * abs (y - x)).
+  change (`|f (line t0 o y) - f (line t0 o x) - (y - x) *: (o · f' (line t0 o x))| <= inject_Q eps * abs (y - x)).
   assert (B' := B (le_trans _ _ _ N (le_trans _ _ _ (MR _ _ Hxy) (LE _ _ (EU delta))))).
   rewrite line_sub in B' at 1. rewrite act_vscale_l in B'.
   apply (le_trans _ _ _ B'). apply (le_trans _ _ _ (mul_le_compat_pos (Hq _ (P eps He)) N)).
@@ -131,11 +131,11 @@ Lemma scale_rhs_field o (x : E^(S d)) :
   (poly_field (pE (E := E) d (scale_rhs o rhs)) x == act (NormedModule := tuple_module (S d)) (c_val o) (poly_field p x))%V.
 Proof.
   apply (tuple_nth_ext' _ _ 0 0). intros i Hi. rewrite poly_field_nth by exact Hi.
-  transitivity (c_val o * tuple_nth i (poly_field p x) 0).
+  transitivity (c_val o * (poly_field p x)\_i).
   - rewrite poly_field_nth by exact Hi. unfold pE, vecp, scale_rhs.
     rewrite !(tuple_map_nth _ _ _ _ (PVar 0)) by exact Hi. cbn [make_poly PolyExpr_rect].
     rewrite mpoly_mul_spec, const_to_mpoly_eval. reflexivity.
-  - change (c_val o * tuple_nth i (poly_field p x) 0 == tuple_nth i (tuple_map (act (NormedModule := algebra_module) (c_val o)) (poly_field p x)) 0).
+  - change (c_val o * (poly_field p x)\_i == (tuple_map (act (NormedModule := algebra_module) (c_val o)) (poly_field p x))\_i).
     rewrite (tuple_map_nth _ _ _ _ 0) by exact Hi. reflexivity.
 Qed.
 
@@ -151,7 +151,7 @@ Proof.
   assert (I0 : in_interval (0 : R) 1 0) by (split; [apply le_refl|rewrite <- Q0, <- Q1; apply archimedean.Qle; discriminate]).
   assert (I1 : in_interval (0 : R) 1 1) by (split; [apply I0|apply le_refl]).
   assert (L0 : line t0 (c_val o) (0 : R) == t0) by (unfold line; rewrite vscale_zero; apply vadd0).
-  assert (L1 : line t0 (c_val o) (1 : R) == vadd t0 (c_val o)) by (unfold line; rewrite vscale1; reflexivity).
+  assert (L1 : line t0 (c_val o) (1 : R) == (t0 + c_val o)%V) by (unfold line; rewrite vscale1; reflexivity).
   pose proof (enclosure_data (CR := CR) (E := E) w W d (scale_rhs o rhs)) as En.
   assert (Ln : (0 < length (const_order N steps))%nat).
   { unfold const_order, steps. rewrite length_map, repeat_length. pose proof (Nat.pow_nonzero 2 (Z.to_nat s)). lia. }
@@ -161,7 +161,7 @@ Proof.
     Ln A ltac:(rewrite B0; exact Ha)) as [Y [[_ B] U]].
   specialize (B _ (le_n _)). rewrite Bm in B.
   rewrite step_time_end, const_order_snd in *.
-  assert (Z1 : y (vadd t0 (c_val o)) == Y (inject_Q (time steps))).
+  assert (Z1 : y (t0 + c_val o)%V == Y (inject_Q (time steps))).
   { transitivity (y (line t0 (c_val o) (inject_Q (time steps)))).
     - apply (deriv_proper_on _ _ _ Dy).
       + apply (D_proper _ _ L1), I, I1.

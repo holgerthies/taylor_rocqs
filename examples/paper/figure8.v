@@ -54,7 +54,7 @@ Definition figure8 := real_pivp figure8_rhs figure8_y0.
 (* bodies computes the positions from the differences *)
 Goal True.
 plot_fast (bodies (solution figure8 1 max_order max_steps max_bits)).
-(* the picture in the paper, a full period, takes about 10 minutes *)
+(* the picture in the paper, a full period *)
 (* plot_fast (bodies (solution figure8 6.3259 max_order max_steps max_bits)). *)
 exact I.
 Qed.

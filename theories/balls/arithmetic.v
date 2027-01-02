@@ -63,7 +63,7 @@ Fixpoint rat_pow (x : rational) (n : nat) : rational :=
 Lemma rat_pow_spec x n : (Q_of_rat (rat_pow x n) == qpow (Q_of_rat x) n)%Q.
 Proof. induction n as [|n IH]; cbn [rat_pow qpow]; [apply Q_of_rat_of_Q|]. rewrite rat_mul_spec, IH. reflexivity. Qed.
 
-Lemma qpow_comp x y n : Qeq x y -> Qeq (qpow x n) (qpow y n).
+Lemma qpow_comp x y n : (x == y)%Q -> (qpow x n == qpow y n)%Q.
 Proof. intros E. induction n as [|n IH]; cbn [qpow]; [reflexivity|]. apply Qmult_comp; assumption. Qed.
 
 Definition rat_err (w : Z) (k : nat) (q : Q) (n : nat) : Z :=

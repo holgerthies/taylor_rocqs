@@ -23,7 +23,7 @@ plot (solution vdp 20 max_order max_steps 24).
 (* with extracted OCaml code and more bits *)
 plot_fast (solution vdp 30 max_order max_steps max_bits).
 plot_fast (solution vdp3 10 300 max_steps max_bits).
-(* the picture in the paper takes about 2 minutes *)
+(* the picture in the paper *)
 (* plot_fast (solution vdp3 30 300 max_steps max_bits). *)
 exact I.
 Qed.
