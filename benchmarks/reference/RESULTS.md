@@ -101,10 +101,10 @@ Distance is the distance of the time reached to the blow-up time. All runs have 
 | Cooperating populations | COOP | 36 | 2 | 15 | 914 | 1.18127155 | 1.2e-04 | 33.2 | 1.6 | 0.084 |
 | Cooperating populations | COOP | 44 | 2 | 18 | 1161 | 1.18137729 | 9.8e-06 | 95.2 | 2.2 | 0.14 |
 | Cooperating populations | COOP | 60 | 3 | 24 | 1615 | 1.18138695 | 1.1e-07 | >300 | 5.7 | 0.44 |
-| Heat equation with source | HEATBLOW | 28 | 1 | 12 | 510 | 1.07025146 | 7.1e-03 | 9.3 | 1.4 | 0.089 |
-| Heat equation with source | HEATBLOW | 36 | 2 | 15 | 782 | 1.07691574 | 4.7e-04 | 55.1 | 3.2 | 0.35 |
-| Heat equation with source | HEATBLOW | 44 | 2 | 18 | 1046 | 1.07735347 | 3.3e-05 | 173.8 | 4.9 | 0.59 |
-| Heat equation with source | HEATBLOW | 60 | 3 | 24 | 1530 | 1.07738608 | 2.7e-07 |  | 16.8 | 1.9 |
+| Heat equation with source | HEATBLOW | 28 | 1 | 12 | 510 | 1.07025146 | 7.1e-03 | 9.2 | 1.4 | 0.091 |
+| Heat equation with source | HEATBLOW | 36 | 2 | 15 | 782 | 1.07691574 | 4.7e-04 | 55.0 | 3.2 | 0.33 |
+| Heat equation with source | HEATBLOW | 44 | 2 | 18 | 1046 | 1.07735347 | 3.3e-05 | 173.6 | 4.9 | 0.61 |
+| Heat equation with source | HEATBLOW | 60 | 3 | 24 | 1530 | 1.07738608 | 2.7e-07 | >300 | 16.5 | 1.9 |
 | Interacting waves (three) | WAVES | 28 | 1 | 12 | 656 | 0.50790405 | 7.4e-04 | 9.8 | 0.90 | 0.037 |
 | Interacting waves (three) | WAVES | 36 | 2 | 15 | 895 | 0.50858020 | 6.4e-05 | 51.9 | 2.2 | 0.12 |
 | Interacting waves (three) | WAVES | 44 | 2 | 18 | 1127 | 0.50863802 | 6.6e-06 | 145.1 | 2.7 | 0.20 |
