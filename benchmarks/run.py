@@ -112,7 +112,10 @@ def program(cmd, limit):
         return None
     finally:
         if p.returncode is None:  # rocq starts another process, which has to be stopped too
-            os.killpg(p.pid, signal.SIGKILL)
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except (PermissionError, ProcessLookupError):
+                pass
             p.communicate()
     if p.returncode:
         sys.exit(f'{" ".join(cmd)} failed:\n{out[-2000:]}{err[-2000:]}')

@@ -1,4 +1,5 @@
 -R theories TR
+-R benchmarks TRBenchmarks
 
 theories/basics/tuple.v
 theories/basics/algebra.v
@@ -40,6 +41,7 @@ theories/solver/ballstep.v
 theories/solver/ballsolver.v
 theories/solver/real_solver.v
 theories/solver/correctness.v
+theories/solver/existence.v
 theories/solver/complextime.v
 theories/solver/stepbounds.v
 theories/solver/error.v
@@ -48,8 +50,7 @@ theories/solver/complex_solver.v
 theories/solver/streaming.v
 theories/solver/output.v
 theories/solver/intballs.v
-theories/examples/testsystems.v
-theories/examples/existence.v
+benchmarks/testsystems.v
 
 # The files in examples/ are compiled separately: the benchmarks take a long
 # time, and some of the files in examples/ start the plotting script.  See the README.

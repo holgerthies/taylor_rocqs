@@ -1,5 +1,5 @@
 (* The systems for the extracted ball solver (solver/streaming.v), defined in
-   theories/examples/testsystems.v.  main.ml runs them. *)
+   benchmarks/testsystems.v.  main.ml runs them. *)
 From Stdlib Require Import String ZArith QArith List.
 From Stdlib Require Import Extraction ExtrOcamlBasic ExtrOcamlNatInt ExtrOcamlNativeString ExtrOcamlZBigInt.
 Require Import tuple polyivp complex ball ballreals ballsolver real_solver complexball streaming output testsystems coefficients complex_solver.

@@ -25,7 +25,7 @@
      plot_fast (phase (solution D T Nmax k wmax))            only the phase space, colored by time
      plot_fast (step_sizes (solution D T Nmax k wmax))       the solution, the radii of the balls and the step sizes
      plot_fast (bodies (solution D T Nmax k wmax))           the orbits of the three bodies for the problem FIGURE8
-                                                        (theories/examples/testsystems.v)
+                                                        (benchmarks/testsystems.v)
 
    draw other pictures of a solution.
 
